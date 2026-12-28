@@ -140,3 +140,27 @@ test("matches generated offer and receive clips in English and Persian", () => {
     assert.equal(result.matches[0].animationName, clipName, content);
   }
 });
+
+test("matches approach and retreat actions to direction-specific clips", () => {
+  for (const [content, clipName] of [
+    ["approaches Ali", "sara_auto_approach_left"],
+    ["walks toward Sara", "sara_auto_approach_right"],
+    ["retreats from Guard", "sara_auto_retreat_left"],
+    ["backs away from Ali", "sara_auto_retreat_right"],
+    ["به سارا نزدیک می‌شود", "sara_auto_approach_left"],
+    ["از نگهبان عقب می‌رود", "sara_auto_retreat_right"]
+  ]) {
+    const parsed = parseScenario([
+      "Character: sara | Sara",
+      `Action: sara | ${content}`
+    ].join("\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), [
+      { id: "approach-left", name: "sara_auto_approach_left", duration: 1.35 },
+      { id: "approach-right", name: "sara_auto_approach_right", duration: 1.35 },
+      { id: "retreat-left", name: "sara_auto_retreat_left", duration: 1.35 },
+      { id: "retreat-right", name: "sara_auto_retreat_right", duration: 1.35 }
+    ]);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, clipName, content);
+  }
+});
