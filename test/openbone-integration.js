@@ -89,7 +89,7 @@ try {
       preview: creatorPreviewPath
     });
     assert.equal(created.bones, 16);
-    assert.deepEqual(created.animations, ["Idle", "Walk"]);
+    assert.deepEqual(created.animations, ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
     const [characterFile, characterPreview] = await Promise.all([stat(creatorProjectPath), stat(creatorPreviewPath)]);
     assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
