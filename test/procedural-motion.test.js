@@ -17,6 +17,7 @@ const bones = [
 test("recognizes Persian and English action phrases", () => {
   assert.equal(inferMotionType({ kind: "action", content: "سارا آرام راه می‌رود" }), "walk");
   assert.equal(inferMotionType({ kind: "action", content: "the character jumps" }), "jump");
+  assert.equal(inferMotionType({ kind: "action", content: "walks toward Sara" }), "approach");
   assert.equal(inferMotionType({ kind: "dialogue", content: "سلام!" }), "talk");
 });
 
