@@ -9,6 +9,8 @@ const ACTION_RULES = [
   { keys: ["look", "looks", "looking", "نگاه می‌کند"], clips: ["look", "search"] },
   { keys: ["kneel", "kneels", "kneeling", "زانو می‌زند"], clips: ["kneel"] },
   { keys: ["point", "points", "pointing", "اشاره می‌کند"], clips: ["point"] },
+  { keys: ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"], clips: ["nod"] },
+  { keys: ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"], clips: ["listen"] },
   { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
   { keys: ["fall", "falls", "falling", "می‌افتد"], clips: ["fall"] },
   { keys: ["dance", "dances", "dancing", "می‌رقصد"], clips: ["dance"] }
