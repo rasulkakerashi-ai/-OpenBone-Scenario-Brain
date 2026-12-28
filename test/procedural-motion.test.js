@@ -189,3 +189,18 @@ test("builds distinct one-sided offer and receive gestures in English and Persia
   }
   assert.throws(() => buildProceduralMotion({ kind: "action", content: "offers a book" }, [{ id: "head", name: "head" }]), /Offering requires a recognizable upper-arm bone/);
 });
+
+test("approach and retreat travel toward or away from the staged partner direction", () => {
+  const approachLeft = buildProceduralMotion(
+    { kind: "action", content: "approaches the companion" }, bones, "Meeting", { travelDirection: -1 }
+  );
+  const retreatFromLeft = buildProceduralMotion(
+    { kind: "action", content: "retreats from the companion" }, bones, "Meeting", { travelDirection: -1 }
+  );
+  const approachX = approachLeft.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  const retreatX = retreatFromLeft.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  assert.equal(approachLeft.travelDirection, -1);
+  assert.equal(approachX.keys.at(-1).value, -105);
+  assert.equal(retreatFromLeft.travelDirection, -1);
+  assert.equal(retreatX.keys.at(-1).value, 105);
+});
