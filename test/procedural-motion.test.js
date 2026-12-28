@@ -9,6 +9,7 @@ const bones = [
   { id: "shin-front", name: "front-shin", rotation: 0, y: 0 },
   { id: "arm-front", name: "front-arm", rotation: 180, y: 0 },
   { id: "arm-back", name: "back-arm", rotation: 180, y: 0 },
+  { id: "torso", name: "torso", rotation: 0, y: 0 },
   { id: "head", name: "head", rotation: 0, y: 0 },
   { id: "jaw", name: "jaw", rotation: 0, y: 0 }
 ];
