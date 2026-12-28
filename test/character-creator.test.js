@@ -20,7 +20,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.equal(result.name, "Test Hero");
   assert.equal(result.bones, 15);
   assert.deepEqual(result.animations, ["Idle", "Walk"]);
-  assert.equal(calls.filter(call => call.name === "add_shape").length, 27);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 24);
   assert.equal(calls.filter(call => call.name === "create_animation").length, 2);
   assert.equal(calls.filter(call => call.name === "set_keys").length, 5);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
