@@ -92,7 +92,14 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Space imported character roots across the stage and build one ordered state-machine sequence.
 - Remaining work: character blocking, simultaneous layered acting, dialogue turn-taking, camera framing and transitions.
 
-### 0.9 — long-form segmentation planning (first pass implemented)
+### 0.9 — scene-local concurrent timing (planning implemented)
+- Allow an explicit fourth DSL field for a beat's scene-local start time.
+- Preserve overlapping action and dialogue intervals in the versioned plan.
+- Teach local Ollama interpretation to retain only explicitly stated timing.
+- Mark overlapping plans and block the sequential executor and current segment renderer from silently flattening them.
+- Remaining work: true multi-layer OpenBone execution, per-character acting tracks, dialogue turn-taking and interaction choreography.
+
+### 0.10 — long-form segmentation planning (first pass implemented)
 - Split long scenarios into bounded segments at beat boundaries, without cutting a spoken line or action in half.
 - Preserve global timestamps, source scene/beat IDs, segment-local timing, character IDs and previous/next segment references.
 - Reject an individual beat longer than the configured segment limit rather than silently truncating it.
