@@ -15,7 +15,7 @@ test("measures matching world-space bones within tolerance", () => {
   assert.equal(result.continuous, true);
   assert.equal(result.comparedBones, 2);
   assert.equal(result.maxPositionDelta, 1);
-  assert.equal(result.maxRotationDelta, 14);
+  assert.equal(result.maxRotationDelta, 4);
 });
 
 test("uses shortest angular distance across the 360-degree boundary", () => {
