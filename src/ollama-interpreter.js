@@ -8,11 +8,12 @@ Dialogue must be attributed to the character who speaks it; never create a narra
 Use kind "action" for physical movement and kind "dialogue" for spoken words.
 Use concise English ASCII ids for characters, and preserve their names and roles in the original language.
 If a duration is explicit, use seconds as a number. Otherwise omit duration.
+If the story explicitly says two characters act or speak at the same time, preserve that overlap with an "at" field: a scene-local start time in seconds. Never invent timestamps; omit "at" when timing is not stated.
 Return only JSON with this shape:
 {
   "title": "story title",
   "characters": [{"id":"sara","name":"Sara","role":"curious child"}],
-  "scenes": [{"title":"Scene title","beats":[{"kind":"action","characterId":"sara","content":"walks to the door","duration":2},{"kind":"dialogue","characterId":"sara","content":"I found it."}]}]
+  "scenes": [{"title":"Scene title","beats":[{"kind":"action","characterId":"sara","content":"walks to the door","duration":2,"at":0},{"kind":"dialogue","characterId":"sara","content":"I found it.","at":2}]}]
 }`;
 
 export async function interpretScenarioWithOllama(source, options = {}) {
