@@ -113,7 +113,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   }
 
   const concatList = join(outputDir, "segments.concat.txt");
-  await writeFile(concatList, rendered.map(item => "file '" + item.mp4 + "'").join("\\n") + "\\n", "utf8");
+  await writeFile(concatList, rendered.map(item => "file '" + item.mp4 + "'").join("\n") + "\n", "utf8");
   const finalVideo = resolve(options.finalVideoPath ?? join(outputDir, safeName(plan.title) + ".mp4"));
   let joined = spawnSync(ffmpeg, [
     "-y", "-f", "concat", "-safe", "0", "-i", concatList,
@@ -151,7 +151,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
     finalVideoBytes: finalInfo.size
   };
   const manifestPath = join(outputDir, "render-manifest.json");
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\\n", "utf8");
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
   return {
     ...manifest,
     outputDir,
