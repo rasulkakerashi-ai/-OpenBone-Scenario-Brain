@@ -15,7 +15,7 @@ Implemented:
 - Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Measured pose-boundary diagnostics: query OpenBone's evaluated world-space bone positions/rotations and local transforms at adjacent same-character clip boundaries.
-- Automatic short pose-handoff clips: when adjacent beats have different measured poses, create a transition animation using local bone x/y/rotation keyframes and insert it between the story states. Handoff duration is included in simulation, GIF and video export.
+- Automatic short pose-handoff clips: when adjacent beats have different measured poses, create a transition animation using local bone x/y/rotation keyframes, insert it between the story states, then re-sample its start/end in OpenBone and verify the generated keyframes against the measured target poses. Handoff duration is included in simulation, GIF and video export.
 - Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
