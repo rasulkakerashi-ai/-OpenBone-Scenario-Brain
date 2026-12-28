@@ -180,7 +180,7 @@ test("matches Bandit02 native sprite-sequence actions by their real OpenBone cli
     { id: "anim_bandit_walk", name: "Walk", duration: 2 / 3 },
     { id: "anim_bandit_attack", name: "Attack", duration: 2 / 3 },
     { id: "anim_bandit_jump", name: "Jump", duration: 2 / 3 },
-    { id: "anim_bandit_fall", name: "FallDown", duration: 2 / 3 },
+    { id: "anim_bandit_fall", name: "Fall", duration: 2 / 3 },
     { id: "anim_bandit_hurt", name: "Hurt", duration: 2 / 3 },
     { id: "anim_bandit_die", name: "Die", duration: 2 / 3 }
   ];
@@ -188,13 +188,13 @@ test("matches Bandit02 native sprite-sequence actions by their real OpenBone cli
     ["walks across the courtyard", "Walk"],
     ["attacks the wooden target", "Attack"],
     ["jumps over the gap", "Jump"],
-    ["falls down", "FallDown"],
+    ["falls down", "Fall"],
     ["gets hurt by the trap", "Hurt"],
     ["dies after the final blow", "Die"],
     ["waits quietly", "Idle"],
     ["به هدف حمله می‌کند", "Attack"],
     ["از روی مانع می‌پرد", "Jump"],
-    ["زمین می‌خورد", "FallDown"],
+    ["زمین می‌خورد", "Fall"],
     ["زخمی می‌شود", "Hurt"],
     ["جان می‌دهد", "Die"]
   ];
@@ -217,7 +217,7 @@ test("does not fake a get-up action with Bandit02 idle", () => {
   ].join("\n"));
   const result = matchPlanToAnimations(compileScenario(parsed), [
     { id: "anim_bandit_idle", name: "Idle", duration: 2 },
-    { id: "anim_bandit_fall", name: "FallDown", duration: 2 / 3 }
+    { id: "anim_bandit_fall", name: "Fall", duration: 2 / 3 }
   ]);
   assert.equal(result.readyForExecution, false);
   assert.equal(result.matches.length, 0);
