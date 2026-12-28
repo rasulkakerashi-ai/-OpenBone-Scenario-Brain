@@ -29,3 +29,30 @@ test("rejects malformed or duplicate character rig flags", () => {
   assert.throws(() => parseOptions(["--character", "sara"], 0), /character_id=path/);
   assert.throws(() => parseOptions(["--character", "sara=a.obone", "--character", "sara=b.obone"], 0), /more than once/);
 });
+
+test("parses repeated dialogue audio paths, mouth slots and six-shape mappings", () => {
+  const options = parseOptions([
+    "build", "story.txt",
+    "--dialogue-audio", "scene-1-beat-2=voices/sara.wav",
+    "--dialogue-audio", "scene-1-beat-4=voices/ali.mp3",
+    "--mouth-slot", "sara=Mouth",
+    "--mouth-shape", "sara=rest=mouth_rest",
+    "--mouth-shape", "sara=closed=mouth_closed",
+    "--mouth-shape", "sara=small=mouth_small"
+  ], 2);
+  assert.deepEqual(options.dialogueAudio, {
+    "scene-1-beat-2": "voices/sara.wav",
+    "scene-1-beat-4": "voices/ali.mp3"
+  });
+  assert.deepEqual(options.mouthSlots, { sara: "Mouth" });
+  assert.deepEqual(options.mouthMappings, {
+    sara: { rest: "mouth_rest", closed: "mouth_closed", small: "mouth_small" }
+  });
+});
+
+test("rejects malformed, duplicate and unsupported dialogue audio options", () => {
+  assert.throws(() => parseOptions(["--dialogue-audio", "voices/sara.wav"], 0), /beat_id=path/);
+  assert.throws(() => parseOptions(["--dialogue-audio", "beat=one.wav", "--dialogue-audio", "beat=two.wav"], 0), /more than once/);
+  assert.throws(() => parseOptions(["--mouth-slot", "sara"], 0), /character_id=slot_name/);
+  assert.throws(() => parseOptions(["--mouth-shape", "sara=teeth=mouth"], 0), /Mouth shape must be/);
+});
