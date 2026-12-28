@@ -10,8 +10,9 @@ For inspection and execution, it:
 3. Reads the existing skeleton, animations and state machines.
 4. Prefers existing clips; when a supported action has no matching clip, creates editable keyframes with `create_animation` and `set_keys`.
 5. Builds a sequential state machine using the matched or generated clips.
-6. Validates, simulates and renders a GIF preview.
-7. Attempts to undo every edit made by the builder if a later step fails.
+6. Validates and simulates the state machine, then renders a GIF preview.
+7. Optionally exports MP4/WebM/AVI/MOV through OpenBone's `export_file` tool using the same state-machine steps.
+8. Attempts to undo every edit made by the builder if validation, simulation or GIF rendering fails; optional video-export failure preserves the valid GIF and state machine.
 
 ## Commands
 
@@ -34,4 +35,4 @@ The `inspect` command is read-only. `prepare` also makes no edits. `build` inten
 
 ## Verified upstream tool contract
 
-The upstream MCP server registers `open_project`, `get_summary`, `get_document`, `validate`, `create_animation`, `set_keys`, `create_state_machine`, `add_state`, `simulate_state_machine`, `render_gif` and `undo`. The builder discovers tools at runtime and calls only the operations required for the selected workflow.
+The upstream MCP server registers `open_project`, `get_summary`, `get_document`, `validate`, `create_animation`, `set_keys`, `create_state_machine`, `add_state`, `simulate_state_machine`, `render_gif`, `export_file` (when requested) and `undo`. The builder discovers tools at runtime and calls only the operations required for the selected workflow.

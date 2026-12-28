@@ -17,7 +17,7 @@ Implemented:
 - Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
-- A real OpenBone MCP integration test that creates a temporary vector rig, generates walk/talk/jump/wave/look motions, builds a scenario state machine and renders a GIF.
+- A real OpenBone MCP integration test that creates a temporary vector rig, generates walk/talk/jump/wave/look/run/turn motions, builds a seven-beat state machine and renders a GIF on Linux and Windows.
 
 **Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging and long-form segmentation are subsequent milestones. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 

@@ -42,9 +42,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install FFmpeg for MP4 integration coverage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Create a temporary rig, build a sequence and render a GIF
+      - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
       - name: Upload generated preview
         if: always()
