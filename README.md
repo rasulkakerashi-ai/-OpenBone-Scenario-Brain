@@ -84,7 +84,7 @@ The `build` command modifies the selected OpenBone stage project by importing ea
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
-See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
+See the [OpenBone capability map](docs/openbone-capability-map.md) and the [live MCP tool catalog](docs/openbone-tool-catalog.md) before adding functionality; use `npm run openbone:catalog` to refresh the inventory from the connected server. See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
 
 
 ## Concurrent scene timing
