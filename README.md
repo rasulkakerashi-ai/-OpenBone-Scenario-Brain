@@ -85,3 +85,15 @@ The `build` command modifies the selected OpenBone stage project by importing ea
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
 See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
+
+
+## Concurrent scene timing
+
+Scenario beats can include a fourth field for an explicit scene-local start time:
+
+```text
+Action: sara | walks toward Ali | 4 | 0
+Dialogue: ali | Wait for me! | 2 | 1
+```
+
+The compiler preserves the overlap in its plan and marks `hasOverlaps: true`. The current sequential OpenBone renderer and segment renderer intentionally reject such plans rather than producing a misleading animation. True simultaneous character acting requires the upcoming multi-layer executor.
