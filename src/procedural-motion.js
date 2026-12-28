@@ -12,6 +12,8 @@ const ACTIONS = [
   ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]],
   ["point", ["point", "points", "pointing", "اشاره می‌کند", "اشاره میکند", "با انگشت نشان"]],
   ["reach", ["reach", "reaches", "reaching", "reach for", "reaches for", "reaching toward", "دست دراز می‌کند", "دست دراز میکند", "دستش را دراز می‌کند", "دستش را دراز میکند", "دستش را به سمت", "دست خود را به سمت", "به سمتش دست می‌برد", "به سمتش دست میبرد"]],
+  ["offer", ["offer", "offers", "offering", "hand over", "hands over", "gives", "give", "تعارف می‌کند", "تعارف میکند", "می‌دهد", "میدهد", "به او می‌دهد", "به او میدهد"]],
+  ["receive", ["receive", "receives", "receiving", "accepts", "takes", "take", "می‌گیرد", "میگیرد", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"]],
   ["surprise", ["surprise", "surprised", "gasps", "startled", "متعجب", "تعجب می‌کند", "تعجب میکند", "وحشت‌زده", "جا می‌خورد", "جا میخورد"]]
 ];
 
@@ -174,6 +176,21 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const gaze = Math.sign(options.gazeDirection ?? 0) * 8;
     add(g.head, "rotation", () => [[0, 0], [0.3, gaze], [0.65, gaze], [1, gaze * 0.6]]);
     add(g.torso, "rotation", () => [[0, 0], [0.3, gaze * 0.2], [0.65, gaze * 0.35], [1, 0]]);
+  } else if (type === "offer" || type === "receive") {
+    const candidates = [...g.arms, ...g.forearms, ...g.hands];
+    requireBones(g.arms, type === "offer" ? "Offering requires a recognizable upper-arm bone." : "Receiving requires a recognizable upper-arm bone.");
+    const chosenSide = sideSign(candidates[0], 0);
+    const onChosenSide = items => items.filter((bone, index) => sideSign(bone, index) === chosenSide);
+    duration = type === "offer" ? 1.25 : 1.1;
+    const armPose = type === "offer" ? [[0, 0], [0.24, -18], [0.52, -30], [0.78, -28], [1, -24]] : [[0, 0], [0.22, -14], [0.5, -28], [0.76, -24], [1, -8]];
+    const forearmPose = type === "offer" ? [[0, 0], [0.24, -22], [0.52, -38], [0.78, -36], [1, -32]] : [[0, 0], [0.22, -12], [0.5, -30], [0.76, -22], [1, -5]];
+    const handPose = type === "offer" ? [[0, 0], [0.24, 16], [0.52, 28], [0.78, 26], [1, 24]] : [[0, 0], [0.22, 6], [0.5, 18], [0.76, 12], [1, 2]];
+    add(onChosenSide(g.arms), "rotation", () => armPose);
+    add(onChosenSide(g.forearms), "rotation", () => forearmPose);
+    add(onChosenSide(g.hands), "rotation", () => handPose);
+    const gaze = Math.sign(options.gazeDirection ?? 0) * (type === "offer" ? 9 : 7);
+    add(g.head, "rotation", () => [[0, 0], [0.28, gaze], [0.7, gaze], [1, gaze * 0.7]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.3, gaze * 0.18], [0.7, gaze * 0.28], [1, 0]]);
   } else if (type === "surprise") {
     requireBones(g.head, "Surprise requires a recognizable head bone.");
     requireBones(g.torso, "Surprise requires a recognizable torso bone.");
