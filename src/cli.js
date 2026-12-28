@@ -17,7 +17,7 @@ function usage() {
   console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
 }
 
-function parseOptions(argv, startIndex) {
+export function parseOptions(argv, startIndex) {
   const options = {};
   for (let i = startIndex; i < argv.length; i += 1) {
     if (argv[i] === "--project" && argv[i + 1]) options.project = argv[++i];
