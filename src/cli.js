@@ -6,13 +6,15 @@ import { compileScenario } from "./planner.js";
 import { inspectOpenBoneProject } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildSequenceOnProject } from "./state-machine-builder.js";
+import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 
 function usage() {
   console.log("Usage:");
   console.log("  node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
+  console.log("  node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b] [--ollama-url http://127.0.0.1:11434]");
   console.log("  node src/cli.js inspect <project.obone>");
-  console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--map mapping.json] [--out prepared.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--map mapping.json] [--preview preview.gif]");
+  console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
+  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json] [--preview preview.gif]");
 }
 
 function parseOptions(argv, startIndex) {
@@ -24,18 +26,29 @@ function parseOptions(argv, startIndex) {
     else if (argv[i] === "--preview" && argv[i + 1]) options.previewPath = argv[++i];
     else if (argv[i] === "--name" && argv[i + 1]) options.name = argv[++i];
     else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
+    else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];
+    else if (argv[i] === "--ollama-url" && argv[i + 1]) options.ollamaUrl = argv[++i];
+    else if (argv[i] === "--ollama") options.ollama = true;
     else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
   }
   return options;
 }
 
-async function loadScenario(input, fps = 24) {
-  const parsed = parseScenario(await readFile(input, "utf8"));
+async function loadScenario(input, fps = 24, options = {}) {
+  const source = await readFile(input, "utf8");
+  const parsed = options.ollama
+    ? await interpretScenarioWithOllama(source, { model: options.model, baseUrl: options.ollamaUrl })
+    : parseScenario(source);
   return compileScenario(parsed, { fps });
 }
 
 async function loadMapping(path) {
   return path ? JSON.parse(await readFile(path, "utf8")) : {};
+}
+
+async function writePlan(target, plan) {
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
 }
 
 async function main(argv) {
@@ -46,13 +59,25 @@ async function main(argv) {
     return 0;
   }
 
+  if (argv[0] === "interpret") {
+    const input = argv[1];
+    if (!input) throw new Error("Usage: node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b]");
+    const options = parseOptions(argv, 2);
+    const plan = await loadScenario(input, options.fps ?? 24, { ...options, ollama: true });
+    const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
+    await writePlan(target, plan);
+    console.log(`Interpreted and compiled ${plan.scenes.length} scene(s), ${plan.characters.length} character(s), ${plan.duration}s total.`);
+    console.log(`Plan: ${target}`);
+    return 0;
+  }
+
   if (argv[0] === "prepare" || argv[0] === "build") {
     const mode = argv[0];
     const input = argv[1];
     if (!input) throw new Error(`Usage: node src/cli.js ${mode} <scenario.txt> --project <project.obone>`);
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error(`${mode} requires --project <project.obone>.`);
-    const plan = await loadScenario(input, options.fps ?? 24);
+    const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
 
     if (mode === "prepare") {
@@ -69,8 +94,7 @@ async function main(argv) {
         matching
       };
       const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.prepared.json`);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, `${JSON.stringify(prepared, null, 2)}\n`, "utf8");
+      await writePlan(target, prepared);
       console.log(`Preparation: ${prepared.status}`);
       console.log(`Matched ${matching.matches.length} of ${plan.scenes.reduce((n, scene) => n + scene.beats.length, 0)} beats.`);
       console.log(`Report: ${target}`);
@@ -94,13 +118,12 @@ async function main(argv) {
   }
 
   const options = parseOptions(argv, 1);
-  const plan = await loadScenario(input, options.fps ?? 24);
+  const plan = await loadScenario(input, options.fps ?? 24, options);
   const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
+  await writePlan(target, plan);
   console.log(`Compiled ${plan.scenes.length} scene(s), ${plan.characters.length} character(s), ${plan.duration}s total.`);
   console.log(`Plan: ${target}`);
-  console.log("Note: this is a plan JSON, not a rendered animation.");
+  console.log(options.ollama ? "Interpretation: local Ollama." : "Note: explicit scenario format used; no model was called.");
   return 0;
 }
 

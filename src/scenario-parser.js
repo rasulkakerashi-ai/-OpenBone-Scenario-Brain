@@ -23,6 +23,60 @@ function parseDuration(raw, lineNumber) {
   return duration;
 }
 
+export function validateScenarioObject(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Interpreted scenario must be a JSON object.");
+  }
+  const title = typeof value.title === "string" && value.title.trim() ? value.title.trim() : "Untitled scenario";
+  if (!Array.isArray(value.characters) || value.characters.length === 0) {
+    throw new Error("Scenario must declare at least one character.");
+  }
+  const characters = [];
+  const ids = new Set();
+  for (const [index, item] of value.characters.entries()) {
+    if (!item || typeof item !== "object") throw new Error(`Character ${index + 1} is invalid.`);
+    const id = String(item.id ?? "").trim();
+    const name = String(item.name ?? "").trim();
+    const role = String(item.role ?? "unspecified role").trim();
+    if (!/^[\p{L}\p{N}_-]+$/u.test(id) || !name) {
+      throw new Error(`Character ${index + 1} needs a valid id and name.`);
+    }
+    if (ids.has(id)) throw new Error(`Duplicate character id "${id}".`);
+    ids.add(id);
+    characters.push({ id, name, role: role || "unspecified role" });
+  }
+
+  if (!Array.isArray(value.scenes) || value.scenes.length === 0) {
+    throw new Error("Scenario must contain at least one scene.");
+  }
+  const scenes = value.scenes.map((scene, sceneIndex) => {
+    if (!scene || typeof scene !== "object") throw new Error(`Scene ${sceneIndex + 1} is invalid.`);
+    const sceneTitle = String(scene.title ?? `Scene ${sceneIndex + 1}`).trim();
+    if (!Array.isArray(scene.beats) || scene.beats.length === 0) {
+      throw new Error(`Scene "${sceneTitle}" has no action or dialogue beats.`);
+    }
+    const beats = scene.beats.map((beat, beatIndex) => {
+      if (!beat || !["action", "dialogue"].includes(beat.kind)) {
+        throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} must be action or dialogue.`);
+      }
+      const characterId = String(beat.characterId ?? "").trim();
+      const content = String(beat.content ?? "").trim();
+      if (!ids.has(characterId)) {
+        throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} references undeclared character "${characterId}".`);
+      }
+      if (!content) throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has empty content.`);
+      const duration = beat.duration;
+      if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0 || duration > 3600)) {
+        throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has an invalid duration.`);
+      }
+      return { kind: beat.kind, characterId, content, ...(duration === undefined ? {} : { duration }) };
+    });
+    return { id: `scene-${sceneIndex + 1}`, title: sceneTitle, beats };
+  });
+
+  return { title, characters, scenes };
+}
+
 export function parseScenario(source) {
   if (typeof source !== "string" || !source.trim()) {
     throw new Error("Scenario is empty.");
