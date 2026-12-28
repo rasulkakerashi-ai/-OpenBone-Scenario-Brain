@@ -205,6 +205,11 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
 }
 
 export async function buildSequenceWithClient(client, projectPath, plan, options = {}) {
+  if (plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
+    beats.slice(0, index).some(other => beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
+  ))) {
+    throw new Error("This scenario contains simultaneous beats. The current executor is sequential; use a multi-layer executor rather than rendering an incorrect timeline.");
+  }
   const tools = await client.listTools();
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
