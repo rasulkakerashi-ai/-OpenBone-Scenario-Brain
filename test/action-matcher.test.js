@@ -67,3 +67,23 @@ test("blocks multi-character plans from single-rig execution", () => {
   assert.equal(result.readyForExecution, false);
   assert.equal(result.characterCount, 2);
 });
+
+
+test("matches generated nod and listening reaction clips", () => {
+  for (const [content, clipName] of [
+    ["nods to show agreement", "nod"],
+    ["listens carefully", "listen"],
+    ["سر تکان می‌دهد", "nod"],
+    ["با دقت گوش می‌دهد", "listen"]
+  ]) {
+    const parsed = parseScenario([
+      "Character: sara | Sara",
+      `Action: sara | ${content}`
+    ].join("\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), [
+      { id: `anim-${clipName}`, name: clipName, duration: 0.9 }
+    ]);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, clipName, content);
+  }
+});
