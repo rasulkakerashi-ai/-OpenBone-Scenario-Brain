@@ -1,0 +1,57 @@
+# Scenario text format (v1)
+
+The first parser is intentionally strict. It converts clearly marked lines into a reliable plan; it does not pretend to understand arbitrary prose yet.
+
+Labels may be written in English or Persian. Each field is separated by a vertical bar (`|`).
+
+## Directives
+
+```text
+Title: The Lost Key
+Character: sara | Sara | curious child
+Character: ali | Ali | careful friend
+
+Scene: Outside the old house
+Action: sara | looks under the wooden steps | 2.0
+Dialogue: sara | I think I saw it here. | 3.0
+Action: ali | kneels and points to a small key | 2.5
+Dialogue: ali | There it is, beside the stone! | 3.0
+
+# Timed overlap example
+# The fourth field is the scene-local start time in seconds.
+# Sara walks while Ali begins speaking at second 1.
+Action: sara | walks toward Ali | 4 | 0
+Dialogue: ali | Wait for me! | 2 | 1
+```
+
+Persian labels are also accepted:
+
+```text
+عنوان: کلید گمشده
+شخصیت: sara | سارا | کودک کنجکاو
+شخصیت: ali | علی | دوست محتاط
+
+صحنه: جلوی خانه قدیمی
+کنش: sara | زیر پله‌های چوبی را نگاه می‌کند | 2
+گفتگو: sara | فکر کنم همین‌جا دیدمش. | 3
+کنش: ali | زانو می‌زند و به کلید اشاره می‌کند | 2.5
+گفتگو: ali | آنجاست، کنار سنگ! | 3
+```
+
+## Rules
+
+- Declare each character before using their ID in an action or dialogue.
+- Character IDs use letters, numbers, underscores or hyphens.
+- A scene starts with `Scene:` / `صحنه:`. If omitted, one default scene is created.
+- An action or dialogue duration is optional and is measured in seconds.
+- A fourth optional field sets an explicit scene-local start time in seconds: `character_id | content | duration | start_time`.
+- Explicit start times may overlap, allowing actions and dialogue to be planned concurrently. A later beat without an explicit start time begins after the furthest scheduled end so far.
+- Default action duration: 2 seconds.
+- Default dialogue duration: 3 seconds.
+- Dialogue belongs to the named character. There is no implicit narrator.
+- Unknown directives, malformed lines, duplicate IDs and undeclared character IDs are errors, not silently discarded text.
+- A scene with no beats is rejected.
+
+## Output
+
+The compiler emits a versioned JSON plan (v2). Each beat includes its scene-local `localStart` and global `start` / `end` times, duration, character ID, role, content and kind (`action` or `dialogue`). Scenes are placed sequentially on one continuous timeline; beats inside a scene may overlap when explicit start times are supplied. Each compiled scene contains independent per-character `tracks`, with beats sorted by start time. The plan flags overlap with `hasOverlaps`. Cross-character overlaps execute in native OpenBone state-machine layers, one per character, with timed hold states preserving offsets on the shared timeline. Overlapping beats on the same character remain unsupported and are rejected rather than flattened. The long-form segment renderer also remains sequential-only. The plan is an intermediate representation, not an OpenBone project or rendered video.

@@ -1,0 +1,32 @@
+import { inferMotionType } from "./procedural-motion.js";
+
+const LOCOMOTION = new Set(["walk", "run", "approach", "retreat"]);
+const FOOT_TARGET = /(?:^|[ _-])(?:foot|feet|ankle|paw)(?:[ _-]?(?:ik|target))?(?:[ _-]?(?:l|r|left|right))?$|^(?:ik|target)[ _-]?(?:foot|feet|ankle|paw)(?:[ _-]?(?:l|r|left|right))?(?:$|[ _-])/iu;
+
+/**
+ * Build a conservative plan for OpenBone's native lock_feet tool.
+ * Only per-beat occurrence clips are eligible: source clips are reusable
+ * assets and must never be destructively polished in place.
+ */
+export function planNativeFootLockPass({ plan, matching, characterRigs, bones, availableTools }) {
+  if (!availableTools?.has?.("lock_feet")) return [];
+  const beatById = new Map((plan.scenes ?? []).flatMap(scene => scene.beats ?? []).map(beat => [beat.id, beat]));
+  const tasks = [];
+  for (const match of matching.matches ?? []) {
+    const beat = beatById.get(match.beatId);
+    if (!beat || !LOCOMOTION.has(inferMotionType(beat))) continue;
+    if (!String(match.animationName ?? "").startsWith("occ_")) continue;
+    const rigBones = characterRigs?.[beat.characterId]?.bones ?? bones ?? [];
+    const targets = rigBones.filter(bone => FOOT_TARGET.test(String(bone.name ?? "")));
+    if (!targets.length) continue;
+    tasks.push({
+      tool: "lock_feet",
+      arguments: {
+        animation: match.animationName,
+        bones: targets.map(bone => String(bone.id ?? bone.name)),
+        fps: plan.fps ?? 30
+      }
+    });
+  }
+  return tasks;
+}

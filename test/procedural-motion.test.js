@@ -1,0 +1,207 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildProceduralMotion, inferMotionType } from "../src/procedural-motion.js";
+
+const bones = [
+  { id: "hip", name: "hip", rotation: 0, y: 120 },
+  { id: "thigh-front", name: "front-thigh", rotation: -90, y: 0 },
+  { id: "thigh-back", name: "back-thigh", rotation: -90, y: 0 },
+  { id: "shin-front", name: "front-shin", rotation: 0, y: 0 },
+  { id: "arm-front", name: "front-arm", rotation: 180, y: 0 },
+  { id: "arm-back", name: "back-arm", rotation: 180, y: 0 },
+  { id: "torso", name: "torso", rotation: 0, y: 0 },
+  { id: "head", name: "head", rotation: 0, y: 0 },
+  { id: "jaw", name: "jaw", rotation: 0, y: 0 }
+];
+
+test("recognizes Persian and English action phrases", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا آرام راه می‌رود" }), "walk");
+  assert.equal(inferMotionType({ kind: "action", content: "the character jumps" }), "jump");
+  assert.equal(inferMotionType({ kind: "action", content: "walks toward Sara" }), "approach");
+  assert.equal(inferMotionType({ kind: "dialogue", content: "سلام!" }), "talk");
+});
+
+test("builds walk keyframes from named leg and arm bones using absolute values", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "walks to the door" }, bones, "Garden");
+  assert.equal(motion.type, "walk");
+  assert.ok(motion.duration > 0);
+  const front = motion.timelines.find(item => item.boneId === "thigh-front");
+  assert.equal(front.keys[0].value, -90);
+  assert.notEqual(front.keys[1].value, -90);
+  assert.equal(front.keys.at(-1).value, -90);
+  const hipTravel = motion.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  assert.equal(hipTravel.keys.at(-1).value, 85);
+  const stationary = buildProceduralMotion({ kind: "action", content: "walks in place" }, bones, "Garden");
+  assert.equal(stationary.timelines.some(item => item.boneId === "hip" && item.property === "x"), false);
+});
+
+test("builds a wave only when an arm bone is identifiable", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "waves hello" }, bones, "Greeting");
+  assert.equal(motion.type, "wave");
+  assert.ok(motion.timelines.some(item => item.boneId === "arm-front"));
+  assert.equal(motion.timelines.some(item => item.boneId === "arm-back"), false, "a wave should animate one arm, not both");
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "waves hello" }, [{ id: "root", name: "root" }]), /Wave requires a recognizable arm/);
+});
+
+test("does not invent a motion for unsupported actions or unknown skeletons", () => {
+  assert.equal(buildProceduralMotion({ kind: "action", content: "writes a letter" }, bones), null);
+  assert.equal(buildProceduralMotion({ kind: "action", content: "walks" }, []), null);
+});
+
+test("creates a speaking gesture from a jaw/head rig", () => {
+  const motion = buildProceduralMotion({ kind: "dialogue", content: "Hello" }, bones, "Speech");
+  assert.equal(motion.type, "talk");
+  assert.ok(motion.timelines.some(item => item.boneId === "jaw"));
+  assert.ok(motion.timelines.some(item => item.boneId === "head"));
+});
+
+test("leaves a subtle held gaze at the end of a look action", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "looks around" }, bones, "Garden");
+  const head = motion.timelines.find(item => item.boneId === "head" && item.property === "rotation");
+  assert.equal(head.keys.at(-1).value, 8);
+});
+
+
+test("directs a speaking character's head toward its dialogue partner", async () => {
+  const { buildProceduralMotion } = await import("../src/procedural-motion.js");
+  const beat = { id: "hello", kind: "dialogue", content: "Hello" };
+  const bones = [
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 }
+  ];
+  const motion = buildProceduralMotion(beat, bones, "meeting", { gazeDirection: 1 });
+  const head = motion.timelines.find(track => track.boneId === "head");
+  assert.equal(head.keys.at(-1).value, 10);
+  const away = buildProceduralMotion(beat, bones, "meeting", { gazeDirection: -1 });
+  const awayHead = away.timelines.find(track => track.boneId === "head");
+  assert.equal(awayHead.keys.at(-1).value, -10);
+});
+
+test("keeps the neutral speaking pose when no dialogue gaze target is known", async () => {
+  const { buildProceduralMotion } = await import("../src/procedural-motion.js");
+  const motion = buildProceduralMotion(
+    { id: "hello", kind: "dialogue", content: "Hello" },
+    [{ id: "head", name: "head", rotation: 0 }]
+  );
+  const head = motion.timelines.find(track => track.boneId === "head");
+  assert.equal(head.keys.at(-1).value, 0);
+});
+
+test("recognizes and builds a compact listener nod reaction", () => {
+  const beat = { kind: "action", content: "nods to show agreement" };
+  assert.equal(inferMotionType(beat), "nod");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "nod");
+  const head = motion.timelines.find(item => item.boneId === "head" && item.property === "rotation");
+  assert.deepEqual(head.keys.map(key => key.time), [0, 0.18, 0.378, 0.576, 0.738, 0.9]);
+  assert.equal(head.keys.at(-1).value, 0);
+  assert.throws(() => buildProceduralMotion(beat, [{ id: "root", name: "root" }]), /Nod requires a recognizable head or torso/);
+});
+
+test("builds a restrained listening reaction without inventing arm movement", () => {
+  const beat = { kind: "action", content: "listens carefully" };
+  assert.equal(inferMotionType(beat), "listen");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "listen");
+  assert.ok(motion.timelines.some(item => item.boneId === "head"));
+  assert.ok(motion.timelines.some(item => item.boneId === "torso"));
+  assert.equal(motion.timelines.some(item => item.boneId.startsWith("arm-")), false);
+});
+
+
+test("builds a one-sided point gesture with a held target direction", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "points toward the door" }, bones, "Conversation");
+  assert.equal(inferMotionType({ kind: "action", content: "points toward the door" }), "point");
+  assert.equal(motion.type, "point");
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false);
+  assert.equal(motion.timelines.find(track => track.boneId === "arm-front").keys.at(-1).value, 152);
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "points" }, [{ id: "root", name: "root" }]), /Pointing requires a recognizable arm/);
+});
+
+test("builds a readable surprise reaction using both arms and a backward torso recoil", () => {
+  const beat = { kind: "action", content: "looks surprised and gasps" };
+  assert.equal(inferMotionType(beat), "surprise");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "surprise");
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-back"));
+  assert.equal(motion.timelines.find(track => track.boneId === "head").keys[1].value, -12);
+  assert.equal(motion.timelines.find(track => track.boneId === "torso").keys[1].value, -7);
+  assert.throws(() => buildProceduralMotion(beat, [{ id: "head", name: "head" }]), /Surprise requires a recognizable torso bone/);
+});
+
+
+test("builds a one-sided reach gesture with an optional partner-directed gaze", () => {
+  const beat = { kind: "action", content: "reaches toward the other character" };
+  assert.equal(inferMotionType(beat), "reach");
+  const motion = buildProceduralMotion(beat, bones, "Conversation", { gazeDirection: 1 });
+  assert.equal(motion.type, "reach");
+  assert.ok(motion.duration > 1);
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false);
+  assert.equal(motion.timelines.find(track => track.boneId === "head").keys.at(-1).value, 4.8);
+  assert.throws(
+    () => buildProceduralMotion(beat, [{ id: "root", name: "root" }]),
+    /Reaching requires a recognizable arm/
+  );
+});
+
+test("recognizes Persian reach phrasing", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا دستش را به سمت علی دراز می‌کند" }), "reach");
+});
+
+
+test("builds approach and retreat travel with a walk cycle and opposite root motion", () => {
+  const approachBeat = { kind: "action", content: "Sara approaches Ali" };
+  assert.equal(inferMotionType(approachBeat), "approach");
+  const approach = buildProceduralMotion(approachBeat, bones, "Meeting", { travelDirection: -1 });
+  assert.equal(approach.type, "approach");
+  assert.ok(approach.timelines.some(track => track.boneId === "thigh-front"));
+  assert.equal(approach.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -105);
+
+  const retreatBeat = { kind: "action", content: "backs away from Ali" };
+  assert.equal(inferMotionType(retreatBeat), "retreat");
+  const retreat = buildProceduralMotion(retreatBeat, bones, "Meeting", { travelDirection: -1 });
+  assert.equal(retreat.type, "retreat");
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 105);
+});
+
+test("recognizes Persian approach and retreat phrasing", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا به علی نزدیک می‌شود" }), "approach");
+  assert.equal(inferMotionType({ kind: "action", content: "علی از او عقب می‌رود" }), "retreat");
+});
+
+
+test("builds distinct one-sided offer and receive gestures in English and Persian", () => {
+  for (const [content, expected] of [
+    ["Sara offers the book to Ali", "offer"],
+    ["سارا کتاب را به علی تعارف می‌کند", "offer"],
+    ["Ali receives the book from Sara", "receive"],
+    ["علی کتاب را از سارا می‌گیرد", "receive"]
+  ]) {
+    const beat = { kind: "action", content };
+    assert.equal(inferMotionType(beat), expected, content);
+    const motion = buildProceduralMotion(beat, bones, "Exchange", { gazeDirection: 1 });
+    assert.equal(motion.type, expected);
+    assert.ok(motion.timelines.some(track => track.boneId === "arm-front"), content);
+    assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false, content);
+    assert.ok(motion.timelines.some(track => track.boneId === "head"), content);
+  }
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "offers a book" }, [{ id: "head", name: "head" }]), /Offering requires a recognizable upper-arm bone/);
+});
+
+test("approach and retreat travel toward or away from the staged partner direction", () => {
+  const approachLeft = buildProceduralMotion(
+    { kind: "action", content: "approaches the companion" }, bones, "Meeting", { travelDirection: -1 }
+  );
+  const retreatFromLeft = buildProceduralMotion(
+    { kind: "action", content: "retreats from the companion" }, bones, "Meeting", { travelDirection: -1 }
+  );
+  const approachX = approachLeft.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  const retreatX = retreatFromLeft.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  assert.equal(approachLeft.travelDirection, -1);
+  assert.equal(approachX.keys.at(-1).value, -105);
+  assert.equal(retreatFromLeft.travelDirection, -1);
+  assert.equal(retreatX.keys.at(-1).value, 105);
+});

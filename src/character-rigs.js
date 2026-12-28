@@ -1,0 +1,217 @@
+import { readFile } from "node:fs/promises";
+import { matchPlanToAnimations } from "./action-matcher.js";
+
+function parseJson(value, label) {
+  try {
+    return JSON.parse(value);
+  } catch {
+    throw new Error(`OpenBone returned invalid JSON for ${label}.`);
+  }
+}
+
+
+function normalizeCharacterText(value) {
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\u064A]/gu, "ی").replace(/[\\u0643]/gu, "ک")
+    .replace(/[_-]+/gu, " ").replace(/\\s+/gu, " ").trim();
+}
+
+/**
+ * Resolve the horizontal travel direction for approach/retreat gestures.
+ * An explicitly named character wins; otherwise the nearest staged partner
+ * is used, with the dialogue focus direction as a final fallback.
+ */
+export function inferCharacterTravelDirection(beat, plan, rigs) {
+  const current = rigs?.[beat?.characterId];
+  const currentX = Number(current?.x);
+  const fallback = Math.sign(current?.gazeDirection ?? 0) || 1;
+  if (!Number.isFinite(currentX)) return fallback;
+  const others = (plan?.characters ?? [])
+    .filter(character => character.id !== beat.characterId)
+    .map(character => ({ character, rig: rigs?.[character.id] }))
+    .filter(item => Number.isFinite(Number(item.rig?.x)));
+  if (!others.length) return fallback;
+  const content = normalizeCharacterText(beat?.content);
+  const named = others.find(({ character }) => [character.id, character.name]
+    .some(value => {
+      const token = normalizeCharacterText(value);
+      return token.length > 1 && content.includes(token);
+    }));
+  const target = named ?? others.sort((a, b) =>
+    Math.abs(Number(a.rig.x) - currentX) - Math.abs(Number(b.rig.x) - currentX)
+  )[0];
+  return Math.sign(Number(target.rig.x) - currentX) || fallback;
+}
+
+function descendantsOf(bones, rootId) {
+  const found = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const bone of bones) {
+      if (bone.parent && found.has(bone.parent) && !found.has(bone.id)) {
+        found.add(bone.id);
+        changed = true;
+      }
+    }
+  }
+  return bones.filter(bone => found.has(bone.id) && bone.id !== rootId);
+}
+
+/**
+ * Import each scenario character as a separate rig under the stage root.
+ * The stage must be a normal OpenBone project; source rigs remain untouched.
+ */
+export async function importCharacterRigs(client, plan, characterProjects, stageRootId, call, onMutation = () => {}, options = {}) {
+  const ids = new Set(plan.characters.map(character => character.id));
+  for (const id of Object.keys(characterProjects)) {
+    if (!ids.has(id)) throw new Error(`Character project supplied for undeclared character "${id}".`);
+  }
+  for (const character of plan.characters) {
+    if (!characterProjects[character.id]) {
+      throw new Error(`Multi-character build needs a rig project for "${character.id}". Supply --character ${character.id}=path/to/rig.obone.`);
+    }
+  }
+
+  const result = {};
+  const stageBlocking = planDialogueBlocking(plan, options.characterOrder);
+  const characterOrder = stageBlocking.order;
+  const count = characterOrder.length;
+  for (let index = 0; index < plan.characters.length; index += 1) {
+    const character = plan.characters[index];
+    const projectPath = characterProjects[character.id];
+    let source;
+    try {
+      source = JSON.parse(await readFile(projectPath, "utf8"));
+    } catch (error) {
+      throw new Error(`Could not read "${character.id}" rig project as an OpenBone JSON .obone file: ${error.message}`);
+    }
+    if (!source?.skeleton?.bones || !Array.isArray(source.animations)) {
+      throw new Error(`Rig project for "${character.id}" is not a valid OpenBone document.`);
+    }
+
+    const before = parseJson(await call(client, "get_document", { section: "skeleton" }), "stage skeleton before character import");
+    const beforeIds = new Set((before.bones ?? []).map(bone => bone.id));
+    const animationNames = source.animations.map(animation => animation.name).filter(Boolean);
+    const report = parseJson(await call(client, "import_data", {
+      document: projectPath,
+      skeleton: true,
+      animations: animationNames,
+      onConflict: "rename"
+    }), `importing character "${character.id}"`);
+    onMutation();
+
+    const after = parseJson(await call(client, "get_document", { section: "skeleton" }), "stage skeleton after character import");
+    const added = (after.bones ?? []).filter(bone => !beforeIds.has(bone.id));
+    const roots = added.filter(bone => bone.parent === stageRootId);
+    if (roots.length !== 1) {
+      throw new Error(`OpenBone imported "${character.id}" but its rig root could not be identified unambiguously (found ${roots.length}).`);
+    }
+    const root = roots[0];
+    const x = stageBlocking.positions[character.id];
+    if (!Number.isFinite(x)) throw new Error('Character "' + character.id + '" is missing from the stable stage positions.');
+    await call(client, "update_bone", { bone: root.id, x });
+    onMutation();
+
+    const rigBones = descendantsOf(after.bones ?? [], root.id);
+    if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
+    const gazeTargetId = stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
+    const gazeDirection = gazeTargetId
+      ? Math.sign(stageBlocking.positions[gazeTargetId] - x)
+      : 0;
+    result[character.id] = {
+      rootId: root.id,
+      rootName: root.name,
+      x,
+      gazeTargetId: gazeTargetId ?? null,
+      gazeDirection,
+      bones: rigBones,
+      animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
+      importedAnimations: report.animations ?? []
+    };
+  }
+  return result;
+}
+
+/**
+ * Pick the most frequent dialogue exchange as the visual focus pair.
+ * Keep an explicitly supplied cast order untouched; otherwise place the pair
+ * next to one another near the middle of the stage.
+ */
+export function planDialogueBlocking(plan, preferredOrder) {
+  const baseOrder = preferredOrder?.length
+    ? [...preferredOrder]
+    : plan.characters.map(character => character.id);
+  const characterIndex = new Map(plan.characters.map((character, index) => [character.id, index]));
+  const exchanges = new Map();
+
+  for (const scene of plan.scenes ?? []) {
+    const dialogue = (scene.beats ?? [])
+      .filter(beat => beat.kind === "dialogue")
+      .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || String(a.id).localeCompare(String(b.id)));
+    for (let index = 1; index < dialogue.length; index += 1) {
+      const previous = dialogue[index - 1];
+      const current = dialogue[index];
+      if (!previous.characterId || !current.characterId || previous.characterId === current.characterId) continue;
+      const gap = (current.start ?? 0) - ((previous.start ?? 0) + (previous.duration ?? 0));
+      if (gap > 8) continue;
+      const pair = [previous.characterId, current.characterId];
+      const key = [...pair].sort().join("|");
+      const existing = exchanges.get(key) ?? { pair, count: 0 };
+      existing.count += 1;
+      exchanges.set(key, existing);
+    }
+  }
+
+  const focus = [...exchanges.values()].sort((a, b) =>
+    b.count - a.count ||
+    (characterIndex.get(a.pair[0]) ?? Number.MAX_SAFE_INTEGER) - (characterIndex.get(b.pair[0]) ?? Number.MAX_SAFE_INTEGER) ||
+    (characterIndex.get(a.pair[1]) ?? Number.MAX_SAFE_INTEGER) - (characterIndex.get(b.pair[1]) ?? Number.MAX_SAFE_INTEGER)
+  )[0];
+  let order = baseOrder;
+  if (focus && !preferredOrder?.length) {
+    const [speaker, responder] = focus.pair;
+    const remaining = baseOrder.filter(id => id !== speaker && id !== responder);
+    const insertAt = Math.floor(remaining.length / 2);
+    order = [...remaining.slice(0, insertAt), speaker, responder, ...remaining.slice(insertAt)];
+  }
+
+  return {
+    order,
+    focusPair: focus?.pair ?? [],
+    exchangeCount: focus?.count ?? 0,
+    positions: Object.fromEntries(order.map((id, index) => [id, Math.round((index - (order.length - 1) / 2) * 140)]))
+  };
+}
+
+/** Match each character's beats only against that character's imported clips. */
+export function matchPlanByCharacter(plan, animations, rigs, customMap = {}) {
+  const matches = [];
+  const unmatched = [];
+  const limitations = [];
+
+  for (const character of plan.characters) {
+    const scenes = plan.scenes
+      .map(scene => ({ ...scene, beats: scene.beats.filter(beat => beat.characterId === character.id) }))
+      .filter(scene => scene.beats.length);
+    if (!scenes.length) continue;
+    const subplan = { ...plan, characters: [character], scenes };
+    const rig = rigs?.[character.id];
+    const available = rig
+      ? animations.filter(animation => rig.animationIds.includes(animation.id))
+      : animations;
+    const result = matchPlanToAnimations(subplan, available, customMap);
+    matches.push(...result.matches);
+    unmatched.push(...result.unmatched);
+    limitations.push(...result.limitations);
+  }
+
+  return {
+    matchVersion: 2,
+    readyForExecution: unmatched.length === 0 && limitations.length === 0,
+    characterCount: plan.characters.length,
+    matches,
+    unmatched,
+    limitations: [...new Set(limitations)]
+  };
+}

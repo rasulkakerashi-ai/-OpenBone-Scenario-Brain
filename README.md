@@ -1,2 +1,137 @@
-# -OpenBone-Scenario-Brain
-مغز هوشمند تبدیل سناریو به انیمیشن دوبعدی با پشتیبانی از ویندوز و لینوکس
+# OpenBone Scenario Brain
+
+A lightweight, cross-platform project focused on one job: **turn a written 2D animation scenario into a timed OpenBone animation using a character rig that already exists in the project**.
+
+This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
+
+## Current milestone: 1.0 — real segmented rendering and video joining
+
+Implemented:
+- Persian/English scenario compiler with character roles, actions and dialogue.
+- Optional local Ollama interpretation for free-form story text, followed by deterministic schema validation.
+- Continuous scene timeline and duration control.
+- Read-only OpenBone MCP inspection and document validation.
+- Action/dialogue matching against real animation clips, with explicit JSON overrides.
+- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn/nod/listen when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
+- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Measured pose-boundary diagnostics and verified pose-handoff clips.
+- Occurrence-specific animation clips and measured root-motion rebasing without modifying reusable source clips.
+- Optional MP4/WebM export through OpenBone when FFmpeg is installed.
+- Rollback of newly added state-machine edits if simulation, validation or preview fails.
+- Automated tests and Linux/Windows CI.
+- Real OpenBone MCP integration tests that create temporary rigs, generate seven motion types, verify per-character root/pose continuity, render GIF/MP4 output, and join long-form segments on Linux.
+- Multi-character imports using one existing `.obone` rig per declared character.
+- Long-form rendering that splits stories at beat boundaries, renders each segment in a fresh stage copy, carries measured per-character root positions forward, and joins MP4 segments with FFmpeg.
+
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Simultaneous beats across different characters now run on independent OpenBone state-machine layers with a shared timeline; overlapping beats on the same character are still rejected. Characters use dialogue-aware initial blocking: the most frequent nearby speaker/responder exchange is placed as an adjacent focus pair, while explicit cast order remains stable. Imported rigs are placed using those calculated stage positions, and generated speaking/look clips receive a small directional head-and-torso gaze offset toward the focus partner. This is a first-pass rig-local rotation heuristic, not full eye tracking or calibrated facing; per-scene movement, physical interaction choreography and camera-aware staging remain future work. The segmented renderer still accepts sequential stories only and rejects overlapping plans; each OpenBone render is limited to 20 seconds before segmentation. Cross-segment continuity carries measured hip/pelvis/root translation, not full-body pose, and keeps a fixed stage artboard/camera. Camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Simple nod and listening reactions are generated as restrained head/torso keyframes when the rig exposes those bones. Unmatched dialogue is not silently replaced with idle.
+
+### Long-form rendering
+
+Stories can be rendered as real OpenBone segments and joined into one MP4 without cutting an action or dialogue beat in half:
+
+```bash
+node src/cli.js render-segments story.txt \
+  --project path/to/clean-stage.obone \
+  --character sara=path/to/sara.obone \
+  --character ali=path/to/ali.obone \
+  --max-seconds 18 --max-beats 10 \
+  --out-dir rendered-story --ollama
+```
+
+The command creates a separate stage-project copy for each segment, renders a GIF preview and MP4 for every segment, carries measured root positions forward per character, then joins the MP4 files with FFmpeg. It writes `render-manifest.json` with source time ranges, actual render durations, file sizes and cross-segment root-continuity checks. The fixed stage artboard is copied unchanged, and multi-character spacing uses the full story cast order so a character does not jump horizontally just because another character is absent from one segment.
+
+The existing `segment` command still writes a planning-only `.segments.json` manifest without touching OpenBone. If a beat exceeds the segment limit, rendering stops rather than silently cutting dialogue or motion. Use a clean stage project as the `--project` input; the renderer copies it for each segment. Multi-character stories need one `--character id=rig.obone` argument per declared character. FFmpeg is required for MP4 joining. Segment renders currently carry root translation and fixed camera framing; full-body pose handoffs across segment boundaries, camera moves, scene transitions and audio mixing remain future work.
+
+## Requirements
+
+- Node.js 20 or newer.
+- FFmpeg on PATH for MP4 export and long-form MP4 joining.
+- A local Ollama server and selected model only for free-form story interpretation.
+
+## Quick start
+
+The platform launchers check the Node.js version, install missing npm dependencies, and pass all arguments to the scenario CLI.
+
+**Windows (Command Prompt):**
+
+```bat
+run-windows.bat --help
+run-windows.bat examples/short-scene.txt --out short-scene.plan.json
+```
+
+**Linux:**
+
+```bash
+chmod +x run-linux.sh
+./run-linux.sh --help
+./run-linux.sh examples/short-scene.txt --out short-scene.plan.json
+```
+
+You can still use Node directly:
+
+```bash
+npm install
+npm test
+npm run check
+node src/cli.js examples/short-scene.txt --out short-scene.plan.json
+node src/cli.js interpret story.txt --model qwen2.5:3b
+node src/cli.js inspect path/to/character.obone
+node src/cli.js prepare story.txt --project path/to/character.obone --ollama
+node src/cli.js build story.txt --project path/to/stage.obone --character sara=path/to/sara.obone --character ali=path/to/ali.obone --ollama --export mp4
+```
+
+The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, adding generated helper animations when needed and creating a new state machine. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` for a video file. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
+
+Dialogue recordings can be attached per dialogue beat with repeated `--dialogue-audio beat_id=voice.wav` options. For example, `build` accepts `--mouth-slot sara=Mouth` and repeated `--mouth-shape sara=rest=mouth_rest` (shapes: rest, closed, small, open, wide, round). WAV files with all six mouth attachments use OpenBone's native `lip_sync`; other supported audio files play through the native `add_audio_key` track. If lip-sync fails, audio playback falls back to `add_audio_key`. Beat IDs can be read from the compiled plan JSON. The segmented renderer accepts the same flags and resolves voice paths relative to the original stage project.
+
+Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
+
+See the [OpenBone capability map](docs/openbone-capability-map.md) and the [live MCP tool catalog](docs/openbone-tool-catalog.md) before adding functionality; use `npm run openbone:catalog` to refresh the inventory from the connected server. See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
+
+
+## Concurrent scene timing
+
+Scenario beats can include a fourth field for an explicit scene-local start time:
+
+```text
+Action: sara | walks toward Ali | 4 | 0
+Dialogue: ali | Wait for me! | 2 | 1
+```
+
+The compiler preserves explicit overlap, builds sorted per-character tracks and marks `hasOverlaps: true`. For cross-character overlap, the executor creates one native OpenBone state-machine layer per character, inserts timed hold states where needed, and renders the layers together on the same clock. Overlap within one character is rejected because this milestone does not yet compose simultaneous body-part actions. The long-form segment renderer also remains sequential-only.
+
+
+## Long-form segmented rendering
+
+Use `render-segments` for stories longer than OpenBone's 20-second per-render limit. The planner keeps simultaneous beats from different characters together in the same segment and the renderer builds independent OpenBone character layers, so dialogue/listener reactions are not flattened into a sequential timeline. An overlap cluster may exceed `--max-beats` to remain atomic, but it may not exceed `--max-seconds`. Simultaneous actions on the same character are still rejected because the current rig-layer strategy cannot safely blend them.
+
+```bash
+node src/cli.js render-segments examples/one-minute-story.txt --project stage.obone --character ci_actor=actor.obone --character ci_friend=friend.obone --max-seconds 10 --max-beats 20 --export-path one-minute-story.mp4
+```
+
+Dialogue reactions are enabled by default; add `--no-dialogue-reactions` only when a sequential-only timeline is required. Dialogue recordings and mouth-slot mappings can be supplied with the same `--dialogue-audio`, `--mouth-slot` and `--mouth-shape` flags documented above.
+
+## Bandit02 sprite-sequence acceptance rig
+
+The Bandit02 sample is a native OpenBone sprite-sequence rig (one root bone and one sprite slot), not a cut-up skeletal character. The scenario matcher recognizes its real named clips, including the project's `Idle`, `Walk`, `Attack`, `Jump`, `Fall`, `Hurt` and `Die` animations. English and Persian action phrases are covered by automated matcher tests.
+
+First inspect and prepare the character project:
+
+```bash
+node src/cli.js inspect path/to/Bandit02.obone
+node src/cli.js prepare examples/bandit02-story.txt --project path/to/Bandit02.obone
+```
+
+To render it, provide a separate clean stage project and import Bandit02 as the character rig:
+
+```bash
+node src/cli.js render-segments examples/bandit02-story.txt \
+  --project path/to/clean-stage.obone \
+  --character bandit=path/to/Bandit02.obone \
+  --max-seconds 10 --max-beats 12 \
+  --export-path bandit02-story.mp4
+```
+
+The Bandit02 matcher tests use the exact animation names and IDs read from the supplied `.obone` file. **Important verification boundary:** the automated OpenBone MCP render workflow currently creates its own temporary test rigs; it does not yet import or render this Bandit02 asset. Run the `inspect` command above against the actual file first, then attempt the render command locally with the real MCP server before treating Bandit02 playback as accepted.
+
+The project contains no dialogue/talking clip, so dialogue beats are intentionally reported as unmatched rather than replaced with idle. Since the rig has only one root bone and a flattened sprite sequence, it can play its seven authored actions but cannot provide independent arm/leg IK, custom limb gestures, or generated phoneme lip-sync. Targeted approach/retreat choreography also needs an explicit clip mapping or a future sprite-sequence-aware movement pass. Use a separate skeletal rig when a story requires those capabilities.

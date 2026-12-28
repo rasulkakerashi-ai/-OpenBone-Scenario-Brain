@@ -1,0 +1,21 @@
+{
+  "name": "openbone-scenario-brain",
+  "version": "0.7.0",
+  "private": true,
+  "description": "A lightweight scenario compiler and animation planner for OpenBone.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/native-quality.test.js test/dialogue-audio.test.js test/dialogue-reactions.test.js test/pose-continuity.test.js test/segment-planner.test.js test/cli-options.test.js test/character-rigs.test.js test/action-matcher.test.js test/ollama-interpreter.test.js test/openbone-client.test.js test/procedural-motion.test.js test/scenario.test.js test/state-machine-builder.test.js test/root-motion.test.js",
+    "check": "node --check src/root-motion.js && node --check src/pose-continuity.js && node --check src/scenario-parser.js && node --check src/segment-planner.js && node --check src/segment-renderer.js && node --check src/character-rigs.js && node --check src/planner.js && node --check src/action-matcher.js && node --check src/openbone-client.js && node --check src/state-machine-builder.js && node --check src/ollama-interpreter.js && node --check src/cli.js && node --check src/procedural-motion.js && node --check src/native-quality.js && node --check src/dialogue-audio.js && node --check src/dialogue-reactions.js",
+    "test:openbone": "node test/openbone-integration.js",
+    "openbone:catalog": "node scripts/inspect-openbone-tools.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@openbone/mcp": "0.6.2"
+  },
+  "license": "MIT"
+}
