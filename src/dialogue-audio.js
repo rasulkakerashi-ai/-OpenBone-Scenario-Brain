@@ -4,7 +4,7 @@
  * mouth slot for that beat's character. Source clips are never modified:
  * the builder targets the per-beat occurrence animation.
  */
-export function planNativeLipSyncPass({ plan, matching, dialogueAudio, mouthSlots, availableTools }) {
+export function planNativeLipSyncPass({ plan, matching, dialogueAudio, mouthSlots, mouthMappings, availableTools }) {
   if (!availableTools?.has?.("import_audio") || !availableTools?.has?.("lip_sync")) return [];
   if (!dialogueAudio || typeof dialogueAudio !== "object" || !mouthSlots || typeof mouthSlots !== "object") return [];
   const beatById = new Map((plan.scenes ?? []).flatMap(scene => scene.beats ?? []).map(beat => [beat.id, beat]));
@@ -14,9 +14,9 @@ export function planNativeLipSyncPass({ plan, matching, dialogueAudio, mouthSlot
     if (!beat || beat.kind !== "dialogue") continue;
     const path = dialogueAudio[beat.id];
     const slot = mouthSlots[beat.characterId];
-    if (typeof path !== "string" || !path.trim() || typeof slot !== "string" || !slot.trim()) continue;
+    if (typeof path !== "string" || !path.trim() || !/\\.wav$/iu.test(path.trim()) || typeof slot !== "string" || !slot.trim()) continue;
     if (!String(match.animationName ?? "").startsWith("occ_")) continue;
-    const mapping = mouthSlots[beat.characterId + ":mapping"];
+    const mapping = mouthMappings?.[beat.characterId];
     tasks.push({
       beatId: beat.id,
       characterId: beat.characterId,
