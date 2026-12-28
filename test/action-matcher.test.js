@@ -208,3 +208,18 @@ test("matches Bandit02 native sprite-sequence actions by their real OpenBone cli
     assert.equal(result.matches[0].animationName, expected, content);
   }
 });
+
+
+test("does not fake a get-up action with Bandit02 idle", () => {
+  const parsed = parseScenario([
+    "Character: bandit | Bandit 02",
+    "Action: bandit | gets back up and waits quietly"
+  ].join("\\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), [
+    { id: "anim_bandit_idle", name: "Idle", duration: 2 },
+    { id: "anim_bandit_fall", name: "FallDown", duration: 2 / 3 }
+  ]);
+  assert.equal(result.readyForExecution, false);
+  assert.equal(result.matches.length, 0);
+  assert.match(result.unmatched[0].reason, /no matching animation clip found/);
+});
