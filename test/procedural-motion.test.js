@@ -32,7 +32,7 @@ test("builds walk keyframes from named leg and arm bones using absolute values",
 test("builds a wave only when an arm bone is identifiable", () => {
   const motion = buildProceduralMotion({ kind: "action", content: "waves hello" }, bones, "Greeting");
   assert.equal(motion.type, "wave");
-  assert.ok(motion.timelines.some(item => item.boneId === "arm-front"));
+  assert.ok(motion.timelines.some(item => item.boneId === "arm-front"));\n  assert.equal(motion.timelines.some(item => item.boneId === "arm-back"), false, "a wave should animate one arm, not both");
   assert.equal(buildProceduralMotion({ kind: "action", content: "waves hello" }, [{ id: "root", name: "root" }]), null);
 });
 

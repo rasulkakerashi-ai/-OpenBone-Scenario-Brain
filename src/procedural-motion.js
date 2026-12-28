@@ -40,8 +40,8 @@ function classify(bones) {
 
 function sideSign(bone, index) {
   const n = normalize(bone.name);
-  if (/front|left|چپ/u.test(n)) return 1;
-  if (/back|right|راست/u.test(n)) return -1;
+  if (/front|left|چپ|(?:^| )l$/u.test(n)) return 1;
+  if (/back|right|راست|(?:^| )r$/u.test(n)) return -1;
   return index % 2 ? -1 : 1;
 }
 
@@ -94,7 +94,7 @@ export function buildProceduralMotion(beat, bones, title = "scenario") {
     add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 4 : 2], [0.5, 0], [0.75, type === "run" ? 4 : 2], [1, 0]]);
     add(g.head, "rotation", () => cycle(-2));
   } else if (type === "jump") {
-    requireBones([...g.thighs, ...g.torso, ...g.hips], "Jump requires a recognizable leg, hip or torso bone.");
+    requireBones([...g.thighs, ...g.hips], "Jump requires a recognizable thigh or hip bone.");
     duration = 1.15;
     const pose = [[0, 0], [0.18, 24], [0.42, -12], [0.68, -8], [0.86, 20], [1, 0]];
     add(g.thighs, "rotation", (bone, i) => pose.map(([t, v]) => [t, v * sideSign(bone, i)]));
@@ -103,11 +103,14 @@ export function buildProceduralMotion(beat, bones, title = "scenario") {
     add(g.torso, "rotation", () => [[0, 0], [0.18, -5], [0.42, 4], [0.68, 3], [0.86, -4], [1, 0]]);
     add(g.hips, "y", () => [[0, 0], [0.18, -5], [0.42, 25], [0.68, 25], [0.86, -4], [1, 0]]);
   } else if (type === "wave") {
-    requireBones([...g.arms, ...g.forearms, ...g.hands], "Wave requires a recognizable arm, forearm or hand bone.");
+    const candidates = [...g.arms, ...g.forearms, ...g.hands];
+    requireBones(candidates, "Wave requires a recognizable arm, forearm or hand bone.");
+    const chosenSide = sideSign(candidates[0], 0);
+    const onChosenSide = items => items.filter((bone, index) => sideSign(bone, index) === chosenSide);
     duration = 1.4;
-    add(g.arms, "rotation", () => [[0, 0], [0.18, -38], [0.35, -48], [0.52, -45], [0.69, -50], [0.86, -42], [1, 0]]);
-    add(g.forearms, "rotation", () => [[0, 0], [0.18, -28], [0.35, -8], [0.52, -30], [0.69, -8], [0.86, -28], [1, 0]]);
-    add(g.hands, "rotation", () => [[0, 0], [0.18, 0], [0.35, 18], [0.52, -18], [0.69, 18], [0.86, -12], [1, 0]]);
+    add(onChosenSide(g.arms), "rotation", () => [[0, 0], [0.18, -38], [0.35, -48], [0.52, -45], [0.69, -50], [0.86, -42], [1, 0]]);
+    add(onChosenSide(g.forearms), "rotation", () => [[0, 0], [0.18, -28], [0.35, -8], [0.52, -30], [0.69, -8], [0.86, -28], [1, 0]]);
+    add(onChosenSide(g.hands), "rotation", () => [[0, 0], [0.18, 0], [0.35, 18], [0.52, -18], [0.69, 18], [0.86, -12], [1, 0]]);
   } else if (type === "talk") {
     requireBones([...g.jaw, ...g.head, ...g.torso], "Speaking gesture requires a recognizable jaw, head or torso bone.");
     duration = 1.2;
