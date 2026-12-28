@@ -90,7 +90,9 @@ try {
     const video = await stat(videoPath);
     assert.ok(video.size > 1000, "OpenBone should write a non-empty MP4 video");
   }
-  assert.equal(result.statesCreated, 7);
+  assert.equal(result.beatsCreated, 7);
+  assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
+  assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create measured pose-handoff clips for root-motion boundaries");
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
   assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
   assert.equal(result.characterRigs.ci_actor.bones, result.characterRigs.ci_friend.bones);
@@ -114,6 +116,8 @@ try {
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
     statesCreated: result.statesCreated,
+    beatsCreated: result.beatsCreated,
+    poseHandoffsCreated: result.poseHandoffsCreated,
     poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
     mp4Exported: Boolean(result.exportResult),
