@@ -86,6 +86,24 @@ test("refuses overlapping timelines before opening or modifying an OpenBone proj
   assert.equal(client.calls.length, 0);
 });
 
+test("rejects overlapping beats on the same character before opening the project", async () => {
+  const sameCharacterOverlap = compileScenario(parseScenario([
+    "Character: sara | Sara",
+    "Scene: Garden",
+    "Action: sara | walks to the gate | 2 | 0",
+    "Dialogue: sara | Hello there | 2 | 1"
+  ].join("\n")));
+  assert.equal(sameCharacterOverlap.hasOverlaps, true);
+  const client = new FakeClient();
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", sameCharacterOverlap, {
+      characterProjects: { sara: "sara.obone" }
+    }),
+    /overlapping actions on one rig/i
+  );
+  assert.equal(client.calls.length, 0, "unsupported same-character overlap must be rejected before project edits");
+});
+
 test("creates a sequential state machine in reverse dependency order", async () => {
   const client = new FakeClient();
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
