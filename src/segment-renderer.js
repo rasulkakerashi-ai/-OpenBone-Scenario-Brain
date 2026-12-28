@@ -146,7 +146,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
     joinMode,
     camera: "Fixed stage artboard copied unchanged for every segment.",
     rootContinuity: {
-      status: characterProjects ? "measured-and-carried" : "single-project-fixed-stage",
+      status: options.characterProjects ? "measured-and-carried" : "single-project-fixed-stage",
       checks: crossSegmentRootChecks
     },
     segments: rendered.map(({ rootMotionRebase, ...item }) => item),
