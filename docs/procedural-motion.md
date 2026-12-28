@@ -18,3 +18,9 @@ The generator recognizes conservative English/Persian bone-name patterns and wri
 Generated helper animations are named `<scene>_auto_<action>`. Existing matching clips always take priority. New animation and state-machine edits are tracked for rollback if validation, simulation or preview rendering fails.
 
 Accurate phoneme-driven mouth shapes, foot locking, IK-aware contacts, nuanced facial acting, physical prop transfer/contact and motion-quality review remain future work. Offer/receive gestures are independent acting poses: they do not prove that the hands meet or that an object changes ownership. Reach is an expressive approximation and does not attach the hand to a prop or another character. Pointing and surprise are deterministic first-pass gestures; they are not context-aware acting or hand-to-object contact.
+
+
+
+## Partner-directed approach and retreat
+
+Generated approach/retreat clips use the explicitly named character in the action text when available; otherwise they move toward the nearest staged partner. Retreat reverses that direction. Direction-specific generated clips are cached separately so a character can approach a partner on either side without reusing the wrong-way animation.
