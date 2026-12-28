@@ -278,6 +278,7 @@ try {
     arguments: { name: "Scenario Brain Concurrent Stage", path: overlapStagePath, width: 480, height: 240 }
   })));
   assert.ok(overlapStage.rootBone, "OpenBone should create the stage for concurrent character tracks");
+  await addStageEnvironment(client, typeof overlapStage.rootBone === "string" ? overlapStage.rootBone : overlapStage.rootBone.id ?? overlapStage.rootBone.name);
   const overlapScenario = parseScenario([
     "Character: ci_actor | Test actor | integration fixture",
     "Character: ci_friend | Test friend | integration fixture",
@@ -333,6 +334,7 @@ try {
       arguments: { name: "Scenario Brain Segmented Stage", path: segmentStagePath, width: 480, height: 240 }
     })));
     assert.ok(segmentStage.rootBone, "OpenBone should create the clean base stage for segment renders");
+    await addStageEnvironment(client, typeof segmentStage.rootBone === "string" ? segmentStage.rootBone : segmentStage.rootBone.id ?? segmentStage.rootBone.name);
     segmentedResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, plan, {
       characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
       characterOrder: plan.characters.map(character => character.id),
@@ -406,6 +408,7 @@ try {
     integration: "passed",
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
+    nativeFootLocks: result.nativeQuality.map(item => ({ animation: item.animation, status: item.status })),
     statesCreated: result.statesCreated,
     beatsCreated: result.beatsCreated,
     poseHandoffsCreated: result.poseHandoffsCreated,
