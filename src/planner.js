@@ -39,7 +39,6 @@ export function compileScenario(parsed, options = {}) {
         end: Number(end.toFixed(3)),
         ...(beat.at === undefined ? {} : { scheduledAt: Number(beat.at.toFixed(3)) })
       };
-      localCursor += duration;
       return planned;
     });
     sceneCursor += localCursor;
