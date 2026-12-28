@@ -15,11 +15,11 @@ export function renderCatalog(tools, version = "@openbone/mcp (installed)") {
     "## Complete tool index",
     "",
     "| Tool | What it does | Input schema |",
-    "|---|---|---|---"
+    "|---|---|---|"
   ];
   for (const tool of sorted) {
     const description = String(tool.description ?? "No description supplied by this server.").replace(/\s+/g, " ").replace(/\|/g, "\\|");
-    const schema = JSON.stringify(tool.inputSchema ?? {}).replace(/\\|/g, "\\\\|");
+    const schema = JSON.stringify(tool.inputSchema ?? {}).replace(/\|/g, "\\|");
     lines.push("| `" + tool.name + "` | " + description + " | `" + schema + "` |");
   }
   lines.push("", "## Operating rule", "", "Before implementing a capability, search this catalog for an existing OpenBone tool and inspect its input schema. Prefer the native tool. Add Scenario Brain code only for orchestration, missing behavior, validation, or a documented limitation. Never infer that a tool exists from a category name; confirm it in the live catalog.", "");
