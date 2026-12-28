@@ -13,10 +13,11 @@ Implemented:
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
-- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.\n- Optional MP4/WebM export through OpenBone when FFmpeg is installed.
+- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
-- A real OpenBone MCP integration test that creates a temporary vector rig, adds walk/talk clips, builds a scenario state machine and renders a GIF.
+- A real OpenBone MCP integration test that creates a temporary vector rig, generates walk/talk/jump/wave/look motions, builds a scenario state machine and renders a GIF.
 
 **Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging and long-form segmentation are subsequent milestones. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 
@@ -26,7 +27,8 @@ Implemented:
 - Run `npm install` once.
 - OpenBone MCP server is downloaded on first use via `npx`; first use needs internet access.
 - Free-form story interpretation requires a local Ollama server and the selected model.
-- GIF preview does not require FFmpeg.\n- MP4/WebM export requires FFmpeg on PATH.
+- GIF preview does not require FFmpeg.
+- MP4/WebM export requires FFmpeg on PATH.
 
 ## Run
 
