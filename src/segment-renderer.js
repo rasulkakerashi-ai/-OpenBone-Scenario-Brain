@@ -1,5 +1,5 @@
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { connectOpenBone } from "./openbone-client.js";
 import { buildSequenceWithClient } from "./state-machine-builder.js";
