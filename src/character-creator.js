@@ -98,8 +98,8 @@ export async function createProceduralCharacter(client, options = {}) {
     await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
     await part(`${side}-iris`, head, "ellipse", { x: sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
   }
-  await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "none", 0);
-  await part("smile", head, "ellipse", { x: 0, y: -1, width: 17, height: 5 }, palette.mouth, "none", 0);
+  await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
+  await part("smile", head, "ellipse", { x: 0, y: -1, width: 17, height: 5 }, palette.mouth, palette.mouth, 0);
 
   // A small native acting set: idle breath and a looping walk cycle.
   await invoke(client, "create_animation", { name: "Idle", duration: 2 }, "creating Idle animation");
