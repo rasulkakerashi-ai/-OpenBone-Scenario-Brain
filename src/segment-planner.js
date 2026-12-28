@@ -1,16 +1,9 @@
 /**
  * Split a compiled story into render-sized chunks without cutting an action or
- * dialogue beat in half. Global timestamps and source scene/beat IDs survive.
- * The continuity contract deliberately carries identity and ordering only;
- * it never invents screen positions or poses that the animation engine has
- * not measured.
+ * dialogue beat in half. Cross-character overlaps stay together in the same
+ * segment so OpenBone can render them on independent character layers.
  */
 export function segmentScenarioPlan(plan, options = {}) {
-  if (plan?.hasOverlaps || plan?.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
-    beats.slice(0, index).some(other => beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
-  ))) {
-    throw new Error("This scenario contains simultaneous beats. Segmentation currently requires a multi-layer renderer and will not flatten overlapping actions into a false sequential timeline.");
-  }
   const maxDuration = options.maxDuration ?? 20;
   const maxBeats = options.maxBeats ?? 12;
   if (!Number.isFinite(maxDuration) || maxDuration <= 0 || maxDuration > 3600) {
@@ -25,35 +18,75 @@ export function segmentScenarioPlan(plan, options = {}) {
 
   const sourceBeats = plan.scenes.flatMap(scene =>
     scene.beats.map(beat => ({ ...beat, sourceSceneId: scene.id, sourceSceneTitle: scene.title }))
-  );
+  ).sort((a, b) => a.start - b.start || a.end - b.end || a.characterId.localeCompare(b.characterId));
   if (!sourceBeats.length) throw new Error("Cannot segment a scenario with no beats.");
 
-  const chunks = [];
-  let current = [];
-  let duration = 0;
-  const flush = () => {
-    if (!current.length) return;
-    chunks.push({ beats: current, duration });
-    current = [];
-    duration = 0;
-  };
-
-  for (const beat of sourceBeats) {
-    if (!Number.isFinite(beat.duration) || beat.duration <= 0) {
-      throw new Error(`Beat "${beat.id}" has no valid duration.`);
+  for (let i = 0; i < sourceBeats.length; i += 1) {
+    const beat = sourceBeats[i];
+    if (!Number.isFinite(beat.start) || !Number.isFinite(beat.end) || beat.end <= beat.start ||
+        !Number.isFinite(beat.duration) || beat.duration <= 0) {
+      throw new Error(`Beat "${beat.id}" has no valid timeline interval.`);
     }
     if (beat.duration > maxDuration) {
       throw new Error(`Beat "${beat.id}" lasts ${beat.duration}s, longer than the ${maxDuration}s segment limit. Shorten or explicitly split this beat in the source scenario.`);
     }
-    if (current.length && (duration + beat.duration > maxDuration || current.length >= maxBeats)) flush();
+    for (let j = 0; j < i; j += 1) {
+      const other = sourceBeats[j];
+      if (beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9 &&
+          beat.characterId === other.characterId) {
+        throw new Error(`Simultaneous beats "${other.id}" and "${beat.id}" overlap on the same character. OpenBone's multi-layer renderer requires overlapping beats to belong to different characters.`);
+      }
+    }
+  }
+
+  const chunks = [];
+  let current = [];
+  let segmentStart = null;
+  let segmentEnd = null;
+  const flush = () => {
+    if (!current.length) return;
+    chunks.push({
+      beats: current,
+      start: segmentStart,
+      end: segmentEnd,
+      duration: Number((segmentEnd - segmentStart).toFixed(3))
+    });
+    current = [];
+    segmentStart = null;
+    segmentEnd = null;
+  };
+
+  for (const beat of sourceBeats) {
+    if (!current.length) {
+      current = [beat];
+      segmentStart = beat.start;
+      segmentEnd = beat.end;
+      continue;
+    }
+    const overlapsCurrent = beat.start < segmentEnd - 1e-9;
+    const candidateEnd = Math.max(segmentEnd, beat.end);
+    const candidateDuration = candidateEnd - segmentStart;
+    const exceedsDuration = candidateDuration > maxDuration + 1e-9;
+    const exceedsBeats = current.length >= maxBeats;
+
+    if (exceedsDuration && overlapsCurrent) {
+      throw new Error(`Overlapping beat cluster ending at "${beat.id}" spans ${candidateDuration}s, longer than the ${maxDuration}s segment limit. Shorten or split the overlapping actions.`);
+    }
+    if ((exceedsDuration || exceedsBeats) && !overlapsCurrent) {
+      flush();
+      current = [beat];
+      segmentStart = beat.start;
+      segmentEnd = beat.end;
+      continue;
+    }
+    // A simultaneous cluster is atomic: it may exceed maxBeats, but never
+    // maxDuration, because splitting it would destroy the intended acting.
     current.push(beat);
-    duration += beat.duration;
+    segmentEnd = candidateEnd;
   }
   flush();
 
   const segments = chunks.map((chunk, index) => {
-    const start = chunk.beats[0].start;
-    const end = chunk.beats.at(-1).end;
     const sceneGroups = [];
     for (const beat of chunk.beats) {
       let scene = sceneGroups.at(-1);
@@ -70,10 +103,11 @@ export function segmentScenarioPlan(plan, options = {}) {
       }
       scene.beats.push({
         ...beat,
-        segmentStart: Number((beat.start - start).toFixed(3)),
-        segmentEnd: Number((beat.end - start).toFixed(3))
+        segmentStart: Number((beat.start - chunk.start).toFixed(3)),
+        segmentEnd: Number((beat.end - chunk.start).toFixed(3))
       });
-      scene.end = beat.end;
+      scene.start = Math.min(scene.start, beat.start);
+      scene.end = Math.max(scene.end, beat.end);
     }
     const characterIds = [...new Set(chunk.beats.map(beat => beat.characterId))];
     return {
@@ -81,20 +115,20 @@ export function segmentScenarioPlan(plan, options = {}) {
       index: index + 1,
       count: chunks.length,
       title: sceneGroups.map(scene => scene.title).filter((title, i, all) => all.indexOf(title) === i).join(" / "),
-      sourceStart: start,
-      sourceEnd: end,
-      duration: Number(chunk.duration.toFixed(3)),
+      sourceStart: chunk.start,
+      sourceEnd: chunk.end,
+      duration: chunk.duration,
       characters: characterIds,
       scenes: sceneGroups.map(scene => ({
         ...scene,
-        start: Number((scene.start - start).toFixed(3)),
-        end: Number((scene.end - start).toFixed(3))
+        start: Number((scene.start - chunk.start).toFixed(3)),
+        end: Number((scene.end - chunk.start).toFixed(3))
       })),
       continuity: {
         previousSegment: index ? `segment-${String(index).padStart(3, "0")}` : null,
         nextSegment: index < chunks.length - 1 ? `segment-${String(index + 2).padStart(3, "0")}` : null,
         declaredCharacterIds: plan.characters.map(character => character.id),
-        note: "Character identity and story order are preserved. Pose, screen position and camera continuity require engine-side measurements and are not fabricated by this planner."
+        note: "Cross-character overlaps remain simultaneous inside each segment. Character identity, global timing and source scene/beat IDs are preserved; measured root positions are carried between segments."
       }
     };
   });
@@ -109,7 +143,7 @@ export function segmentScenarioPlan(plan, options = {}) {
     limits: { maxDuration, maxBeats },
     characters: plan.characters,
     segments,
-    nextStep: "Render each segment in OpenBone, then verify measured pose/camera continuity before joining the outputs."
+    nextStep: "Render each segment with OpenBone's per-character layers, then verify measured root and pose continuity before joining the outputs."
   };
 }
 
@@ -140,6 +174,12 @@ export function buildSegmentRenderPlan(plan, segment) {
       beats
     };
   });
+  const segmentBeats = scenes.flatMap(scene => scene.beats);
+  const hasOverlaps = segmentBeats.some((beat, index) => segmentBeats.slice(0, index).some(other =>
+    beat.characterId !== other.characterId &&
+    beat.start < other.end - 1e-9 &&
+    beat.end > other.start + 1e-9
+  ));
   return {
     ...plan,
     status: "segment-render-plan",
@@ -147,6 +187,7 @@ export function buildSegmentRenderPlan(plan, segment) {
     duration: segment.duration,
     characters,
     scenes,
+    hasOverlaps,
     sourceSegment: {
       id: segment.id,
       index: segment.index,
