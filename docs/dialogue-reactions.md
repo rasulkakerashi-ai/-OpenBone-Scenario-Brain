@@ -10,3 +10,4 @@ The generated beat:
 - Is marked with `generated: true` and `reactionForBeatId` so it can be traced to the spoken line.
 
 This creates concurrent character tracks, so execution requires separate rig projects for both characters. For casts larger than two, listener selection is deliberately left explicit rather than guessed. Set `autoDialogueReactions: false` in `compileScenario` to disable the behavior.
+\nLong-form `segment` and `render-segments` CLI workflows currently disable automatic listener reactions because the segmented renderer does not yet support multi-layer timelines. Normal plan, prepare and build workflows keep them enabled.\n
