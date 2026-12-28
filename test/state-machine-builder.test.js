@@ -24,7 +24,7 @@ class FakeClient {
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo"
+      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -139,6 +139,43 @@ test("creates missing walk and speaking clips from the target rig's bones", asyn
   assert.equal(client.calls.filter(call => call.name === "create_animation").length, 3);
   assert.ok(client.calls.filter(call => call.name === "set_keys").length >= 4);
   assert.equal(result.matching.unmatched.length, 0);
+});
+
+
+test("plays supplied dialogue audio even when no mouth slot is configured", async () => {
+  const client = new FakeClient({
+    bones: [{ id: "root", name: "root", x: 0, y: 0, rotation: 0 }]
+  });
+  const result = await buildSequenceWithClient(client, "character.obone", plan, {
+    previewPath: "voice-preview.gif",
+    exportFormat: "mp4",
+    dialogueAudio: { "scene-1-beat-2": "voices/sara.mp3" }
+  });
+  const imported = client.calls.find(call => call.name === "import_audio");
+  const audioKey = client.calls.find(call => call.name === "add_audio_key");
+  const exportCall = client.calls.find(call => call.name === "export_file");
+  assert.ok(imported, "voice recording should be imported");
+  assert.ok(audioKey, "voice should be scheduled even without a mouth slot");
+  assert.equal(audioKey.args.time, 0);
+  assert.match(audioKey.args.animation, /^occ_/);
+  assert.equal(exportCall.args.audio, true);
+  assert.equal(result.dialogueAudioTracks[0].status, "applied");
+  assert.equal(result.dialogueAudioTracks[0].lipSync, false);
+});
+
+test("uses OpenBone lip_sync when a WAV and mouth slot are explicitly configured", async () => {
+  const client = new FakeClient({
+    bones: [{ id: "root", name: "root", x: 0, y: 0, rotation: 0 }]
+  });
+  const result = await buildSequenceWithClient(client, "character.obone", plan, {
+    previewPath: "voice-lipsync-preview.gif",
+    dialogueAudio: { "scene-1-beat-2": "voices/sara.wav" },
+    mouthSlots: { sara: "Mouth" }
+  });
+  assert.ok(client.calls.some(call => call.name === "lip_sync"));
+  assert.equal(client.calls.some(call => call.name === "add_audio_key"), false);
+  assert.equal(result.dialogueLipSync[0].status, "applied");
+  assert.equal(result.dialogueAudioTracks[0].lipSync, true);
 });
 
 test("rejects an unmapped dialogue before changing the project when the rig cannot speak", async () => {
