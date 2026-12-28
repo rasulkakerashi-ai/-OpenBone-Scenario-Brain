@@ -93,6 +93,7 @@ try {
   assert.equal(result.beatsCreated, 7);
   assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
   assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create a measured handoff after a non-neutral look pose");
+  assert.ok(result.poseHandoffs.every(item => item.verified), "each generated handoff must be re-measured and verified in OpenBone");
 
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
   assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
@@ -120,6 +121,7 @@ try {
     statesCreated: result.statesCreated,
     beatsCreated: result.beatsCreated,
     poseHandoffsCreated: result.poseHandoffsCreated,
+    poseHandoffsVerified: result.poseHandoffs.filter(item => item.verified).length,
     poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
     mp4Exported: Boolean(result.exportResult),
