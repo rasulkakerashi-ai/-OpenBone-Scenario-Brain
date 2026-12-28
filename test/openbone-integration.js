@@ -88,7 +88,7 @@ try {
       output: creatorProjectPath,
       preview: creatorPreviewPath
     });
-    assert.equal(created.bones, 15);
+    assert.equal(created.bones, 16);
     assert.deepEqual(created.animations, ["Idle", "Walk"]);
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
     const [characterFile, characterPreview] = await Promise.all([stat(creatorProjectPath), stat(creatorPreviewPath)]);
