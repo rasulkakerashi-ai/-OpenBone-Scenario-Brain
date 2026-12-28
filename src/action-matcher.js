@@ -19,9 +19,8 @@ const ACTION_RULES = [
   { keys: ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"], clips: ["listen"] },
   { keys: ["offer", "offers", "offering", "hand over", "hands over", "give", "gives", "تعارف می‌کند", "تعارف میکند", "به او می‌دهد", "به او میدهد"], clips: ["offer"] },
   { keys: ["receive", "receives", "receiving", "accepts", "takes", "take", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"], clips: ["receive"] },
-  { keys: ["offer", "offers", "offering", "hand over", "hands over", "gives", "give", "تعارف می‌کند", "تعارف میکند", "می‌دهد", "میدهد", "به او می‌دهد", "به او میدهد"], clips: ["offer"] },
-  { keys: ["receive", "receives", "receiving", "accepts", "takes", "take", "می‌گیرد", "میگیرد", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"], clips: ["receive"] },
   { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
+  { keys: ["get back up", "gets back up", "get up", "gets up", "stands up", "rise", "rises", "بلند می‌شود", "بلند میشود", "بلند می‌شود"], clips: ["get up", "rise", "stand"], exclusive: true },
   { keys: ["fall", "falls", "falling", "falls down", "collapses", "می‌افتد", "زمین می‌خورد", "زمین میخورد"], clips: ["fall"] },
   { keys: ["idle", "waits", "stands still", "منتظر می‌ماند", "منتظر میماند", "بی‌حرکت می‌ایستد"], clips: ["idle"] },
   { keys: ["dance", "dances", "dancing", "می‌رقصد"], clips: ["dance"] }
