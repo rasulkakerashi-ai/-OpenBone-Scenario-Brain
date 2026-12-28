@@ -170,3 +170,22 @@ test("recognizes Persian approach and retreat phrasing", () => {
   assert.equal(inferMotionType({ kind: "action", content: "سارا به علی نزدیک می‌شود" }), "approach");
   assert.equal(inferMotionType({ kind: "action", content: "علی از او عقب می‌رود" }), "retreat");
 });
+
+
+test("builds distinct one-sided offer and receive gestures in English and Persian", () => {
+  for (const [content, expected] of [
+    ["Sara offers the book to Ali", "offer"],
+    ["سارا کتاب را به علی تعارف می‌کند", "offer"],
+    ["Ali receives the book from Sara", "receive"],
+    ["علی کتاب را از سارا می‌گیرد", "receive"]
+  ]) {
+    const beat = { kind: "action", content };
+    assert.equal(inferMotionType(beat), expected, content);
+    const motion = buildProceduralMotion(beat, bones, "Exchange", { gazeDirection: 1 });
+    assert.equal(motion.type, expected);
+    assert.ok(motion.timelines.some(track => track.boneId === "arm-front"), content);
+    assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false, content);
+    assert.ok(motion.timelines.some(track => track.boneId === "head"), content);
+  }
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "offers a book" }, [{ id: "head", name: "head" }]), /Offering requires a recognizable upper-arm bone/);
+});
