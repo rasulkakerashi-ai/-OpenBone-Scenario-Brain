@@ -64,6 +64,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       mapping: options.mapping ?? {},
       name: safeName(plan.title) + "_" + segment.id,
       characterProjects,
+      characterOrder: plan.characters.map(character => character.id),
       previewPath,
       exportFormat: "mp4",
       exportPath: videoPath,
