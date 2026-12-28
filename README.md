@@ -12,12 +12,13 @@ Implemented:
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
-- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.\n- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
+- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.\n- Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
 - A real OpenBone MCP integration test that creates a temporary vector rig, adds walk/talk clips, builds a scenario state machine and renders a GIF.
 
-**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging, long-form segmentation and MP4 export are subsequent milestones. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging and long-form segmentation are subsequent milestones. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 
 ## Requirements
 
@@ -25,7 +26,7 @@ Implemented:
 - Run `npm install` once.
 - OpenBone MCP server is downloaded on first use via `npx`; first use needs internet access.
 - Free-form story interpretation requires a local Ollama server and the selected model.
-- GIF preview does not require FFmpeg.
+- GIF preview does not require FFmpeg.\n- MP4/WebM export requires FFmpeg on PATH.
 
 ## Run
 
@@ -37,10 +38,10 @@ node src/cli.js examples/short-scene.txt --out short-scene.plan.json
 node src/cli.js interpret story.txt --model qwen2.5:3b
 node src/cli.js inspect path/to/character.obone
 node src/cli.js prepare story.txt --project path/to/character.obone --ollama
-node src/cli.js build story.txt --project path/to/character.obone --ollama
+node src/cli.js build story.txt --project path/to/character.obone --ollama --export mp4
 ```
 
-The `build` command modifies the selected OpenBone project by adding a new state machine. It first validates the existing document, only uses existing clips, simulates the sequence and renders a uniquely named GIF preview. If a later step fails, it attempts to undo the new edits.
+The `build` command modifies the selected OpenBone project by adding generated helper animations when needed and a new state machine. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` for a video file. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
