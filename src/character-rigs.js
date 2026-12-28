@@ -42,7 +42,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
   const result = {};
   const characterOrder = options.characterOrder ?? plan.characters.map(character => character.id);
   const count = characterOrder.length;
-  for (let index = 0; index < count; index += 1) {
+  for (let index = 0; index < plan.characters.length; index += 1) {
     const character = plan.characters[index];
     const projectPath = characterProjects[character.id];
     let source;
