@@ -190,6 +190,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     matching: { ...matching, matches: occurrenceMatches },
     status: verified.length ? "applied" : "skipped",
     missingRootCharacters,
+    rootBoneSelections: Object.fromEntries(Object.entries(rootByCharacter).map(([id, bone]) => [id, bone ? { id: bone.id, name: bone.name } : null])),
     finalRootPositions: Object.fromEntries(previousEndByCharacter),
     ...(verified.length ? { rootBones: [...new Set(verified.map(item => item.rootBone))], rootBoneIds: [...new Set(verified.map(item => item.rootBoneId))], clonedOccurrences: verified.length, verified } : {}),
     ...(!verified.length ? { reason: "No matched beat had a measurable root-motion bone." } : {})
