@@ -92,6 +92,7 @@ try {
   }
   assert.equal(result.beatsCreated, 7);
   assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
+  assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create a measured handoff after a non-neutral look pose");
 
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
   assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
