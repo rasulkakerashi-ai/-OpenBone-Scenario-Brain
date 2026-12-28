@@ -18,13 +18,16 @@ test("creates a complete native OpenBone character with editable body parts and 
     name: "Test Hero", output: "/tmp/test-hero.obone", preview: "/tmp/test-hero.png"
   });
   assert.equal(result.name, "Test Hero");
-  assert.equal(result.bones, 15);
+  assert.equal(result.bones, 16);
   assert.deepEqual(result.animations, ["Idle", "Walk"]);
-  assert.equal(calls.filter(call => call.name === "add_shape").length, 24);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 29);
   assert.equal(calls.filter(call => call.name === "create_animation").length, 2);
   assert.equal(calls.filter(call => call.name === "set_keys").length, 5);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-shoe"));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "jaw"));
+  assert.deepEqual(calls.filter(call => call.name === "add_shape" && /^mouth_/.test(call.args.name)).map(call => call.args.name),
+    ["mouth_rest", "mouth_closed", "mouth_small", "mouth_open", "mouth_wide", "mouth_round"]);
   assert.ok(calls.some(call => call.name === "validate"));
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png"));
 });
