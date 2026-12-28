@@ -30,7 +30,7 @@ The `inspect` command is read-only. `prepare` also makes no edits. `build` inten
 - The builder validates the project before making edits and again before rendering.
 - It uses only OpenBone's public MCP editing operations; it does not write undocumented fields into the `.obone` file.
 - OpenBone MCP tools can read and write files with the permissions of the current user. Only inspect trusted project files and keep the MCP server local.
-- The OpenBone package is installed on demand by `npx`; first use requires internet access. A later offline-friendly installation path can be added once runtime packaging is selected.
+- `@openbone/mcp` is pinned to 0.6.2 and installed by `npm install`; the launcher uses the local binary thereafter. If the local binary is missing, it falls back to the same pinned package through `npx` (which requires internet access).
 
 ## Verified upstream tool contract
 

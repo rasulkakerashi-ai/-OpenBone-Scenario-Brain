@@ -1,6 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export function toolText(result) {
   if (result?.isError) {
@@ -21,14 +23,25 @@ function parseJsonOrText(value) {
   }
 }
 
-export function openBoneLaunchConfig(platform = process.platform, environment = process.env) {
+export function openBoneLaunchConfig(platform = process.platform, environment = process.env, fileExists = existsSync) {
+  const binaryName = platform === "win32" ? "openbone-mcp.cmd" : "openbone-mcp";
+  const localBinary = resolve(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", ".bin", binaryName);
+  if (fileExists(localBinary)) {
+    if (platform === "win32") {
+      return {
+        command: environment.ComSpec || "cmd.exe",
+        args: ["/d", "/s", "/c", `"${localBinary}" --no-bridge`]
+      };
+    }
+    return { command: localBinary, args: ["--no-bridge"] };
+  }
   if (platform === "win32") {
     return {
       command: environment.ComSpec || "cmd.exe",
-      args: ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp --no-bridge"]
+      args: ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp@0.6.2 --no-bridge"]
     };
   }
-  return { command: "npx", args: ["--yes", "@openbone/mcp", "--no-bridge"] };
+  return { command: "npx", args: ["--yes", "@openbone/mcp@0.6.2", "--no-bridge"] };
 }
 
 export async function connectOpenBone(options = {}) {

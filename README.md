@@ -25,7 +25,7 @@ Implemented:
 
 - Node.js 20 or newer.
 - Run `npm install` once.
-- OpenBone MCP server is downloaded on first use via `npx`; first use needs internet access.
+- `npm install` installs the pinned OpenBone MCP server (0.6.2); subsequent runs use the local binary. If it is absent, the launcher falls back to pinned `npx`.
 - Free-form story interpretation requires a local Ollama server and the selected model.
 - GIF preview does not require FFmpeg.
 - MP4/WebM export requires FFmpeg on PATH.

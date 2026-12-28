@@ -20,13 +20,23 @@ test("handles a result without text content", () => {
 import { openBoneLaunchConfig } from "../src/openbone-client.js";
 
 test("uses cmd.exe to launch the MCP server on Windows", () => {
-  const config = openBoneLaunchConfig("win32", { ComSpec: "C:\\Windows\\System32\\cmd.exe" });
+  const config = openBoneLaunchConfig("win32", { ComSpec: "C:\\Windows\\System32\\cmd.exe" }, () => false);
   assert.equal(config.command, "C:\\Windows\\System32\\cmd.exe");
-  assert.deepEqual(config.args, ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp --no-bridge"]);
+  assert.deepEqual(config.args, ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp@0.6.2 --no-bridge"]);
 });
 
 test("uses npx directly on Linux", () => {
-  const config = openBoneLaunchConfig("linux", {});
+  const config = openBoneLaunchConfig("linux", {}, () => false);
   assert.equal(config.command, "npx");
-  assert.deepEqual(config.args, ["--yes", "@openbone/mcp", "--no-bridge"]);
+  assert.deepEqual(config.args, ["--yes", "@openbone/mcp@0.6.2", "--no-bridge"]);
+});
+
+test("prefers the pinned local OpenBone MCP binary when installed", () => {
+  const linux = openBoneLaunchConfig("linux", {}, () => true);
+  assert.match(linux.command, /node_modules[\\/]\.bin[\\/]openbone-mcp$/);
+  assert.deepEqual(linux.args, ["--no-bridge"]);
+
+  const windows = openBoneLaunchConfig("win32", { ComSpec: "cmd.exe" }, () => true);
+  assert.equal(windows.command, "cmd.exe");
+  assert.match(windows.args[3], /openbone-mcp\.cmd" --no-bridge$/);
 });

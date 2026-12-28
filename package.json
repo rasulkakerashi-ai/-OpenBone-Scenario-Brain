@@ -13,7 +13,8 @@
     "test:openbone": "node test/openbone-integration.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@openbone/mcp": "0.6.2"
   },
   "license": "MIT"
 }
