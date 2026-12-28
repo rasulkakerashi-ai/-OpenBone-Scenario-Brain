@@ -6,6 +6,11 @@
  * not measured.
  */
 export function segmentScenarioPlan(plan, options = {}) {
+  if (plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
+    beats.slice(0, index).some(other => beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
+  ))) {
+    throw new Error("This scenario contains simultaneous beats. Segmentation currently requires a multi-layer renderer and will not flatten overlapping actions into a false sequential timeline.");
+  }
   const maxDuration = options.maxDuration ?? 20;
   const maxBeats = options.maxBeats ?? 12;
   if (!Number.isFinite(maxDuration) || maxDuration <= 0 || maxDuration > 3600) {
