@@ -82,6 +82,10 @@ try {
     ? join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.gif")
     : null;
   if (artifactPath) await copyFile(previewPath, artifactPath);
+  const mp4ArtifactPath = artifactPath && result.exportResult
+    ? join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.mp4")
+    : null;
+  if (mp4ArtifactPath) await copyFile(videoPath, mp4ArtifactPath);
 
   console.log(JSON.stringify({
     integration: "passed",
