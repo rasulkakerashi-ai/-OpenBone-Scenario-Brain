@@ -106,7 +106,7 @@ The compiler preserves explicit overlap, builds sorted per-character tracks and 
 Use `render-segments` for stories longer than OpenBone's 20-second per-render limit. The planner keeps simultaneous beats from different characters together in the same segment and the renderer builds independent OpenBone character layers, so dialogue/listener reactions are not flattened into a sequential timeline. An overlap cluster may exceed `--max-beats` to remain atomic, but it may not exceed `--max-seconds`. Simultaneous actions on the same character are still rejected because the current rig-layer strategy cannot safely blend them.
 
 ```bash
-node src/cli.js render-segments examples/one-minute-story.txt --project stage.obone --character ci_actor=actor.obone --character ci_friend=friend.obone --max-seconds 10 --max-beats 20 --out one-minute-story.mp4
+node src/cli.js render-segments examples/one-minute-story.txt --project stage.obone --character ci_actor=actor.obone --character ci_friend=friend.obone --max-seconds 10 --max-beats 20 --export-path one-minute-story.mp4
 ```
 
 Dialogue reactions are enabled by default; add `--no-dialogue-reactions` only when a sequential-only timeline is required. Dialogue recordings and mouth-slot mappings can be supplied with the same `--dialogue-audio`, `--mouth-slot` and `--mouth-shape` flags documented above.
