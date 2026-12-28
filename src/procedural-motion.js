@@ -7,7 +7,9 @@ const ACTIONS = [
   ["look", ["look", "looks", "looking", "نگاه می‌کند", "نگاه میکند", "اطراف را نگاه"]],
   ["turn", ["turn", "turns", "turning", "می‌چرخد", "میچرخد", "برمی‌گردد", "برمیگردد"]],
   ["nod", ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"]],
-  ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]]
+  ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]],
+  ["point", ["point", "points", "pointing", "اشاره می‌کند", "اشاره میکند", "با انگشت نشان"]],
+  ["surprise", ["surprise", "surprised", "gasps", "startled", "متعجب", "تعجب می‌کند", "تعجب میکند", "وحشت‌زده", "جا می‌خورد", "جا میخورد"]]
 ];
 
 function normalize(value) {
@@ -142,6 +144,26 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     duration = 1.1;
     add(g.head, "rotation", () => [[0, 0], [0.28, -5], [0.58, -7], [0.82, -4], [1, -3]]);
     add(g.torso, "rotation", () => [[0, 0], [0.35, 1.2], [0.7, 0.6], [1, 0.8]]);
+  } else if (type === "point") {
+    const candidates = [...g.arms, ...g.forearms, ...g.hands];
+    requireBones(candidates, "Pointing requires a recognizable arm, forearm or hand bone.");
+    const chosenSide = sideSign(candidates[0], 0);
+    const onChosenSide = items => items.filter((bone, index) => sideSign(bone, index) === chosenSide);
+    duration = 0.95;
+    add(onChosenSide(g.arms), "rotation", () => [[0, 0], [0.24, -24], [0.58, -30], [1, -28]]);
+    add(onChosenSide(g.forearms), "rotation", () => [[0, 0], [0.24, -18], [0.58, -12], [1, -14]]);
+    add(onChosenSide(g.hands), "rotation", () => [[0, 0], [0.24, 8], [0.58, 12], [1, 10]]);
+    add(g.head, "rotation", () => [[0, 0], [0.35, Math.sign(options.gazeDirection ?? 0) * 7], [1, Math.sign(options.gazeDirection ?? 0) * 7]]);
+  } else if (type === "surprise") {
+    requireBones([...g.head, ...g.torso, ...g.arms], "Surprise requires recognizable head, torso and arm bones.");
+    duration = 1.05;
+    add(g.head, "rotation", () => [[0, 0], [0.16, -12], [0.38, 7], [0.68, 3], [1, 2]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.16, -7], [0.38, 4], [0.68, 1], [1, 0]]);
+    add(g.arms, "rotation", (bone, i) => {
+      const sign = sideSign(bone, i);
+      return [[0, 0], [0.16, -34 * sign], [0.38, -48 * sign], [0.68, -28 * sign], [1, -12 * sign]];
+    });
+    add(g.forearms, "rotation", (bone, i) => [[0, 0], [0.16, -18 * sideSign(bone, i)], [0.38, -32 * sideSign(bone, i)], [0.68, -16 * sideSign(bone, i)], [1, -6 * sideSign(bone, i)]]);
   } else if (type === "turn") {
     requireBones([...g.torso, ...g.head], "Turn requires a recognizable torso or head bone.");
     duration = 1;
