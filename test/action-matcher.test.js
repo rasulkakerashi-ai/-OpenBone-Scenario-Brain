@@ -58,7 +58,7 @@ test("matches generated offer and receive clips in English and Persian", () => {
     const parsed = parseScenario([
       "Character: sara | Sara",
       `Action: sara | ${content}`
-    ].join("\\n"));
+    ].join("\n"));
     const result = matchPlanToAnimations(compileScenario(parsed), [
       { id: `anim-${clipName}`, name: `sara_auto_${clipName}`, duration: 1.2 }
     ]);
