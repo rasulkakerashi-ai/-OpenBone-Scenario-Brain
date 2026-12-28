@@ -118,6 +118,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install FFmpeg for MP4 integration coverage
+        run: choco install ffmpeg -y --no-progress
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Create a temporary rig, build a sequence and render a GIF
