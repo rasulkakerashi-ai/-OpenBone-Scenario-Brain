@@ -48,6 +48,34 @@ test("places multiple scenes on one continuous timeline", () => {
   assert.equal(plan.duration, 5);
 });
 
+test("schedules overlapping actions and dialogue at explicit scene-local times", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Conversation",
+    "Action: sara | walks to Ali | 4 | 0",
+    "Dialogue: ali | Wait for me | 2 | 1",
+    "Action: ali | waves | 1 | 4"
+  ].join("\\n"));
+  const plan = compileScenario(parsed);
+  assert.equal(plan.planVersion, 2);
+  assert.equal(plan.hasOverlaps, true);
+  assert.equal(plan.scheduling, "scene-local-overlap");
+  assert.deepEqual(plan.scenes[0].beats.map(beat => [beat.start, beat.end]), [[0, 4], [1, 3], [4, 5]]);
+  assert.equal(plan.duration, 5);
+});
+
+test("keeps implicit beats sequential after the furthest scheduled end", () => {
+  const parsed = parseScenario([
+    "Character: a | A",
+    "Action: a | first | 3 | 2",
+    "Action: a | second | 1"
+  ].join("\\n"));
+  const plan = compileScenario(parsed);
+  assert.deepEqual(plan.scenes[0].beats.map(beat => beat.localStart), [2, 5]);
+  assert.equal(plan.duration, 6);
+});
+
 test("rejects undeclared characters instead of guessing", () => {
   assert.throws(() => parseScenario("Scene: Test\nDialogue: ghost | Boo"), /must be declared/);
 });
