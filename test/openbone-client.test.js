@@ -31,12 +31,11 @@ test("uses npx directly on Linux", () => {
   assert.deepEqual(config.args, ["--yes", "@openbone/mcp@0.6.2", "--no-bridge"]);
 });
 
-test("prefers the pinned local OpenBone MCP binary when installed", () => {
-  const linux = openBoneLaunchConfig("linux", {}, () => true);
-  assert.match(linux.command, /node_modules[\\/]\.bin[\\/]openbone-mcp$/);
-  assert.deepEqual(linux.args, ["--no-bridge"]);
-
-  const windows = openBoneLaunchConfig("win32", { ComSpec: "cmd.exe" }, () => true);
-  assert.equal(windows.command, "cmd.exe");
-  assert.match(windows.args[3], /openbone-mcp\.cmd" --no-bridge$/);
+test("runs the pinned local MCP JavaScript entrypoint directly on Windows and Linux", () => {
+  for (const platform of ["linux", "win32"]) {
+    const config = openBoneLaunchConfig(platform, { ComSpec: "cmd.exe" }, () => true);
+    assert.equal(config.command, "node");
+    assert.match(config.args[0], /node_modules[\\/]@openbone[\\/]mcp[\\/]dist[\\/]bin\.js$/);
+    assert.deepEqual(config.args.slice(1), ["--no-bridge"]);
+  }
 });

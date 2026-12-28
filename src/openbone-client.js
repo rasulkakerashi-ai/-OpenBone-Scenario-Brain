@@ -24,16 +24,9 @@ function parseJsonOrText(value) {
 }
 
 export function openBoneLaunchConfig(platform = process.platform, environment = process.env, fileExists = existsSync) {
-  const binaryName = platform === "win32" ? "openbone-mcp.cmd" : "openbone-mcp";
-  const localBinary = resolve(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", ".bin", binaryName);
-  if (fileExists(localBinary)) {
-    if (platform === "win32") {
-      return {
-        command: environment.ComSpec || "cmd.exe",
-        args: ["/d", "/s", "/c", `"${localBinary}" --no-bridge`]
-      };
-    }
-    return { command: localBinary, args: ["--no-bridge"] };
+  const localEntry = resolve(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", "@openbone", "mcp", "dist", "bin.js");
+  if (fileExists(localEntry)) {
+    return { command: "node", args: [localEntry, "--no-bridge"] };
   }
   if (platform === "win32") {
     return {
