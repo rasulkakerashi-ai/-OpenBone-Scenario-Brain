@@ -7,7 +7,7 @@ import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
 import { planNativeFootLockPass } from "./native-quality.js";
-import { planNativeLipSyncPass } from "./dialogue-audio.js";
+import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
 
 function parseJson(value, label) {
   try {
@@ -375,33 +375,55 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     // Use OpenBone's native WAV analysis and mouth-attachment keying when
     // callers explicitly provide dialogue recordings and per-character mouth slots.
     const dialogueLipSync = [];
+    const dialogueAudioTracks = [];
+    const audioPlan = planNativeDialogueAudioPass({ plan, matching, dialogueAudio: options.dialogueAudio });
+    for (const skipped of audioPlan.skipped) dialogueAudioTracks.push({ ...skipped, status: "skipped" });
     const lipSyncTasks = planNativeLipSyncPass({
       plan, matching, dialogueAudio: options.dialogueAudio, mouthSlots: options.mouthSlots, mouthMappings: options.mouthMappings,
       availableTools: available
     });
-    for (const task of lipSyncTasks) {
+    const lipSyncByBeat = new Map(lipSyncTasks.map(task => [task.beatId, task]));
+    for (const task of audioPlan.tasks) {
+      if (!available.has("import_audio")) {
+        dialogueAudioTracks.push({ beatId: task.beatId, status: "skipped", reason: "OpenBone does not expose import_audio." });
+        continue;
+      }
       const soundName = "voice_" + safeName(task.beatId);
-      await call(client, "import_audio", { path: resolve(dirname(absolutePath), task.path), name: soundName, embed: true });
-      mutationCount += 1;
-      await call(client, "lip_sync", {
-        sound: soundName, slot: task.slot, animation: task.animation,
-        start: 0, ...(task.mapping ? { mapping: task.mapping } : {})
-      });
-      mutationCount += 1;
-      dialogueLipSync.push({
-        beatId: task.beatId, characterId: task.characterId, animation: task.animation,
-        sound: soundName, slot: task.slot, status: "applied"
-      });
+      try {
+        await call(client, "import_audio", { path: resolve(dirname(absolutePath), task.path), name: soundName, embed: true });
+        mutationCount += 1;
+      } catch (error) {
+        dialogueAudioTracks.push({ beatId: task.beatId, status: "skipped", reason: "Audio import failed: " + error.message });
+        continue;
+      }
+      const lipSync = lipSyncByBeat.get(task.beatId);
+      let audioScheduled = false;
+      if (lipSync) {
+        try {
+          await call(client, "lip_sync", { sound: soundName, slot: lipSync.slot, animation: lipSync.animation, start: 0, ...(lipSync.mapping ? { mapping: lipSync.mapping } : {}) });
+          mutationCount += 1;
+          audioScheduled = true;
+          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: task.animation, sound: soundName, slot: lipSync.slot, status: "applied" });
+        } catch (error) {
+          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: task.animation, sound: soundName, slot: lipSync.slot, status: "skipped", reason: error.message });
+        }
+      }
+      if (!audioScheduled && available.has("add_audio_key")) {
+        try {
+          await call(client, "add_audio_key", { animation: task.animation, sound: soundName, time: 0 });
+          mutationCount += 1;
+          audioScheduled = true;
+        } catch (error) {
+          dialogueAudioTracks.push({ beatId: task.beatId, status: "skipped", reason: "Could not schedule dialogue audio: " + error.message });
+        }
+      }
+      if (audioScheduled) {
+        dialogueAudioTracks.push({ beatId: task.beatId, characterId: task.characterId, animation: task.animation, sound: soundName, format: task.format, status: "applied", lipSync: Boolean(lipSync && dialogueLipSync.at(-1)?.status === "applied") });
+      } else if (!dialogueAudioTracks.some(item => item.beatId === task.beatId)) {
+        dialogueAudioTracks.push({ beatId: task.beatId, status: "skipped", reason: "OpenBone exposes neither a successful lip_sync path nor add_audio_key for playback." });
+      }
     }
-    if (options.dialogueAudio && Object.keys(options.dialogueAudio).length && !lipSyncTasks.length) {
-      dialogueLipSync.push({
-        status: "skipped",
-        reason: !available.has("lip_sync") || !available.has("import_audio")
-          ? "OpenBone does not expose both import_audio and lip_sync."
-          : "No dialogue beat had both a supplied WAV path and a configured mouth slot."
-      });
-    }
-    const bonesByCharacter = characterRigs
+        const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
     const boneIdsByCharacter = characterRigs
@@ -631,7 +653,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           duration: renderDuration,
           fps,
           scale: 1,
-          audio: dialogueLipSync.length > 0,
+          audio: dialogueAudioTracks.some(item => item.status === "applied"),
           out: exportPath
         });
       } catch (error) {
@@ -665,6 +687,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       generatedMotions,
       nativeQuality,
       dialogueLipSync,
+      dialogueAudioTracks,
       ...(characterRigs ? {
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
           rootName: rig.rootName, x: rig.x, bones: rig.bones.length, importedAnimations: rig.importedAnimations.length,
