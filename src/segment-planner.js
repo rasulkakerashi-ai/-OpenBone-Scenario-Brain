@@ -128,7 +128,7 @@ export function segmentScenarioPlan(plan, options = {}) {
         previousSegment: index ? `segment-${String(index).padStart(3, "0")}` : null,
         nextSegment: index < chunks.length - 1 ? `segment-${String(index + 2).padStart(3, "0")}` : null,
         declaredCharacterIds: plan.characters.map(character => character.id),
-        note: "Cross-character overlaps remain simultaneous inside each segment. Character identity, global timing and source scene/beat IDs are preserved; measured root positions are carried between segments."
+        note: "Cross-character overlaps remain simultaneous inside each segment. Character identity, global timing and source scene/beat IDs are preserved; measured root positions are carried between segments. Screen position and camera continuity are not fabricated by the planner."
       }
     };
   });
