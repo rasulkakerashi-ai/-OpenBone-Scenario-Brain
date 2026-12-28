@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
-import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
+import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
 import { planNativeFootLockPass } from "./native-quality.js";
@@ -298,13 +298,15 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         try {
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           motion = buildProceduralMotion(beat, motionBones, plan.title, {
-            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0
+            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
+            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
           });
         } catch (error) {
           generationFailures.push(`${beat.id}: ${error.message}`);
           motion = null;
         }
-        const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}`;
+        const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}` : "";
+        const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}${directionKey}`;
         if (!motion || generatedByType.has(motionKey)) continue;
 
         const existingNames = new Set(animations.map(animation => animation.name));
@@ -336,6 +338,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         generatedMotions.push({
           characterId: beat.characterId,
           type: motion.type,
+          travelDirection: motion.travelDirection ?? null,
           animation: motion.name,
           duration: motion.duration,
           boneTimelines: motion.timelines.length
