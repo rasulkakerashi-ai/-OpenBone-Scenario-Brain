@@ -102,6 +102,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       sourceStart: segment.sourceStart,
       sourceEnd: segment.sourceEnd,
       duration: segment.duration,
+      renderDuration: result.duration,
       project: basename(stagePath),
       gif: basename(previewPath),
       gifBytes: gifInfo.size,
@@ -114,10 +115,19 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   const concatList = join(outputDir, "segments.concat.txt");
   await writeFile(concatList, rendered.map(item => "file '" + item.mp4 + "'").join("\\n") + "\\n", "utf8");
   const finalVideo = resolve(options.finalVideoPath ?? join(outputDir, safeName(plan.title) + ".mp4"));
-  const joined = spawnSync(ffmpeg, [
+  let joined = spawnSync(ffmpeg, [
     "-y", "-f", "concat", "-safe", "0", "-i", concatList,
     "-c", "copy", finalVideo
   ], { cwd: outputDir, encoding: "utf8", windowsHide: true });
+  let joinMode = "stream-copy";
+  if (joined.error || joined.status !== 0) {
+    joined = spawnSync(ffmpeg, [
+      "-y", "-f", "concat", "-safe", "0", "-i", concatList,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+      "-pix_fmt", "yuv420p", "-an", finalVideo
+    ], { cwd: outputDir, encoding: "utf8", windowsHide: true });
+    joinMode = "re-encoded";
+  }
   if (joined.error || joined.status !== 0) {
     throw new Error("FFmpeg could not join the rendered segments: " + (joined.stderr || joined.error?.message || "unknown error"));
   }
@@ -128,7 +138,9 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
     title: plan.title,
     fps: plan.fps,
     totalDuration: plan.duration,
+    renderedDuration: Number(rendered.reduce((sum, item) => sum + item.renderDuration, 0).toFixed(3)),
     segmentCount: rendered.length,
+    joinMode,
     camera: "Fixed stage artboard copied unchanged for every segment.",
     rootContinuity: {
       status: characterProjects ? "measured-and-carried" : "single-project-fixed-stage",
