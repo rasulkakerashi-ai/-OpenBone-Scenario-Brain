@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPoseHandoff, comparePoseSnapshots, normalizePoseSnapshot, verifyPoseHandoff } from "../src/pose-continuity.js";
+import { buildPoseHandoff, comparePoseSnapshots, measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "../src/pose-continuity.js";
 
 const pose = (overrides = {}) => [
   { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 }, ...overrides.root },
@@ -66,4 +66,35 @@ test("verifies generated handoff start and end poses against measured OpenBone s
   assert.equal(result.maxEndError, 0);
   const bad = verifyPoseHandoff(from, from, handoff);
   assert.equal(bad.valid, false);
+});
+
+
+test("measures and targets handoffs with character-specific bone IDs", async () => {
+  const calls = [];
+  const client = {
+    async listTools() { return { tools: [{ name: "inspect_pose" }] }; },
+    async callTool({ arguments: args }) {
+      calls.push(args);
+      const rotation = args.animation === "out" ? 0 : 20;
+      return { content: [{ type: "text", text: JSON.stringify([
+        { bone: "arm", worldX: 0, worldY: 0, worldRotation: rotation, local: { x: rotation, y: 0, rotation } }
+      ]) }] };
+    }
+  };
+  const plan = {
+    scenes: [{ beats: [
+      { id: "a", characterId: "actor" },
+      { id: "b", characterId: "actor" }
+    ] }]
+  };
+  const matching = { matches: [
+    { beatId: "a", animationName: "out", animationDuration: 1 },
+    { beatId: "b", animationName: "in", animationDuration: 1 }
+  ] };
+  const result = await measureAdjacentPoseContinuity(client, plan, matching, {
+    bonesByCharacter: { actor: ["actor-arm-id"] },
+    boneIdsByCharacter: { actor: { arm: "actor-arm-id" } }
+  });
+  assert.equal(result.checks[0].handoff.bones[0].id, "actor-arm-id");
+  assert.deepEqual(calls.map(call => call.bones), [["actor-arm-id"], ["actor-arm-id"]]);
 });
