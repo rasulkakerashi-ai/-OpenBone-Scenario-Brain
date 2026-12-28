@@ -212,5 +212,5 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
 
   if (!timelines.length) return null;
   const slug = normalize(title).replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/gu, "").slice(0, 24) || "scene";
-  return { type, name: slug + "_auto_" + type, duration, timelines };
+  return { type, name: slug + "_auto_" + type, duration, timelines, ...(["approach", "retreat"].includes(type) ? { travelDirection: Math.sign(options.travelDirection ?? 1) || 1 } : {}) };
 }
