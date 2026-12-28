@@ -61,7 +61,7 @@ async function loadScenario(input, fps = 24, options = {}) {
   const parsed = options.ollama
     ? await interpretScenarioWithOllama(source, { model: options.model, baseUrl: options.ollamaUrl })
     : parseScenario(source);
-  return compileScenario(parsed, { fps });
+  return compileScenario(parsed, { fps, autoDialogueReactions: options.autoDialogueReactions });
 }
 
 async function loadMapping(path) {
@@ -85,7 +85,7 @@ async function main(argv) {
     const input = argv[1];
     if (!input) throw new Error("Usage: node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12]");
     const options = parseOptions(argv, 2);
-    const plan = await loadScenario(input, options.fps ?? 24, options);
+    const plan = await loadScenario(input, options.fps ?? 24, { ...options, autoDialogueReactions: false });
     const segmented = segmentScenarioPlan(plan, { maxDuration: options.maxSegmentDuration, maxBeats: options.maxSegmentBeats });
     const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.segments.json`);
     await writePlan(target, segmented);
@@ -100,7 +100,7 @@ async function main(argv) {
     if (!input) throw new Error("Usage: node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone");
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
-    const plan = await loadScenario(input, options.fps ?? 24, options);
+    const plan = await loadScenario(input, options.fps ?? 24, { ...options, autoDialogueReactions: false });
     const mapping = await loadMapping(options.mappingPath);
     const result = await renderSegmentedSequenceOnProject(options.project, plan, {
       mapping,
