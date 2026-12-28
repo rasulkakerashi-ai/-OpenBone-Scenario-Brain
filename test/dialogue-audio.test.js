@@ -44,6 +44,11 @@ test("does not plan lip sync without native tools, an audio path, or a mouth slo
   assert.deepEqual(planNativeLipSyncPass({
     plan, matching, dialogueAudio: { "s1-dialogue": "voices/sara.mp3" }, mouthSlots: { sara: "Mouth" }, availableTools
   }), []);
+  const partialMapping = planNativeLipSyncPass({
+    plan, matching, dialogueAudio: { "s1-dialogue": "voices/sara.wav" }, mouthSlots: { sara: "Mouth" },
+    mouthMappings: { sara: { open: "mouth_open" } }, availableTools
+  });
+  assert.equal(partialMapping[0].mapping, undefined);
   assert.deepEqual(planNativeLipSyncPass({
     plan, matching, dialogueAudio: { "s1-dialogue": "voices/sara.wav" },
     mouthSlots: {}, availableTools
