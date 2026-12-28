@@ -108,7 +108,27 @@ export async function createProceduralCharacter(client, options = {}) {
     await part(`${side}-iris`, head, "ellipse", { x: sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
   }
   await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
-  await part("smile", head, "ellipse", { x: 0, y: -1, width: 17, height: 5 }, palette.mouth, palette.mouth, 0);
+
+  // Native mouth attachments follow the same naming contract used by the
+  // dialogue/lip-sync pipeline: one rest shape plus five phoneme-friendly poses.
+  await bone("jaw", head, 0, -2, 10);
+  const mouthSlot = await invoke(client, "add_slot", { name: "Mouth", bone: head }, "adding the dialogue mouth slot");
+  const mouthShapes = [
+    ["mouth_rest", 16, 4, true],
+    ["mouth_closed", 15, 2, false],
+    ["mouth_small", 11, 6, false],
+    ["mouth_open", 13, 11, false],
+    ["mouth_wide", 19, 7, false],
+    ["mouth_round", 10, 10, false]
+  ];
+  for (const [shapeName, width, height, activate] of mouthShapes) {
+    await invoke(client, "add_shape", {
+      slot: mouthSlot.id ?? mouthSlot.slot?.id ?? "Mouth",
+      name: shapeName, shape: "ellipse", x: 0, y: -2,
+      width, height, fill: palette.mouth, stroke: palette.mouth,
+      strokeWidth: 0, activate
+    }, `adding dialogue mouth shape ${shapeName}`);
+  }
 
   // A small native acting set: idle breath and a looping walk cycle.
   await invoke(client, "create_animation", { name: "Idle", duration: 2 }, "creating Idle animation");
