@@ -40,7 +40,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
   }
 
   const result = {};
-  const characterOrder = options.characterOrder ?? plan.characters.map(character => character.id);
+  const stageBlocking = planDialogueBlocking(plan, options.characterOrder);
+  const characterOrder = stageBlocking.order;
   const count = characterOrder.length;
   for (let index = 0; index < plan.characters.length; index += 1) {
     const character = plan.characters[index];
@@ -91,6 +92,57 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     };
   }
   return result;
+}
+
+/**
+ * Pick the most frequent dialogue exchange as the visual focus pair.
+ * Keep an explicitly supplied cast order untouched; otherwise place the pair
+ * next to one another near the middle of the stage.
+ */
+export function planDialogueBlocking(plan, preferredOrder) {
+  const baseOrder = preferredOrder?.length
+    ? [...preferredOrder]
+    : plan.characters.map(character => character.id);
+  const characterIndex = new Map(plan.characters.map((character, index) => [character.id, index]));
+  const exchanges = new Map();
+
+  for (const scene of plan.scenes ?? []) {
+    const dialogue = (scene.beats ?? [])
+      .filter(beat => beat.kind === "dialogue")
+      .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || String(a.id).localeCompare(String(b.id)));
+    for (let index = 1; index < dialogue.length; index += 1) {
+      const previous = dialogue[index - 1];
+      const current = dialogue[index];
+      if (!previous.characterId || !current.characterId || previous.characterId === current.characterId) continue;
+      const gap = (current.start ?? 0) - ((previous.start ?? 0) + (previous.duration ?? 0));
+      if (gap > 8) continue;
+      const pair = [previous.characterId, current.characterId];
+      const key = [...pair].sort().join("|");
+      const existing = exchanges.get(key) ?? { pair, count: 0 };
+      existing.count += 1;
+      exchanges.set(key, existing);
+    }
+  }
+
+  const focus = [...exchanges.values()].sort((a, b) =>
+    b.count - a.count ||
+    (characterIndex.get(a.pair[0]) ?? Number.MAX_SAFE_INTEGER) - (characterIndex.get(b.pair[0]) ?? Number.MAX_SAFE_INTEGER) ||
+    (characterIndex.get(a.pair[1]) ?? Number.MAX_SAFE_INTEGER) - (characterIndex.get(b.pair[1]) ?? Number.MAX_SAFE_INTEGER)
+  )[0];
+  let order = baseOrder;
+  if (focus && !preferredOrder?.length) {
+    const [speaker, responder] = focus.pair;
+    const remaining = baseOrder.filter(id => id !== speaker && id !== responder);
+    const insertAt = Math.floor(remaining.length / 2);
+    order = [...remaining.slice(0, insertAt), speaker, responder, ...remaining.slice(insertAt)];
+  }
+
+  return {
+    order,
+    focusPair: focus?.pair ?? [],
+    exchangeCount: focus?.count ?? 0,
+    positions: Object.fromEntries(order.map((id, index) => [id, Math.round((index - (order.length - 1) / 2) * 140)]))
+  };
 }
 
 /** Match each character's beats only against that character's imported clips. */
