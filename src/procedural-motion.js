@@ -9,7 +9,7 @@ const ACTIONS = [
   ["nod", ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"]],
   ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]],
   ["point", ["point", "points", "pointing", "اشاره می‌کند", "اشاره میکند", "با انگشت نشان"]],
-  ["reach", ["reach", "reaches", "reaching", "reach for", "reaches for", "reaching toward", "دست دراز می‌کند", "دست دراز میکند", "دستش را دراز می‌کند", "دستش را دراز میکند", "به سمتش دست می‌برد", "به سمتش دست میبرد"]],
+  ["reach", ["reach", "reaches", "reaching", "reach for", "reaches for", "reaching toward", "دست دراز می‌کند", "دست دراز میکند", "دستش را دراز می‌کند", "دستش را دراز میکند", "دستش را به سمت", "دست خود را به سمت", "به سمتش دست می‌برد", "به سمتش دست میبرد"]],
   ["surprise", ["surprise", "surprised", "gasps", "startled", "متعجب", "تعجب می‌کند", "تعجب میکند", "وحشت‌زده", "جا می‌خورد", "جا میخورد"]]
 ];
 
