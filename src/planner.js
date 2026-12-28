@@ -8,15 +8,24 @@ export function compileScenario(parsed, options = {}) {
 
   const characters = new Map(parsed.characters.map(character => [character.id, character]));
   let sceneCursor = 0;
+  let hasOverlaps = false;
   const scenes = parsed.scenes.map(scene => {
     const sceneStart = sceneCursor;
     let localCursor = 0;
+    const scheduled = [];
     const beats = scene.beats.map((beat, index) => {
       const character = characters.get(beat.characterId);
       if (!character) throw new Error(`Unknown character id "${beat.characterId}".`);
       const duration = beat.duration ?? DEFAULT_DURATION[beat.kind];
-      const start = sceneStart + localCursor;
-      const end = start + duration;
+      if (!Number.isFinite(duration) || duration <= 0 || duration > 3600) throw new Error(`Beat ${index + 1} has an invalid duration.`);
+      const localStart = beat.at ?? localCursor;
+      if (!Number.isFinite(localStart) || localStart < 0 || localStart > 3600) throw new Error(`Beat ${index + 1} has an invalid scene-local start time.`);
+      const localEnd = localStart + duration;
+      if (scheduled.some(item => localStart < item.end - 1e-9 && localEnd > item.start + 1e-9)) hasOverlaps = true;
+      scheduled.push({ start: localStart, end: localEnd, characterId: character.id });
+      const start = sceneStart + localStart;
+      const end = sceneStart + localEnd;
+      localCursor = Math.max(localCursor, localEnd);
       const planned = {
         id: `${scene.id}-beat-${index + 1}`,
         kind: beat.kind,
@@ -24,10 +33,11 @@ export function compileScenario(parsed, options = {}) {
         characterName: character.name,
         characterRole: character.role,
         content: beat.content,
-        localStart: Number(localCursor.toFixed(3)),
+        localStart: Number(localStart.toFixed(3)),
         start: Number(start.toFixed(3)),
         duration,
-        end: Number(end.toFixed(3))
+        end: Number(end.toFixed(3)),
+        ...(beat.at === undefined ? {} : { scheduledAt: Number(beat.at.toFixed(3)) })
       };
       localCursor += duration;
       return planned;
@@ -44,14 +54,18 @@ export function compileScenario(parsed, options = {}) {
   });
 
   return {
-    planVersion: 1,
+    planVersion: 2,
     status: "plan-only",
     engine: "OpenBone",
     title: parsed.title,
     fps,
     duration: Number(sceneCursor.toFixed(3)),
+    hasOverlaps,
+    scheduling: hasOverlaps ? "scene-local-overlap" : "sequential",
     characters: parsed.characters,
     scenes,
-    nextStep: "Execute this plan through the OpenBone MCP server after a compatible character rig is available."
+    nextStep: hasOverlaps
+      ? "This plan contains simultaneous beats. Use a multi-layer OpenBone executor; the sequential executor must not be used."
+      : "Execute this plan through the OpenBone MCP server after a compatible character rig is available."
   };
 }
