@@ -6,6 +6,7 @@ import { buildProceduralMotion } from "./procedural-motion.js";
 import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
+import { planNativeFootLockPass } from "./native-quality.js";
 
 function parseJson(value, label) {
   try {
@@ -355,6 +356,21 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
     );
     matching = rootMotionRebase.matching;
+    // Use OpenBone's own foot-contact cleanup on per-beat copies only. Never
+    // mutate a reusable source clip shared by another scene or character.
+    const nativeQuality = [];
+    const footLockTasks = planNativeFootLockPass({
+      plan, matching, characterRigs, bones, availableTools: available
+    });
+    for (const task of footLockTasks) {
+      try {
+        const result = await call(client, task.tool, task.arguments);
+        mutationCount += 1;
+        nativeQuality.push({ tool: task.tool, animation: task.arguments.animation, status: "applied", result });
+      } catch (error) {
+        nativeQuality.push({ tool: task.tool, animation: task.arguments.animation, status: "skipped", reason: error.message });
+      }
+    }
     const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
@@ -617,6 +633,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
+      nativeQuality,
       ...(characterRigs ? {
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
           rootName: rig.rootName, x: rig.x, bones: rig.bones.length, importedAnimations: rig.importedAnimations.length,
