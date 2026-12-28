@@ -80,3 +80,38 @@ test("rejects missing rig paths instead of reusing another character's rig", asy
     /Multi-character build needs a rig project for "bob"/
   );
 });
+
+
+test("keeps a character's stage x-position when earlier characters are absent from a segment", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scenario-character-position-"));
+  try {
+    const bobPath = join(directory, "bob.obone");
+    await writeFile(bobPath, JSON.stringify({
+      skeleton: { bones: [{ id: "bob-root", name: "root" }, { id: "bob-hip", name: "hip" }] },
+      animations: [{ id: "bob-walk", name: "walk" }]
+    }));
+    const bones = [{ id: "stage-root", name: "root", parent: null }];
+    const call = async (_client, name, args) => {
+      if (name === "get_document") return JSON.stringify({ bones });
+      if (name === "import_data") {
+        bones.push({ id: "bob-container", name: "root", parent: "stage-root" }, { id: "bob-hip", name: "hip", parent: "bob-container" });
+        return JSON.stringify({ animations: [{ id: "bob-walk-imported", name: "walk" }] });
+      }
+      if (name === "update_bone") {
+        bones.find(item => item.id === args.bone).x = args.x;
+        return "{}";
+      }
+      throw new Error("Unexpected tool " + name);
+    };
+    const plan = {
+      characters: [{ id: "bob", name: "Bob" }],
+      scenes: [{ id: "s", beats: [{ id: "b", characterId: "bob" }] }]
+    };
+    const rigs = await importCharacterRigs({}, plan, { bob: bobPath }, "stage-root", call, () => {}, {
+      characterOrder: ["alice", "bob"]
+    });
+    assert.equal(rigs.bob.x, 70);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
