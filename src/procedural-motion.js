@@ -1,4 +1,6 @@
 const ACTIONS = [
+  ["approach", ["approach", "approaches", "approaching", "come closer", "comes closer", "move closer", "moves closer", "walk toward", "walks toward", "نزدیک می‌شود", "نزدیک میشود", "نزدیک میشه", "به سمتش می‌رود", "به سمتش میره"]],
+  ["retreat", ["retreat", "retreats", "retreating", "back away", "backs away", "step back", "steps back", "moves away", "عقب می‌رود", "عقب میرود", "عقب می‌کشد", "عقب میکشد", "دور می‌شود", "دور میشود"]],
   ["walk", ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند", "قدم میزند"]],
   ["run", ["run", "running", "runs", "می‌دود", "میدود", "دویدن"]],
   ["jump", ["jump", "jumping", "jumps", "می‌پرد", "میپرد", "پرش"]],
@@ -87,9 +89,9 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
   const add = (items, property, pointsFor) => items.forEach((bone, index) => timelines.push(makeTimeline(bone, property, duration, pointsFor(bone, index))));
   const requireBones = (items, reason) => { if (!items.length) throw new Error(reason); };
 
-  if (type === "walk" || type === "run") {
+  if (type === "walk" || type === "run" || type === "approach" || type === "retreat") {
     requireBones(g.thighs, "Walk/run requires a recognizable thigh or upper-leg bone.");
-    duration = type === "run" ? 0.72 : 1.2;
+    duration = type === "run" ? 0.72 : type === "approach" || type === "retreat" ? 1.35 : 1.2;
     const stride = type === "run" ? 34 : 23;
     add(g.thighs, "rotation", (bone, i) => cycle(stride, sideSign(bone, i) > 0 ? 0 : Math.PI));
     add(g.shins, "rotation", (bone, i) => {
@@ -102,8 +104,9 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 4 : 2], [0.5, 0], [0.75, type === "run" ? 4 : 2], [1, 0]]);
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
     if (g.hips.length && !inPlace) {
-      const direction = /left|چپ/u.test(normalize(beat.content)) ? -1 : 1;
-      const travel = (type === "run" ? 140 : 85) * direction;
+      const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
+      const direction = type === "retreat" ? -requestedDirection : (type === "approach" ? requestedDirection : /left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
+      const travel = (type === "run" ? 140 : type === "approach" || type === "retreat" ? 105 : 85) * direction;
       add(g.hips, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
     }
     add(g.head, "rotation", () => cycle(-2));
