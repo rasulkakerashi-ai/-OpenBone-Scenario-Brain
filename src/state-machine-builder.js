@@ -211,7 +211,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const concurrent = hasOverlaps;
   if (concurrent) {
     if (!options.characterProjects) {
-      throw new Error("Simultaneous scenes require a separate OpenBone rig project for every character so each character can run on its own state-machine layer.");
+      throw new Error("Simultaneous beats require a separate OpenBone rig project for every character so each character can run on its own state-machine layer.");
     }
     const overlappingSameCharacter = plan.scenes?.flatMap(scene => scene.beats ?? []).some((beat, index, beats) =>
       beats.slice(0, index).some(other => beat.characterId === other.characterId &&
