@@ -70,5 +70,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: openbone-preview-windows
-          path: openbone-generated-preview.gif
+          path: |
+            openbone-generated-preview.gif
+            openbone-generated-preview.mp4
           if-no-files-found: ignore
