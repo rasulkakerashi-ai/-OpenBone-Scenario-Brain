@@ -8,7 +8,7 @@ Scenario Brain can now ask the native OpenBone MCP server to create an editable 
 node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
 ```
 
-The first built-in template creates separate bones and slots for the torso, neck, head, upper arms, forearms, hands, thighs, shins and feet. Face details are separate vector attachments. It creates native `Idle` and `Walk` animations, validates the project and exports a PNG preview.
+The first built-in template creates separate bones and slots for the torso, neck, head, upper arms, forearms, hands, thighs, shins and feet. Face details are separate vector attachments. The `Mouth` slot includes `mouth_rest`, `mouth_closed`, `mouth_small`, `mouth_open`, `mouth_wide` and `mouth_round` attachments, with a jaw bone for generated speaking gestures. This makes the starter rig compatible with the project's six-shape dialogue/lip-sync mapping. It creates native `Idle` and `Walk` animations, validates the project and exports a PNG preview.
 
 Optional palette flags:
 - `--skin #e8aa78`
