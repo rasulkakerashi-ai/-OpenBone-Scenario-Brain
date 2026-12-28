@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparePoseSnapshots, normalizePoseSnapshot } from "../src/pose-continuity.js";
+import { buildPoseHandoff, comparePoseSnapshots, normalizePoseSnapshot } from "../src/pose-continuity.js";
 
 const pose = (overrides = {}) => [
   { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 }, ...overrides.root },
@@ -42,4 +42,15 @@ test("validates malformed pose payloads and tolerances", () => {
   assert.throws(() => normalizePoseSnapshot("not-json"), /invalid JSON/);
   assert.throws(() => normalizePoseSnapshot([]), /no measurable bones/);
   assert.throws(() => comparePoseSnapshots(pose(), pose(), { maxPositionDelta: -1 }), /tolerances/);
+});
+
+test("builds local transform handoffs and avoids full-turn rotation snaps", () => {
+  const from = normalizePoseSnapshot([{ bone: "arm", worldX: 0, worldY: 0, worldRotation: 350, local: { x: 2, y: 3, rotation: 350 } }]);
+  const to = normalizePoseSnapshot([{ bone: "arm", worldX: 0, worldY: 0, worldRotation: 10, local: { x: 8, y: 9, rotation: 10 } }]);
+  const handoff = buildPoseHandoff(from, to, 0.2);
+  assert.equal(handoff.duration, 0.2);
+  assert.deepEqual(handoff.bones[0].from, { x: 2, y: 3, rotation: 350 });
+  assert.deepEqual(handoff.bones[0].to, { x: 8, y: 9, rotation: 370 });
+  assert.equal(buildPoseHandoff(from, from), null);
+  assert.throws(() => buildPoseHandoff(from, to, 0), /positive/);
 });
