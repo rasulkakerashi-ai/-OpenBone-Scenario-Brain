@@ -58,3 +58,29 @@ test("leaves a subtle held gaze at the end of a look action", () => {
   const head = motion.timelines.find(item => item.boneId === "head" && item.property === "rotation");
   assert.equal(head.keys.at(-1).value, 8);
 });
+
+
+test("directs a speaking character's head toward its dialogue partner", async () => {
+  const { buildProceduralMotion } = await import("../src/procedural-motion.js");
+  const beat = { id: "hello", kind: "dialogue", content: "Hello" };
+  const bones = [
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 }
+  ];
+  const motion = buildProceduralMotion(beat, bones, "meeting", { gazeDirection: 1 });
+  const head = motion.timelines.find(track => track.boneId === "head");
+  assert.equal(head.keys.at(-1).value, 10);
+  const away = buildProceduralMotion(beat, bones, "meeting", { gazeDirection: -1 });
+  const awayHead = away.timelines.find(track => track.boneId === "head");
+  assert.equal(awayHead.keys.at(-1).value, -10);
+});
+
+test("keeps the neutral speaking pose when no dialogue gaze target is known", async () => {
+  const { buildProceduralMotion } = await import("../src/procedural-motion.js");
+  const motion = buildProceduralMotion(
+    { id: "hello", kind: "dialogue", content: "Hello" },
+    [{ id: "head", name: "head", rotation: 0 }]
+  );
+  const head = motion.timelines.find(track => track.boneId === "head");
+  assert.equal(head.keys.at(-1).value, 0);
+});
