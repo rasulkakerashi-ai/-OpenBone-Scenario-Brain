@@ -92,9 +92,18 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Space imported character roots across the stage and build one ordered state-machine sequence.
 - Remaining work: character blocking, simultaneous layered acting, dialogue turn-taking, camera framing and transitions.
 
-### 0.9 — long-form scenes and shot continuity
-- Segment long scenarios into shots and render without the current 20-second preview limit.
-- Preserve character positions, staging, dialogue attribution and visual continuity between shots.
+### 0.9 — long-form segmentation planning (first pass implemented)
+- Split long scenarios into bounded segments at beat boundaries, without cutting a spoken line or action in half.
+- Preserve global timestamps, source scene/beat IDs, segment-local timing, character IDs and previous/next segment references.
+- Reject an individual beat longer than the configured segment limit rather than silently truncating it.
+- CLI: `node src/cli.js segment story.txt --max-seconds 20 --max-beats 12`.
+- This milestone produces a segmentation manifest only; it does not yet render segments or claim pose/camera continuity.
+
+### 1.0 — segmented rendering and measured continuity
+- Render each segment as a separate OpenBone output.
+- Measure end pose and character transforms and pass those values into the next segment.
+- Verify camera and character continuity before joining outputs.
+- Support long-form video export without relying on one oversized state machine.
 - Preserve each character's own dialogue and actions.
 
 ### 1.0 — Windows acceptance
