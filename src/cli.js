@@ -9,12 +9,14 @@ import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildSequenceOnProject } from "./state-machine-builder.js";
 import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 import { segmentScenarioPlan } from "./segment-planner.js";
+import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 
 function usage() {
   console.log("Usage:");
   console.log("  node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
   console.log("  node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b] [--ollama-url http://127.0.0.1:11434]");
   console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
+  console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--out-dir rendered] [--ollama]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--character id2=rig2.obone] [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
@@ -26,6 +28,7 @@ export function parseOptions(argv, startIndex) {
     if (argv[i] === "--project" && argv[i + 1]) options.project = argv[++i];
     else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
     else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
+    else if (argv[i] === "--out-dir" && argv[i + 1]) options.outputDir = argv[++i];
     else if (argv[i] === "--preview" && argv[i + 1]) options.previewPath = argv[++i];
     else if (argv[i] === "--export" && argv[i + 1]) options.exportFormat = argv[++i];
     else if (argv[i] === "--export-path" && argv[i + 1]) options.exportPath = argv[++i];
@@ -89,6 +92,25 @@ async function main(argv) {
     console.log(`Split ${segmented.totalDuration}s into ${segmented.segmentCount} segment(s), each at most ${segmented.limits.maxDuration}s.`);
     console.log(`Segment plan: ${target}`);
     console.log("Planning only: no OpenBone project was modified or rendered.");
+    return 0;
+  }
+
+  if (argv[0] === "render-segments") {
+    const input = argv[1];
+    if (!input) throw new Error("Usage: node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone");
+    const options = parseOptions(argv, 2);
+    if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
+    const plan = await loadScenario(input, options.fps ?? 24, options);
+    const mapping = await loadMapping(options.mappingPath);
+    const result = await renderSegmentedSequenceOnProject(options.project, plan, {
+      mapping,
+      characterProjects: options.characterProjects,
+      maxSegmentDuration: options.maxSegmentDuration ?? 20,
+      maxSegmentBeats: options.maxSegmentBeats ?? 12,
+      outputDir: options.outputDir,
+      finalVideoPath: options.exportPath
+    });
+    console.log(JSON.stringify(result, null, 2));
     return 0;
   }
 
