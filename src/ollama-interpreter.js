@@ -13,7 +13,7 @@ Return only JSON with this shape:
 {
   "title": "story title",
   "characters": [{"id":"sara","name":"Sara","role":"curious child"}],
-  "scenes": [{"title":"Scene title","beats":[{"kind":"action","characterId":"sara","content":"walks to the door","duration":2,"at":0},{"kind":"dialogue","characterId":"sara","content":"I found it.","at":2}]}]
+  "scenes": [{"title":"Scene title","beats":[{"kind":"action","characterId":"sara","content":"walks to the door","duration":2},{"kind":"dialogue","characterId":"sara","content":"I found it."}]}]
 }`;
 
 export async function interpretScenarioWithOllama(source, options = {}) {
