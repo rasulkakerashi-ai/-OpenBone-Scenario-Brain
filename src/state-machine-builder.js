@@ -81,7 +81,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     return { matching, status: "skipped", reason: "A matched source clip contains audio keys that this OpenBone paste operation cannot clone without loss." };
   }
 
-  const beats = plan.scenes.flatMap(scene => scene.beats);
+  const beats = plan.scenes.flatMap(scene => scene.beats).sort((a, b) => a.start - b.start || a.characterId.localeCompare(b.characterId));
   const matchByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
   const previousEndByCharacter = new Map(Object.entries(initialRootPositions).map(([id, point]) => [id, { x: point.x, y: point.y }]));
   const seededCharacterIds = new Set(Object.keys(initialRootPositions));
@@ -205,16 +205,28 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
 }
 
 export async function buildSequenceWithClient(client, projectPath, plan, options = {}) {
-  if (plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
+  const hasOverlaps = Boolean(plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
     beats.slice(0, index).some(other => beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
-  ))) {
-    throw new Error("This scenario contains simultaneous beats. The current executor is sequential; use a multi-layer executor rather than rendering an incorrect timeline.");
+  )));
+  const concurrent = hasOverlaps;
+  if (concurrent) {
+    if (!options.characterProjects) {
+      throw new Error("Simultaneous scenes require a separate OpenBone rig project for every character so each character can run on its own state-machine layer.");
+    }
+    const overlappingSameCharacter = plan.scenes?.flatMap(scene => scene.beats ?? []).some((beat, index, beats) =>
+      beats.slice(0, index).some(other => beat.characterId === other.characterId &&
+        beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
+    );
+    if (overlappingSameCharacter) {
+      throw new Error("Two simultaneous beats target the same character. This milestone supports concurrent characters; overlapping actions on one rig need additive/body-part choreography.");
+    }
   }
   const tools = await client.listTools();
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
     "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
+    ...(concurrent ? ["add_layer"] : []),
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
   ];
@@ -365,7 +377,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
     const handoffByBeat = new Map();
     const generatedPoseHandoffs = [];
-    for (const check of poseContinuity.checks) {
+    for (const check of (concurrent ? [] : poseContinuity.checks)) {
       if (!check.handoff) continue;
       const base = `handoff_${safeName(check.fromBeatId)}_${safeName(check.toBeatId)}`;
       const existingNames = new Set(animations.map(animation => animation.name));
@@ -418,51 +430,119 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       generatedPoseHandoffs.push(record);
     }
 
+    const flatBeats = plan.scenes.flatMap(scene => scene.beats);
+    const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
+    const characterTracks = concurrent
+      ? plan.characters.map(character => ({
+          characterId: character.id,
+          characterName: character.name,
+          beats: flatBeats.filter(beat => beat.characterId === character.id).sort((a, b) => a.start - b.start || a.end - b.end)
+        })).filter(track => track.beats.length)
+      : [{ characterId: null, characterName: layerName, beats: flatBeats }];
+    const firstLayerName = concurrent
+      ? `${safeName(characterTracks[0].characterId)}_track`
+      : layerName;
     const created = parseJson(await call(client, "create_state_machine", {
       name: machineName,
-      layerName
+      layerName: firstLayerName
     }), "create_state_machine");
     mutationCount += 1;
 
     const stateEntries = [];
-    for (let index = 0; index < flatBeats.length; index += 1) {
-      const beat = flatBeats[index];
-      stateEntries.push({
-        name: `beat_${String(index + 1).padStart(3, "0")}`,
-        animation: matchesByBeat.get(beat.id).animationName,
-        animationDuration: matchesByBeat.get(beat.id).animationDuration,
-        duration: beat.duration,
-        kind: "beat"
-      });
-      const handoff = handoffByBeat.get(beat.id);
-      if (handoff) {
-        stateEntries.push({
-          name: `handoff_${String(index + 1).padStart(3, "0")}`,
-          animation: handoff.animationName,
-          animationDuration: handoff.duration,
-          duration: handoff.duration,
-          kind: "handoff"
-        });
+    const layerReports = [];
+    for (let trackIndex = 0; trackIndex < characterTracks.length; trackIndex += 1) {
+      const track = characterTracks[trackIndex];
+      let layerRef = trackIndex === 0 ? (created.layer ?? firstLayerName) : firstLayerName;
+      if (concurrent && trackIndex > 0) {
+        const layerNameForTrack = `${safeName(track.characterId)}_track`;
+        const addedLayer = parseJson(await call(client, "add_layer", {
+          stateMachine: machineName,
+          name: layerNameForTrack
+        }), "add_layer");
+        mutationCount += 1;
+        layerRef = addedLayer.id ?? layerNameForTrack;
       }
-    }
-    let nextState;
-    for (let index = stateEntries.length - 1; index >= 0; index -= 1) {
-      const entry = stateEntries[index];
-      await call(client, "add_state", {
-        stateMachine: machineName,
-        layer: layerName,
-        name: entry.name,
-        type: "animation",
-        animation: entry.animation,
-        loop: false,
-        speed: entry.animationDuration / entry.duration,
-        entry: index === 0,
-        ...(nextState ? { onComplete: nextState } : {})
+
+      const entries = [];
+      let cursor = 0;
+      for (let index = 0; index < track.beats.length; index += 1) {
+        const beat = track.beats[index];
+        if (beat.start < cursor - 1e-6) {
+          throw new Error(`Character "${track.characterId ?? "scene"}" has overlapping or out-of-order beats near "${beat.id}".`);
+        }
+        const gap = beat.start - cursor;
+        if (gap > 1e-6) {
+          const holdName = `hold_${safeName(track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`;
+          const holdAnimation = parseJson(await call(client, "create_animation", {
+            name: holdName,
+            duration: gap
+          }), "create timeline hold animation");
+          mutationCount += 1;
+          entries.push({
+            name: holdName,
+            animation: holdAnimation.name ?? holdName,
+            animationDuration: gap,
+            duration: gap,
+            kind: "hold"
+          });
+          cursor += gap;
+        }
+
+        const match = matchesByBeat.get(beat.id);
+        if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
+        entries.push({
+          name: `beat_${safeName(track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`,
+          animation: match.animationName,
+          animationDuration: match.animationDuration,
+          duration: beat.duration,
+          kind: "beat",
+          beatId: beat.id
+        });
+        cursor = beat.end;
+
+        const handoff = concurrent ? null : handoffByBeat.get(beat.id);
+        if (handoff) {
+          entries.push({
+            name: `handoff_${String(index + 1).padStart(3, "0")}`,
+            animation: handoff.animationName,
+            animationDuration: handoff.duration,
+            duration: handoff.duration,
+            kind: "handoff"
+          });
+          cursor += handoff.duration;
+        }
+      }
+
+      let nextState;
+      for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const entry = entries[index];
+        await call(client, "add_state", {
+          stateMachine: machineName,
+          layer: layerRef,
+          name: entry.name,
+          type: "animation",
+          animation: entry.animation,
+          loop: false,
+          speed: entry.animationDuration / entry.duration,
+          entry: index === 0,
+          ...(nextState ? { onComplete: nextState } : {})
+        });
+        mutationCount += 1;
+        nextState = entry.name;
+      }
+      stateEntries.push(...entries);
+      layerReports.push({
+        characterId: track.characterId,
+        characterName: track.characterName,
+        layer: layerRef,
+        beats: track.beats.length,
+        states: entries.length,
+        scheduledDuration: cursor
       });
-      mutationCount += 1;
-      nextState = entry.name;
     }
-    const renderDuration = plan.duration + generatedPoseHandoffs.reduce((sum, item) => sum + item.duration, 0);
+    const renderDuration = concurrent
+      ? plan.duration
+      : plan.duration + generatedPoseHandoffs.reduce((sum, item) => sum + item.duration, 0);
 
     const validation = await call(client, "validate", { hints: false });
     ensureNoValidationIssues(validation);
@@ -517,6 +597,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       layer: created.layer ?? layerName,
       statesCreated: stateEntries.length,
       beatsCreated: flatBeats.length,
+      concurrent,
+      characterLayers: layerReports,
       poseHandoffsCreated: generatedPoseHandoffs.length,
       poseHandoffs: generatedPoseHandoffs,
       rootMotionRebase,
