@@ -1,3 +1,5 @@
+import { createDialogueReactions } from "./dialogue-reactions.js";
+
 const DEFAULT_DURATION = { action: 2, dialogue: 3 };
 
 export function compileScenario(parsed, options = {}) {
@@ -41,10 +43,15 @@ export function compileScenario(parsed, options = {}) {
       };
       return planned;
     });
+    const reactions = options.autoDialogueReactions === false ? [] : createDialogueReactions({
+      sceneId: scene.id, characters: parsed.characters, beats
+    });
+    if (reactions.length) hasOverlaps = true;
+    const allBeats = [...beats, ...reactions];
     sceneCursor += localCursor;
     const tracks = parsed.characters
       .map(character => {
-        const trackBeats = beats
+        const trackBeats = allBeats
           .filter(beat => beat.characterId === character.id)
           .sort((a, b) => a.start - b.start || a.end - b.end);
         if (!trackBeats.length) return null;
@@ -64,7 +71,7 @@ export function compileScenario(parsed, options = {}) {
       end: Number(sceneCursor.toFixed(3)),
       duration: Number(localCursor.toFixed(3)),
       tracks,
-      beats
+      beats: allBeats
     };
   });
 
