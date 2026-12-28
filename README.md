@@ -113,7 +113,7 @@ Dialogue reactions are enabled by default; add `--no-dialogue-reactions` only wh
 
 ## Bandit02 sprite-sequence acceptance rig
 
-The Bandit02 sample is a native OpenBone sprite-sequence rig (one root bone and one sprite slot), not a cut-up skeletal character. The scenario matcher recognizes its real named clips, including the project's `Idle`, `Walk`, `Attack`, `Jump`, `FallDown`, `Hurt` and `Die` animations. English and Persian action phrases are covered by automated matcher tests.
+The Bandit02 sample is a native OpenBone sprite-sequence rig (one root bone and one sprite slot), not a cut-up skeletal character. The scenario matcher recognizes its real named clips, including the project's `Idle`, `Walk`, `Attack`, `Jump`, `Fall`, `Hurt` and `Die` animations. English and Persian action phrases are covered by automated matcher tests.
 
 First inspect and prepare the character project:
 
