@@ -14,16 +14,17 @@ Scenario parser ----> validation
 Timed scene plan (JSON)
       |
       v
-OpenBone MCP inspection
+Rig-aware action planner
       |
       v
-Action-to-clip matching
+OpenBone MCP executor
       |
       v
-OpenBone state-machine executor [next milestone]
+OpenBone document (.obone)
       |
-      v
-Render / validate / inspect
+      +----> render frame / GIF
+      |
+      +----> validate + inspect pose
       |
       v
 Exported animation
@@ -46,28 +47,19 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Run the OpenBone document validator.
 - Keep this command read-only.
 
-### 0.3 — rig-aware clip matching (implemented)
-- Match common English/Persian action words to actual clips in the inspected rig.
-- Require explicit mapping when inference is uncertain.
-- Block dialogue when no speaking clip exists.
-- Block multi-character plans from the single-rig execution path.
+### 0.3 — rig-aware animation
+- Map scenario actions to available animation clips and bone controls.
+- Generate transitions and timing while respecting the inspected rig.
+- Never assume that a character has a bone or animation that has not been inspected.
+- Apply edits only through documented OpenBone MCP tools.
 
-### 0.4 — state-machine execution (next)
-- Create a sequence state machine through documented MCP tools.
-- Use only clips that exist in the target project.
-- Validate and simulate before rendering.
-- Roll back newly added state-machine data if execution fails.
-
-### 0.5 — visual quality gate
+### 0.4 — visual quality gate
 - Render preview frames and GIFs.
-- Inspect poses and catch invalid or empty output.
-- Export video only after validation and preview checks pass.
+- Validate the document and inspect poses.
+- Detect obvious failures (empty output, missing attachments, invalid document, unusable duration).
+- Iterate before export; retain diagnostic artifacts.
 
-### 0.6 — multi-character scenes
-- Support multiple rigs in one scene and coordinate their timelines and staging.
-- Preserve each character's own dialogue and actions.
-
-### 0.7 — Windows acceptance
+### 0.5 — Windows acceptance
 - Package a simple launcher and setup checks.
 - Test on the user's actual Windows PC only after Linux/Windows CI and automated checks pass.
 

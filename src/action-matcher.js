@@ -33,12 +33,16 @@ function findClip(name, animations) {
 }
 
 function inferClip(beat, animations) {
-  const content = normalize(beat.content);
-  const rules = beat.kind === "dialogue"
-    ? [{ keys: ["گفت", "صحبت", "دیالوگ", "talk", "speak", "speaking", "dialogue"], clips: ["talk", "speak", "dialogue", "speech"] }]
-    : ACTION_RULES;
+  if (beat.kind === "dialogue") {
+    for (const clipName of ["talk", "speak", "dialogue", "speech"]) {
+      const clip = findClip(clipName, animations);
+      if (clip) return { clip, reason: `dialogue beat matched speaking clip: ${clipName}` };
+    }
+    return null;
+  }
 
-  for (const rule of rules) {
+  const content = normalize(beat.content);
+  for (const rule of ACTION_RULES) {
     if (rule.keys.some(key => content.includes(normalize(key)))) {
       for (const clipName of rule.clips) {
         const clip = findClip(clipName, animations);
