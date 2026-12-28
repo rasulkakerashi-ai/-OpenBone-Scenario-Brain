@@ -95,6 +95,7 @@ jobs:
           name: openbone-preview-linux
           path: |
             openbone-generated-preview.gif
+            openbone-character-creator-preview.png
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
