@@ -45,6 +45,7 @@ The upstream MCP documentation describes these capability families. The exact av
 5. If several native tools compose the feature, compose them rather than creating a duplicate implementation.
 6. If no native tool exists, document the gap, evidence, and smallest adapter needed before implementing it.
 7. Validate the project, inspect the resulting pose/state, and render a short preview after visual changes.
+8. For locomotion occurrence clips, use OpenBone `lock_feet` when the connected rig exposes recognizable foot/ankle/paw targets; never apply destructive cleanup to reusable source clips.
 
 ## Safety and file handling
 
