@@ -84,10 +84,16 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
   }
   const flat = plan.scenes.flatMap(scene => scene.beats);
   const byBeat = new Map(matching.matches.map(match => [match.beatId, match]));
+  const tracks = new Map();
+  for (const beat of flat) {
+    if (!tracks.has(beat.characterId)) tracks.set(beat.characterId, []);
+    tracks.get(beat.characterId).push(beat);
+  }
   const checks = [];
-  for (let index = 1; index < flat.length; index += 1) {
-    const previousBeat = flat[index - 1], nextBeat = flat[index];
-    if (previousBeat.characterId !== nextBeat.characterId) continue;
+  for (const track of tracks.values()) {
+    track.sort((a, b) => a.start - b.start || a.end - b.end);
+    for (let index = 1; index < track.length; index += 1) {
+    const previousBeat = track[index - 1], nextBeat = track[index];
     const previous = byBeat.get(previousBeat.id), next = byBeat.get(nextBeat.id);
     if (!previous || !next) continue;
     // OpenBone inspect_pose currently evaluates animations as looping; sample just before the exact duration
@@ -113,6 +119,7 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
       handoff,
       ...comparePoseSnapshots(from, to, options)
     });
+    }
   }
   return {
     status: "measured",
