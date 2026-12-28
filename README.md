@@ -110,3 +110,26 @@ node src/cli.js render-segments examples/one-minute-story.txt --project stage.ob
 ```
 
 Dialogue reactions are enabled by default; add `--no-dialogue-reactions` only when a sequential-only timeline is required. Dialogue recordings and mouth-slot mappings can be supplied with the same `--dialogue-audio`, `--mouth-slot` and `--mouth-shape` flags documented above.
+
+## Bandit02 sprite-sequence acceptance rig
+
+The Bandit02 sample is a native OpenBone sprite-sequence rig (one root bone and one sprite slot), not a cut-up skeletal character. The scenario matcher recognizes its real named clips, including the project's `Idle`, `Walk`, `Attack`, `Jump`, `FallDown`, `Hurt` and `Die` animations. English and Persian action phrases are covered by automated matcher tests.
+
+First inspect and prepare the character project:
+
+```bash
+node src/cli.js inspect path/to/Bandit02.obone
+node src/cli.js prepare examples/bandit02-story.txt --project path/to/Bandit02.obone
+```
+
+To render it, provide a separate clean stage project and import Bandit02 as the character rig:
+
+```bash
+node src/cli.js render-segments examples/bandit02-story.txt \
+  --project path/to/clean-stage.obone \
+  --character bandit=path/to/Bandit02.obone \
+  --max-seconds 10 --max-beats 12 \
+  --export-path bandit02-story.mp4
+```
+
+The project contains no dialogue/talking clip, so dialogue beats are intentionally reported as unmatched rather than replaced with idle. Since the rig has only one root bone and a flattened sprite sequence, it can play its seven authored actions but cannot provide independent arm/leg IK, custom limb gestures, or generated phoneme lip-sync. Targeted approach/retreat choreography also needs an explicit clip mapping or a future sprite-sequence-aware movement pass. Use a separate skeletal rig when a story requires those capabilities.
