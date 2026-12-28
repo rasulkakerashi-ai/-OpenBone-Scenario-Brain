@@ -126,8 +126,8 @@ export function buildProceduralMotion(beat, bones, title = "scenario") {
   } else if (type === "look") {
     requireBones([...g.head, ...g.torso], "Look-around requires a recognizable head or torso bone.");
     duration = 1.25;
-    add(g.head, "rotation", () => [[0, 0], [0.22, 18], [0.48, -18], [0.74, 12], [1, 0]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.22, 3], [0.48, -3], [0.74, 2], [1, 0]]);
+    add(g.head, "rotation", () => [[0, 0], [0.22, 18], [0.48, -18], [0.74, 12], [1, 8]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.22, 3], [0.48, -3], [0.74, 2], [1, 2]]);
   } else if (type === "turn") {
     requireBones([...g.torso, ...g.head], "Turn requires a recognizable torso or head bone.");
     duration = 1;
