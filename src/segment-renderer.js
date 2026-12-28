@@ -79,23 +79,21 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       throw new Error("OpenBone MP4 export failed for " + segment.id + ": " + (result.exportError ?? "no export result"));
     }
 
-    if (characterProjects) {
-      if (result.rootMotionRebase.status !== "applied" || result.rootMotionRebase.missingRootCharacters?.length) {
-        throw new Error(
-          "Cannot guarantee character continuity for " + segment.id + ": " +
-          (result.rootMotionRebase.reason ?? "missing root-motion bone for " + (result.rootMotionRebase.missingRootCharacters ?? []).join(", "))
-        );
-      }
-      for (const check of result.rootMotionRebase.verified.filter(item => item.carriedFromPreviousSegment)) {
-        crossSegmentRootChecks.push({
-          segmentId: segment.id,
-          beatId: check.beatId,
-          characterRootId: check.rootBoneId,
-          startError: check.startError
-        });
-      }
-      Object.assign(rootPositions, result.rootMotionRebase.finalRootPositions);
+    if (result.rootMotionRebase.status !== "applied" || result.rootMotionRebase.missingRootCharacters?.length) {
+      throw new Error(
+        "Cannot guarantee character continuity for " + segment.id + ": " +
+        (result.rootMotionRebase.reason ?? "missing root-motion bone for " + (result.rootMotionRebase.missingRootCharacters ?? []).join(", "))
+      );
     }
+    for (const check of result.rootMotionRebase.verified.filter(item => item.carriedFromPreviousSegment)) {
+      crossSegmentRootChecks.push({
+        segmentId: segment.id,
+        beatId: check.beatId,
+        characterRootId: check.rootBoneId,
+        startError: check.startError
+      });
+    }
+    Object.assign(rootPositions, result.rootMotionRebase.finalRootPositions);
 
     rendered.push({
       id: segment.id,
