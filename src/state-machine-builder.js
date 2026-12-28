@@ -66,6 +66,11 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     const allowedIds = rig ? [rig.rootId, ...rig.bones.map(bone => bone.id)] : null;
     rootByCharacter[character.id] = findRootMotionBone(bones, preferred, allowedIds);
   }
+  const rootBoneCandidates = Object.fromEntries(plan.characters.map(character => {
+    const rig = characterRigs?.[character.id];
+    const allowed = rig ? new Set([rig.rootId, ...rig.bones.map(bone => bone.id)]) : null;
+    return [character.id, bones.filter(bone => !allowed || allowed.has(bone.id)).map(bone => ({ id: bone.id, name: bone.name, parent: bone.parent }))];
+  }));
   if (!Object.values(rootByCharacter).some(Boolean)) {
     return { matching, status: "skipped", reason: "No recognizable hip, pelvis or root-motion bone was found." };
   }
@@ -191,6 +196,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     status: verified.length ? "applied" : "skipped",
     missingRootCharacters,
     rootBoneSelections: Object.fromEntries(Object.entries(rootByCharacter).map(([id, bone]) => [id, bone ? { id: bone.id, name: bone.name } : null])),
+    rootBoneCandidates,
     finalRootPositions: Object.fromEntries(previousEndByCharacter),
     ...(verified.length ? { rootBones: [...new Set(verified.map(item => item.rootBone))], rootBoneIds: [...new Set(verified.map(item => item.rootBoneId))], clonedOccurrences: verified.length, verified } : {}),
     ...(!verified.length ? { reason: "No matched beat had a measurable root-motion bone." } : {})
