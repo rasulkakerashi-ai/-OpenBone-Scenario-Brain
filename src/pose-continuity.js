@@ -12,9 +12,12 @@ export function normalizePoseSnapshot(value) {
   const bones = new Map();
   for (const item of parsed) {
     if (!item || typeof item.bone !== "string" || !item.bone) continue;
-    const values = [item.worldX, item.worldY, item.worldRotation];
-    if (!values.every(Number.isFinite)) throw new Error(`OpenBone returned invalid world pose for bone "${item.bone}".`);
-    bones.set(item.bone, { x: item.worldX, y: item.worldY, rotation: item.worldRotation });
+    const values = [item.worldX, item.worldY, item.worldRotation, item.local?.x, item.local?.y, item.local?.rotation];
+    if (!values.every(Number.isFinite)) throw new Error(`OpenBone returned invalid world/local pose for bone "${item.bone}".`);
+    bones.set(item.bone, {
+      x: item.worldX, y: item.worldY, rotation: item.worldRotation,
+      local: { x: item.local.x, y: item.local.y, rotation: item.local.rotation }
+    });
   }
   if (!bones.size) throw new Error("OpenBone inspect_pose returned no measurable bones.");
   return bones;
@@ -58,6 +61,20 @@ export function comparePoseSnapshots(fromValue, toValue, options = {}) {
   };
 }
 
+export function buildPoseHandoff(previous, next, duration = 0.16) {
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Pose handoff duration must be positive.");
+  const bones = [...previous.keys()].filter(name => next.has(name)).sort().map(name => {
+    const from = previous.get(name).local;
+    const to = next.get(name).local;
+    return { bone: name, from, to };
+  });
+  if (!bones.length) return null;
+  const changed = bones.some(item => Math.abs(item.from.x - item.to.x) > 0.001 ||
+    Math.abs(item.from.y - item.to.y) > 0.001 ||
+    Math.abs(((item.from.rotation - item.to.rotation + 180) % 360 + 360) % 360 - 180) > 0.001);
+  return changed ? { duration, bones } : null;
+}
+
 export async function measureAdjacentPoseContinuity(client, plan, matching, options = {}) {
   const available = new Set((await client.listTools()).tools.map(tool => tool.name));
   if (!available.has("inspect_pose")) {
@@ -72,17 +89,19 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     const previous = byBeat.get(previousBeat.id), next = byBeat.get(nextBeat.id);
     if (!previous || !next) continue;
     const [fromText, toText] = await Promise.all([
-      client.callTool({ name: "inspect_pose", arguments: { animation: previous.animationName, time: previous.animationDuration } }),
-      client.callTool({ name: "inspect_pose", arguments: { animation: next.animationName, time: 0 } })
+      client.callTool({ name: "inspect_pose", arguments: { animation: previous.animationName, time: previous.animationDuration, ...(options.bonesByCharacter?.[previousBeat.characterId] ? { bones: options.bonesByCharacter[previousBeat.characterId] } : {}) } }),
+      client.callTool({ name: "inspect_pose", arguments: { animation: next.animationName, time: 0, ...(options.bonesByCharacter?.[nextBeat.characterId] ? { bones: options.bonesByCharacter[nextBeat.characterId] } : {}) } })
     ]);
     const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\\n") ?? "");
     const to = normalizePoseSnapshot(toText.content?.filter(item => item.type === "text").map(item => item.text).join("\\n") ?? "");
+    const handoff = buildPoseHandoff(from, to, options.handoffDuration ?? 0.16);
     checks.push({
       characterId: previousBeat.characterId,
       fromBeatId: previousBeat.id,
       toBeatId: nextBeat.id,
       fromAnimation: previous.animationName,
       toAnimation: next.animationName,
+      handoff,
       ...comparePoseSnapshots(from, to, options)
     });
   }
