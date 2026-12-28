@@ -88,7 +88,9 @@ export function parseOptions(argv, startIndex) {
       if (options.characterProjects[id]) throw new Error(`Character rig "${id}" was supplied more than once.`);
       options.characterProjects[id] = path;
     }
-    else if (argv[i] === "--auto-characters") options.autoCharacters = true;\n    else if (argv[i] === "--character-dir" && argv[i + 1]) options.characterOutputDir = argv[++i];\n    else if (argv[i] === "--ollama") options.ollama = true;
+    else if (argv[i] === "--auto-characters") options.autoCharacters = true;
+    else if (argv[i] === "--character-dir" && argv[i + 1]) options.characterOutputDir = argv[++i];
+    else if (argv[i] === "--ollama") options.ollama = true;
     else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
   }
   return options;
@@ -128,7 +130,8 @@ async function loadMapping(path) {
 
 async function writePlan(target, plan) {
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
+  await writeFile(target, `${JSON.stringify(plan, null, 2)}
+`, "utf8");
 }
 
 function parseCharacterCreateOptions(argv) {
