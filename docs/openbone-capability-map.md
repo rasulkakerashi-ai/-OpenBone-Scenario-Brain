@@ -32,7 +32,7 @@ The upstream MCP documentation describes these capability families. The exact av
 | Rigging | Bones, slots, skins, attachments, meshes, weights, constraints, auto-rigging and pose helpers | Use existing rig tools and helpers; only add orchestration for multi-character story needs |
 | Animation | Animations, property keys, key editing, events, sequences, particles and related animation operations | Prefer existing clips and native keyframe tools; generate procedural keys only when no suitable native clip exists |
 | State machines and interaction | State machines, layers, inputs, states, transitions, listeners, bindings and scripts | Build scenario timing and character tracks on native state-machine features |
-| Audio and dialogue | Audio assets, buses, mix, audio keys, event/state sounds and lip-sync helpers where available | Use native audio/lip-sync tools when available; do not build a parallel audio system |
+| Audio and dialogue | Audio assets, buses, mix, audio keys, event/state sounds and native `lip_sync` | Import supplied WAV dialogue and use `lip_sync` on the matched per-beat animation when a mouth slot is configured; do not build a parallel audio system |
 | Checking and inspection | Frame/GIF rendering, simulation, pose inspection and performance statistics | Inspect, simulate and render after meaningful edits; use outputs as acceptance evidence |
 | Export | Native image, animation, project and video export formats | Use OpenBone export first; use FFmpeg only for a documented gap such as joining separately rendered segments |
 
@@ -46,6 +46,7 @@ The upstream MCP documentation describes these capability families. The exact av
 6. If no native tool exists, document the gap, evidence, and smallest adapter needed before implementing it.
 7. Validate the project, inspect the resulting pose/state, and render a short preview after visual changes.
 8. For locomotion occurrence clips, use OpenBone `lock_feet` when the connected rig exposes recognizable foot/ankle/paw targets; never apply destructive cleanup to reusable source clips.
+9. When a caller supplies a WAV recording per dialogue beat and a mouth slot per character, import the recording and call OpenBone `lip_sync` on that beat's occurrence animation. Do not invent voice files or mouth-slot mappings.
 
 ## Safety and file handling
 
