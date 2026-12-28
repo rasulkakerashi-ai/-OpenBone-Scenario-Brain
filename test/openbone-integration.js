@@ -10,6 +10,29 @@ import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 
 
+async function addStageEnvironment(client, rootBone) {
+  const shapes = [
+    ["sky", "rect", { width: 480, height: 240, x: 0, y: 0, fill: "#e8f3fa" }],
+    ["sun", "ellipse", { width: 30, height: 30, x: -195, y: 82, fill: "#f7c85e" }],
+    ["cloud", "ellipse", { width: 54, height: 18, x: -55, y: 78, fill: "#ffffff" }],
+    ["ground", "rect", { width: 480, height: 48, x: 0, y: -96, fill: "#9fc17c" }],
+    ["garden-path", "rect", { width: 170, height: 14, x: 0, y: -77, fill: "#d7c49b" }],
+    ["tree-trunk", "rect", { width: 15, height: 65, x: -168, y: -54, fill: "#87552e" }],
+    ["tree-crown", "ellipse", { width: 78, height: 68, x: -168, y: 12, fill: "#5d9c55" }],
+    ["gate-left", "rect", { width: 9, height: 92, x: 145, y: -34, fill: "#765233" }],
+    ["gate-right", "rect", { width: 9, height: 92, x: 215, y: -34, fill: "#765233" }],
+    ["gate-top", "rect", { width: 78, height: 9, x: 180, y: 12, fill: "#765233" }],
+    ["gate-bar-one", "rect", { width: 4, height: 58, x: 162, y: -18, fill: "#a17b51" }],
+    ["gate-bar-two", "rect", { width: 4, height: 58, x: 180, y: -18, fill: "#a17b51" }],
+    ["gate-bar-three", "rect", { width: 4, height: 58, x: 198, y: -18, fill: "#a17b51" }]
+  ];
+  for (let index = 0; index < shapes.length; index += 1) {
+    const [name, shape, geometry] = shapes[index];
+    await client.callTool({ name: "add_slot", arguments: { name, bone: rootBone, index } });
+    await client.callTool({ name: "add_shape", arguments: { slot: name, shape, ...geometry } });
+  }
+}
+
 function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
   const sampleCount = Math.floor(duration * sampleRate);
   const dataBytes = sampleCount * 2;
@@ -68,14 +91,22 @@ try {
     ["add_bone", { name: "head", parent: "torso", length: 24, x: 0, y: 42 }],
     ["add_slot", { name: "head", bone: "head" }],
 
-    ["add_shape", { slot: "head", shape: "ellipse", width: 26, height: 26, fill: "#f0c090" }],
+    ["add_shape", { slot: "head", shape: "ellipse", width: 30, height: 30, fill: "#f0c090" }],
+    ["add_slot", { name: "eye-left", bone: "head" }],
+    ["add_shape", { slot: "eye-left", shape: "ellipse", width: 6, height: 8, x: -7, y: 6, fill: "#ffffff" }],
+    ["add_slot", { name: "eye-right", bone: "head" }],
+    ["add_shape", { slot: "eye-right", shape: "ellipse", width: 6, height: 8, x: 7, y: 6, fill: "#ffffff" }],
+    ["add_slot", { name: "pupil-left", bone: "head" }],
+    ["add_shape", { slot: "pupil-left", shape: "ellipse", width: 3, height: 4, x: -6, y: 6, fill: "#26364a" }],
+    ["add_slot", { name: "pupil-right", bone: "head" }],
+    ["add_shape", { slot: "pupil-right", shape: "ellipse", width: 3, height: 4, x: 8, y: 6, fill: "#26364a" }],
     ["add_slot", { name: "Mouth", bone: "head" }],
-    ["add_shape", { slot: "Mouth", name: "mouth_rest", shape: "ellipse", width: 6, height: 2, x: 0, y: -10, fill: "#222222", activate: true }],
-    ["add_shape", { slot: "Mouth", name: "mouth_closed", shape: "ellipse", width: 7, height: 1, x: 0, y: -10, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_small", shape: "ellipse", width: 5, height: 3, x: 0, y: -10, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_open", shape: "ellipse", width: 7, height: 6, x: 0, y: -10, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_wide", shape: "ellipse", width: 9, height: 4, x: 0, y: -10, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_round", shape: "ellipse", width: 6, height: 6, x: 0, y: -10, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_rest", shape: "ellipse", width: 10, height: 3, x: 0, y: -8, fill: "#222222", activate: true }],
+    ["add_shape", { slot: "Mouth", name: "mouth_closed", shape: "ellipse", width: 10, height: 2, x: 0, y: -8, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_small", shape: "ellipse", width: 8, height: 5, x: 0, y: -8, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_open", shape: "ellipse", width: 10, height: 9, x: 0, y: -8, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_wide", shape: "ellipse", width: 14, height: 6, x: 0, y: -8, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_round", shape: "ellipse", width: 9, height: 9, x: 0, y: -8, fill: "#222222", activate: false }],
     ["add_bone", { name: "jaw", parent: "head", length: 8, x: 0, y: -8 }],
     ["add_bone", { name: "front-thigh", parent: "torso", length: 32, x: -10, y: -34, rotation: -90 }],
     ["add_slot", { name: "front-thigh", bone: "front-thigh" }],
@@ -84,15 +115,35 @@ try {
     ["add_slot", { name: "back-thigh", bone: "back-thigh" }],
     ["add_shape", { slot: "back-thigh", shape: "rect", width: 10, height: 32, fill: "#667788" }],
     ["add_bone", { name: "front-shin", parent: "front-thigh", length: 28, x: 0, y: -28 }],
+    ["add_slot", { name: "front-shin", bone: "front-shin" }],
+    ["add_shape", { slot: "front-shin", shape: "rect", width: 8, height: 28, fill: "#334455" }],
+    ["add_bone", { name: "front-foot", parent: "front-shin", length: 14, x: 0, y: -26 }],
+    ["add_slot", { name: "front-foot", bone: "front-foot" }],
+    ["add_shape", { slot: "front-foot", shape: "rect", width: 18, height: 7, x: 5, y: -2, fill: "#26364a" }],
     ["add_bone", { name: "back-shin", parent: "back-thigh", length: 28, x: 0, y: -28 }],
+    ["add_slot", { name: "back-shin", bone: "back-shin" }],
+    ["add_shape", { slot: "back-shin", shape: "rect", width: 8, height: 28, fill: "#667788" }],
+    ["add_bone", { name: "back-foot", parent: "back-shin", length: 14, x: 0, y: -26 }],
+    ["add_slot", { name: "back-foot", bone: "back-foot" }],
+    ["add_shape", { slot: "back-foot", shape: "rect", width: 18, height: 7, x: 5, y: -2, fill: "#43546a" }],
     ["add_bone", { name: "front-arm", parent: "torso", length: 28, x: -18, y: 24, rotation: 180 }],
     ["add_slot", { name: "front-arm", bone: "front-arm" }],
     ["add_shape", { slot: "front-arm", shape: "rect", width: 10, height: 28, fill: "#f0c090" }],
     ["add_bone", { name: "front-forearm", parent: "front-arm", length: 22, x: 0, y: -24 }],
+    ["add_slot", { name: "front-forearm", bone: "front-forearm" }],
+    ["add_shape", { slot: "front-forearm", shape: "rect", width: 8, height: 22, fill: "#f0c090" }],
+    ["add_bone", { name: "front-hand", parent: "front-forearm", length: 10, x: 0, y: -20 }],
+    ["add_slot", { name: "front-hand", bone: "front-hand" }],
+    ["add_shape", { slot: "front-hand", shape: "ellipse", width: 12, height: 10, fill: "#f0c090" }],
     ["add_bone", { name: "back-arm", parent: "torso", length: 28, x: 18, y: 24, rotation: 180 }],
     ["add_slot", { name: "back-arm", bone: "back-arm" }],
     ["add_shape", { slot: "back-arm", shape: "rect", width: 10, height: 28, fill: "#d0a070" }],
-    ["add_bone", { name: "back-forearm", parent: "back-arm", length: 22, x: 0, y: -24 }]
+    ["add_bone", { name: "back-forearm", parent: "back-arm", length: 22, x: 0, y: -24 }],
+    ["add_slot", { name: "back-forearm", bone: "back-forearm" }],
+    ["add_shape", { slot: "back-forearm", shape: "rect", width: 8, height: 22, fill: "#d0a070" }],
+    ["add_bone", { name: "back-hand", parent: "back-forearm", length: 10, x: 0, y: -20 }],
+    ["add_slot", { name: "back-hand", bone: "back-hand" }],
+    ["add_shape", { slot: "back-hand", shape: "ellipse", width: 12, height: 10, fill: "#d0a070" }]
   ];
 
   for (const [name, args] of operations) {
@@ -105,6 +156,7 @@ try {
     arguments: { name: "Scenario Brain CI Stage", path: stagePath, width: 480, height: 240 }
   })));
   assert.ok(stage.rootBone, "OpenBone should create a stage root bone");
+  await addStageEnvironment(client, typeof stage.rootBone === "string" ? stage.rootBone : stage.rootBone.id ?? stage.rootBone.name);
 
   const scenario = parseScenario([
     "Character: ci_actor | Test actor | integration fixture",
@@ -131,6 +183,7 @@ try {
     ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath } : {})
   });
   assert.equal(result.status, "preview-rendered");
+  const appliedFootLocks = (result.nativeQuality ?? []).filter(item => item.tool === "lock_feet" && item.status === "applied").length;
   if (canExportMp4) {
     assert.ok(result.exportResult, result.exportError ?? "OpenBone MP4 export should succeed when FFmpeg is available");
     const video = await stat(videoPath);
