@@ -127,5 +127,5 @@ test("builds a readable surprise reaction using both arms and a backward torso r
   assert.ok(motion.timelines.some(track => track.boneId === "arm-back"));
   assert.equal(motion.timelines.find(track => track.boneId === "head").keys[1].value, -12);
   assert.equal(motion.timelines.find(track => track.boneId === "torso").keys[1].value, -7);
-  assert.throws(() => buildProceduralMotion(beat, [{ id: "head", name: "head" }]), /Surprise requires recognizable head, torso and arm/);
+  assert.throws(() => buildProceduralMotion(beat, [{ id: "head", name: "head" }]), /Surprise requires a recognizable torso bone/);
 });
