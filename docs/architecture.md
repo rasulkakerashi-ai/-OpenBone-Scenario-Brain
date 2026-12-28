@@ -89,15 +89,16 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Accept one existing `.obone` rig path for each declared character.
 - Import each rig and its existing clips into a stage project using OpenBone's public `import_data` operation.
 - Keep clip matching scoped to the owning character and generate missing keyframes only against that character's imported bones.
-- Space imported character roots across the stage and build one ordered state-machine sequence.
-- Remaining work: character blocking, simultaneous layered acting, dialogue turn-taking, camera framing and transitions.
+- Space imported character roots across the stage and build a native OpenBone state-machine layer for each concurrently acting character.
+- Remaining work: dialogue-aware character blocking, gaze/facing, physical interaction choreography, camera framing and transitions.
 
-### 0.9 — scene-local concurrent timing (planning implemented)
+### 0.9 — scene-local concurrent timing and layered execution (first pass implemented)
 - Allow an explicit fourth DSL field for a beat's scene-local start time.
-- Preserve overlapping action and dialogue intervals in the versioned plan.
+- Preserve overlapping action and dialogue intervals in the versioned plan and compile sorted per-character tracks.
 - Teach local Ollama interpretation to retain only explicitly stated timing.
-- Mark overlapping plans and block the sequential executor and current segment renderer from silently flattening them.
-- Remaining work: true multi-layer OpenBone execution, per-character acting tracks, dialogue turn-taking and interaction choreography.
+- Execute cross-character overlap in native OpenBone state-machine layers, with hold states preserving each track's start-time offsets.
+- Reject same-character overlap until additive/body-part composition is implemented; keep long-form segmentation guarded against flattening concurrent plans.
+- Remaining work: dialogue-aware blocking, gaze/facing, physical interaction choreography and concurrent long-form segmentation.
 
 ### 0.10 — long-form segmentation planning (first pass implemented)
 - Split long scenarios into bounded segments at beat boundaries, without cutting a spoken line or action in half.
