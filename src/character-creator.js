@@ -24,12 +24,12 @@ export async function createProceduralCharacter(client, options = {}) {
   const output = resolve(options.output ?? `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.obone`);
   await mkdir(dirname(output), { recursive: true });
 
-  await invoke(client, "new_project", {
+  const project = await invoke(client, "new_project", {
     name, path: output, width: 480, height: 480,
     background: options.background ?? "#f4f1e8"
   }, "creating the character project");
 
-  const root = "root";
+  const root = project.rootBone ?? "root";
   const palette = {
     skin: options.skin ?? "#e8aa78",
     hair: options.hair ?? "#493329",
