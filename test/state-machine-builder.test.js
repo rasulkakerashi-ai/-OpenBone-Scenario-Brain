@@ -229,3 +229,32 @@ test("keeps a valid state machine and GIF when optional MP4 export fails", async
   assert.match(result.exportError, /simulated failure/);
   assert.equal(client.calls.some(call => call.name === "undo"), false);
 });
+
+test("maps generated approach motions back to their exact scenario beats", async () => {
+  const approachPlan = compileScenario(parseScenario([
+    "Character: sara | Sara",
+    "Scene: Meeting",
+    "Action: sara | approaches the gate | 1"
+  ].join("\n")));
+  const client = new FakeClient({
+    animations: [],
+    bones: [
+      { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
+      { id: "hip", name: "hip", parent: "root", x: 0, y: 0, rotation: 0 },
+      { id: "thigh", name: "front-thigh", parent: "hip", x: 0, y: 0, rotation: 0 }
+    ]
+  });
+  const listTools = client.listTools.bind(client);
+  client.listTools = async () => {
+    const result = await listTools();
+    return { tools: result.tools.filter(tool => tool.name !== "paste_keys") };
+  };
+  const result = await buildSequenceWithClient(client, "character.obone", approachPlan, {
+    previewPath: "approach-preview.gif"
+  });
+  assert.equal(result.matching.readyForExecution, true);
+  assert.equal(result.matching.matches.length, 1);
+  assert.match(result.matching.matches[0].animationName, /approach/);
+  assert.equal(result.matching.matches[0].reason, "explicit mapping");
+  assert.equal(result.generatedMotions[0].type, "approach");
+});
