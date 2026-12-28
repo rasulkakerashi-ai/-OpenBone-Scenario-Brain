@@ -3,7 +3,10 @@ const ACTION_RULES = [
   { keys: ["retreat", "retreats", "retreating", "backs away", "back away", "moves away", "عقب‌نشینی", "عقب نشینی", "عقب می‌رود", "عقب میره"], clips: ["retreat"], exclusive: true },
   { keys: ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند"], clips: ["walk"] },
   { keys: ["run", "running", "runs", "می‌دود", "دویدن"], clips: ["run"] },
-  { keys: ["jump", "jumping", "jumps", "می‌پرد", "پرش"], clips: ["jump"] },
+  { keys: ["jump", "jumping", "jumps", "jump up", "leaps", "می‌پرد", "پرش", "می‌جهد"], clips: ["jump"] },
+  { keys: ["attack", "attacks", "attacking", "strike", "strikes", "hits", "hit", "حمله می‌کند", "حمله میکند", "ضربه می‌زند", "ضربه میزند"], clips: ["attack"] },
+  { keys: ["hurt", "gets hurt", "is injured", "injured", "آسیب می‌بیند", "آسیب میبیند", "زخمی می‌شود", "زخمی میشود"], clips: ["hurt"] },
+  { keys: ["die", "dies", "dying", "is killed", "میمیرد", "می‌میرد", "جان می‌دهد", "جان میدهد"], clips: ["die"] },
   { keys: ["wave", "waving", "waves", "دست تکان", "سلام می‌کند"], clips: ["wave"] },
   { keys: ["sit", "sits", "sitting", "می‌نشیند"], clips: ["sit"] },
   { keys: ["stand", "stands", "standing", "می‌ایستد"], clips: ["stand", "idle"] },
@@ -19,7 +22,8 @@ const ACTION_RULES = [
   { keys: ["offer", "offers", "offering", "hand over", "hands over", "gives", "give", "تعارف می‌کند", "تعارف میکند", "می‌دهد", "میدهد", "به او می‌دهد", "به او میدهد"], clips: ["offer"] },
   { keys: ["receive", "receives", "receiving", "accepts", "takes", "take", "می‌گیرد", "میگیرد", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"], clips: ["receive"] },
   { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
-  { keys: ["fall", "falls", "falling", "می‌افتد"], clips: ["fall"] },
+  { keys: ["fall", "falls", "falling", "falls down", "collapses", "می‌افتد", "زمین می‌خورد", "زمین میخورد"], clips: ["fall"] },
+  { keys: ["idle", "waits", "stands still", "منتظر می‌ماند", "منتظر میماند", "بی‌حرکت می‌ایستد"], clips: ["idle"] },
   { keys: ["dance", "dances", "dancing", "می‌رقصد"], clips: ["dance"] }
 ];
 
