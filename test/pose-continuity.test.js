@@ -10,7 +10,7 @@ const pose = (overrides = {}) => [
 test("measures matching world-space bones within tolerance", () => {
   const result = comparePoseSnapshots(pose(), pose({
     root: { worldX: 1, worldY: 0, worldRotation: 2 },
-    head: { worldX: 0, worldY: 11, worldRotation: 4 }
+    head: { worldX: 0, worldY: 11, worldRotation: 354 }
   }));
   assert.equal(result.continuous, true);
   assert.equal(result.comparedBones, 2);
