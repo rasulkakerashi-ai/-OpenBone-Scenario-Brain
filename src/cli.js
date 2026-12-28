@@ -34,6 +34,7 @@ export function parseOptions(argv, startIndex) {
     else if (argv[i] === "--export-path" && argv[i + 1]) options.exportPath = argv[++i];
     else if (argv[i] === "--name" && argv[i + 1]) options.name = argv[++i];
     else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
+    else if (argv[i] === "--no-dialogue-reactions") options.autoDialogueReactions = false;
     else if (argv[i] === "--max-seconds" && argv[i + 1]) options.maxSegmentDuration = Number(argv[++i]);
     else if (argv[i] === "--max-beats" && argv[i + 1]) options.maxSegmentBeats = Number(argv[++i]);
     else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];
@@ -119,7 +120,7 @@ async function main(argv) {
     const input = argv[1];
     if (!input) throw new Error("Usage: node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12]");
     const options = parseOptions(argv, 2);
-    const plan = await loadScenario(input, options.fps ?? 24, { ...options, autoDialogueReactions: false });
+    const plan = await loadScenario(input, options.fps ?? 24, options);
     const segmented = segmentScenarioPlan(plan, { maxDuration: options.maxSegmentDuration, maxBeats: options.maxSegmentBeats });
     const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.segments.json`);
     await writePlan(target, segmented);
