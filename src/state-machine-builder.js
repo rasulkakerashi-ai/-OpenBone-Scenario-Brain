@@ -158,7 +158,10 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
       throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
     }
-    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching);
+    const bonesByCharacter = characterRigs
+      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootName, ...rig.bones.map(bone => bone.name)]]))
+      : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
+    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter });
 
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
@@ -170,43 +173,98 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       }
     }
 
+    const flatBeats = plan.scenes.flatMap(scene => scene.beats);
+    const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
+    const handoffByBeat = new Map();
+    const generatedPoseHandoffs = [];
+    for (const check of poseContinuity.checks) {
+      if (!check.handoff) continue;
+      const base = `handoff_${safeName(check.fromBeatId)}_${safeName(check.toBeatId)}`;
+      const existingNames = new Set(animations.map(animation => animation.name));
+      let animationName = base;
+      let suffix = 2;
+      while (existingNames.has(animationName)) animationName = `${base}_${suffix++}`;
+      const handoff = check.handoff;
+      parseJson(await call(client, "create_animation", { name: animationName, duration: handoff.duration }), "create pose handoff animation");
+      mutationCount += 1;
+      for (const item of handoff.bones) {
+        for (const property of ["x", "y", "rotation"]) {
+          await call(client, "set_keys", {
+            animation: animationName,
+            target: "bone",
+            id: item.bone,
+            property,
+            keys: [
+              { time: 0, value: item.from[property], curve: "easeInOut" },
+              { time: handoff.duration, value: item.to[property], curve: "easeInOut" }
+            ],
+            replace: true
+          });
+          mutationCount += 1;
+        }
+      }
+      const record = {
+        fromBeatId: check.fromBeatId,
+        toBeatId: check.toBeatId,
+        animationName,
+        duration: handoff.duration,
+        bones: handoff.bones.length
+      };
+      handoffByBeat.set(check.fromBeatId, record);
+      generatedPoseHandoffs.push(record);
+    }
+
     const created = parseJson(await call(client, "create_state_machine", {
       name: machineName,
       layerName
     }), "create_state_machine");
     mutationCount += 1;
 
-    const flatBeats = plan.scenes.flatMap(scene => scene.beats);
-    const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
-    const stateNames = flatBeats.map((beat, index) => `beat_${String(index + 1).padStart(3, "0")}`);
-    let nextState;
-
-    for (let index = flatBeats.length - 1; index >= 0; index -= 1) {
+    const stateEntries = [];
+    for (let index = 0; index < flatBeats.length; index += 1) {
       const beat = flatBeats[index];
-      const match = matchesByBeat.get(beat.id);
-      const animationDuration = match.animationDuration;
-      const speed = animationDuration / beat.duration;
-      const args = {
+      stateEntries.push({
+        name: `beat_${String(index + 1).padStart(3, "0")}`,
+        animation: matchesByBeat.get(beat.id).animationName,
+        animationDuration: matchesByBeat.get(beat.id).animationDuration,
+        duration: beat.duration,
+        kind: "beat"
+      });
+      const handoff = handoffByBeat.get(beat.id);
+      if (handoff) {
+        stateEntries.push({
+          name: `handoff_${String(index + 1).padStart(3, "0")}`,
+          animation: handoff.animationName,
+          animationDuration: handoff.duration,
+          duration: handoff.duration,
+          kind: "handoff"
+        });
+      }
+    }
+    let nextState;
+    for (let index = stateEntries.length - 1; index >= 0; index -= 1) {
+      const entry = stateEntries[index];
+      await call(client, "add_state", {
         stateMachine: machineName,
         layer: layerName,
-        name: stateNames[index],
+        name: entry.name,
         type: "animation",
-        animation: match.animationName,
+        animation: entry.animation,
         loop: false,
-        speed,
+        speed: entry.animationDuration / entry.duration,
         entry: index === 0,
         ...(nextState ? { onComplete: nextState } : {})
-      };
-      await call(client, "add_state", args);
+      });
       mutationCount += 1;
-      nextState = stateNames[index];
+      nextState = entry.name;
     }
+    const renderDuration = plan.duration + generatedPoseHandoffs.reduce((sum, item) => sum + item.duration, 0);
 
     const validation = await call(client, "validate", { hints: false });
     ensureNoValidationIssues(validation);
 
     const fps = Math.min(30, Math.max(12, plan.fps));
-    const frameCount = Math.max(1, Math.ceil(plan.duration * fps));
+    const frameCount = Math.max(1, Math.ceil(renderDuration * fps));
     const steps = Array.from({ length: frameCount }, () => ({ advance: 1 / fps }));
     const simulationLog = await call(client, "simulate_state_machine", {
       stateMachine: machineName,
@@ -218,7 +276,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       : `${absolutePath}.scenario-${outputToken}.gif`;
     const preview = await call(client, "render_gif", {
       stateMachine: machineName,
-      duration: plan.duration,
+      duration: renderDuration,
       fps,
       scale: 0.5,
       showBones: false,
@@ -237,7 +295,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           format: options.exportFormat,
           stateMachine: machineName,
           steps,
-          duration: plan.duration,
+          duration: renderDuration,
           fps,
           scale: 1,
           audio: false,
@@ -253,8 +311,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       projectPath: absolutePath,
       stateMachine: machineName,
       layer: created.layer ?? layerName,
-      statesCreated: flatBeats.length,
-      duration: plan.duration,
+      statesCreated: stateEntries.length,
+      beatsCreated: flatBeats.length,
+      poseHandoffsCreated: generatedPoseHandoffs.length,
+      poseHandoffs: generatedPoseHandoffs,
+      duration: renderDuration,
+      storyDuration: plan.duration,
       fps,
       previewPath,
       previewResult: preview,
