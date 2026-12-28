@@ -96,4 +96,4 @@ Action: sara | walks toward Ali | 4 | 0
 Dialogue: ali | Wait for me! | 2 | 1
 ```
 
-The compiler preserves the overlap in its plan and marks `hasOverlaps: true`. The current sequential OpenBone renderer and segment renderer intentionally reject such plans rather than producing a misleading animation. True simultaneous character acting requires the upcoming multi-layer executor.
+The compiler preserves the overlap in its plan, builds independent per-character scene tracks, and marks `hasOverlaps: true`. The current sequential OpenBone renderer and segment renderer intentionally reject such plans rather than producing a misleading animation. True simultaneous character acting requires the upcoming multi-layer executor.
