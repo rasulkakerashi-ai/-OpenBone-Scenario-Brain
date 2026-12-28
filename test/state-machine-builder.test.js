@@ -143,8 +143,16 @@ test("creates missing walk and speaking clips from the target rig's bones", asyn
 
 
 test("plays supplied dialogue audio even when no mouth slot is configured", async () => {
+  const rootTimelines = ["x", "y"].map(property => ({
+    target: "bone", id: "root", property,
+    keys: [{ time: 0, value: 0 }, { time: 1, value: 0 }]
+  }));
   const client = new FakeClient({
-    bones: [{ id: "root", name: "root", x: 0, y: 0, rotation: 0 }]
+    bones: [{ id: "root", name: "root", x: 0, y: 0, rotation: 0 }],
+    animations: [
+      { id: "walk-id", name: "walk", duration: 1, timelines: rootTimelines },
+      { id: "talk-id", name: "talk", duration: 1, timelines: rootTimelines }
+    ]
   });
   const result = await buildSequenceWithClient(client, "character.obone", plan, {
     previewPath: "voice-preview.gif",
