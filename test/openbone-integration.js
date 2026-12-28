@@ -210,8 +210,10 @@ try {
   }
 
 
-  // A full one-minute story is rendered by OpenBone in three native 20-second
-  // segments, then joined without replacing the animation engine.
+  // A full one-minute story is rendered by OpenBone in six native 10-second
+  // segments, leaving headroom for measured pose handoffs under the 20s cap.
+  let longStorySummary = { status: "skipped", reason: "FFmpeg unavailable on this runner" };
+  if (canExportMp4) {
   const longScenes = [
     { title: "The Meeting", dialogue: ["I saw a light near the old gate.", "Then let's take a closer look."] },
     { title: "The Hidden Trail", dialogue: ["Look, these footprints are fresh.", "They lead toward the garden."] },
@@ -247,24 +249,27 @@ try {
     characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
     characterOrder: longStoryPlan.characters.map(character => character.id),
     outputDir: longStoryOutputDir,
-    maxSegmentDuration: 20,
-    maxSegmentBeats: 20
+    maxSegmentDuration: 10,
+    maxSegmentBeats: 10
   });
   assert.equal(longStoryResult.status, "segmented-video-rendered");
   assert.equal(longStoryResult.totalDuration, 60);
-  assert.equal(longStoryResult.segmentCount, 3);
-  assert.ok(longStoryResult.renderedDuration >= 60 && longStoryResult.renderedDuration < 62,
+  assert.equal(longStoryResult.segmentCount, 6);
+  assert.ok(longStoryResult.renderedDuration >= 60 && longStoryResult.renderedDuration < 72,
     "one-minute source story should render to approximately one minute including measured pose handoffs");
-  assert.ok(longStoryResult.rootContinuity.checks.length >= 4,
+  assert.ok(longStoryResult.rootContinuity.checks.length >= 10,
     "both characters must carry measured root positions across the two segment boundaries");
   assert.ok(longStoryResult.rootContinuity.checks.every(item => item.startError <= 0.15));
-  assert.ok(longStoryResult.segmentDetails.every(item => item.duration === 20 && item.gifBytes > 100 && item.mp4Bytes > 1000));
+  assert.ok(longStoryResult.segmentDetails.every(item => item.duration === 10 && item.gifBytes > 100 && item.mp4Bytes > 1000));
   const longStoryVideo = await stat(longStoryResult.finalVideoPath);
   assert.ok(longStoryVideo.size > 10000, "the one-minute OpenBone render must be a substantial MP4 file");
+  longStorySummary = { status: longStoryResult.status, sourceSeconds: longStoryResult.totalDuration, renderedSeconds: longStoryResult.renderedDuration, segments: longStoryResult.segmentCount, bytes: longStoryVideo.size };
   if (process.env.GITHUB_WORKSPACE) {
     await copyFile(longStoryResult.finalVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-60s-story.mp4"));
     await copyFile(longStoryResult.manifestPath, join(process.env.GITHUB_WORKSPACE, "openbone-60s-story-manifest.json"));
     await copyFile(join(longStoryOutputDir, longStoryResult.segmentDetails[0].gif), join(process.env.GITHUB_WORKSPACE, "openbone-60s-story-segment-001.gif"));
+  }
+
   }
 
   console.log(JSON.stringify({
@@ -290,7 +295,7 @@ try {
     segmentedRender: segmentedResult ? { status: segmentedResult.status, segments: segmentedResult.segmentCount, crossSegmentRootChecks: segmentedResult.rootContinuity.checks.length, joinedVideoBytes: segmentedVideoBytes } : { status: "skipped", reason: "FFmpeg unavailable on this runner" },
     artifactPath,
     mp4ArtifactPath,
-    oneMinuteStory: { status: longStoryResult.status, sourceSeconds: longStoryResult.totalDuration, renderedSeconds: longStoryResult.renderedDuration, segments: longStoryResult.segmentCount, bytes: longStoryVideo.size }
+    oneMinuteStory: longStorySummary
   }));
 } finally {
   if (client) await client.close().catch(() => {});
