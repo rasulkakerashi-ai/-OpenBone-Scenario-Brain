@@ -107,3 +107,47 @@ export function segmentScenarioPlan(plan, options = {}) {
     nextStep: "Render each segment in OpenBone, then verify measured pose/camera continuity before joining the outputs."
   };
 }
+
+
+/** Convert one manifest entry into a normal, time-zero-based plan for OpenBone. */
+export function buildSegmentRenderPlan(plan, segment) {
+  if (!plan || !Array.isArray(plan.characters) || !segment || !Array.isArray(segment.scenes)) {
+    throw new Error("A compiled plan and one valid segment are required.");
+  }
+  const active = new Set(segment.characters ?? []);
+  const characters = plan.characters.filter(character => active.has(character.id));
+  const scenes = segment.scenes.map(scene => {
+    const beats = scene.beats.map(beat => {
+      const { segmentStart, segmentEnd, sourceSceneId, sourceSceneTitle, ...source } = beat;
+      return {
+        ...source,
+        localStart: segmentStart,
+        start: segmentStart,
+        end: segmentEnd
+      };
+    });
+    return {
+      id: scene.id,
+      title: scene.title,
+      start: scene.start,
+      end: scene.end,
+      duration: Number((scene.end - scene.start).toFixed(3)),
+      beats
+    };
+  });
+  return {
+    ...plan,
+    status: "segment-render-plan",
+    title: plan.title + " — " + segment.id,
+    duration: segment.duration,
+    characters,
+    scenes,
+    sourceSegment: {
+      id: segment.id,
+      index: segment.index,
+      count: segment.count,
+      sourceStart: segment.sourceStart,
+      sourceEnd: segment.sourceEnd
+    }
+  };
+}
