@@ -106,3 +106,26 @@ test("builds a restrained listening reaction without inventing arm movement", ()
   assert.ok(motion.timelines.some(item => item.boneId === "torso"));
   assert.equal(motion.timelines.some(item => item.boneId.startsWith("arm-")), false);
 });
+
+
+test("builds a one-sided point gesture with a held target direction", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "points toward the door" }, bones, "Conversation");
+  assert.equal(inferMotionType({ kind: "action", content: "points toward the door" }), "point");
+  assert.equal(motion.type, "point");
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false);
+  assert.equal(motion.timelines.find(track => track.boneId === "arm-front").keys.at(-1).value, 152);
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "points" }, [{ id: "root", name: "root" }]), /Pointing requires a recognizable arm/);
+});
+
+test("builds a readable surprise reaction using both arms and a backward torso recoil", () => {
+  const beat = { kind: "action", content: "looks surprised and gasps" };
+  assert.equal(inferMotionType(beat), "surprise");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "surprise");
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-back"));
+  assert.equal(motion.timelines.find(track => track.boneId === "head").keys[1].value, -12);
+  assert.equal(motion.timelines.find(track => track.boneId === "torso").keys[1].value, -7);
+  assert.throws(() => buildProceduralMotion(beat, [{ id: "head", name: "head" }]), /Surprise requires recognizable head, torso and arm/);
+});
