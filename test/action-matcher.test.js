@@ -173,3 +173,38 @@ test("does not mistake a target-directed approach for a generic walk clip", () =
   assert.equal(result.readyForExecution, false);
   assert.match(result.unmatched[0].reason, /no matching animation clip found/);
 });
+
+test("matches Bandit02 native sprite-sequence actions by their real OpenBone clip names", () => {
+  const banditClips = [
+    { id: "anim_bandit_idle", name: "Idle", duration: 2 },
+    { id: "anim_bandit_walk", name: "Walk", duration: 2 / 3 },
+    { id: "anim_bandit_attack", name: "Attack", duration: 2 / 3 },
+    { id: "anim_bandit_jump", name: "Jump", duration: 2 / 3 },
+    { id: "anim_bandit_fall", name: "FallDown", duration: 2 / 3 },
+    { id: "anim_bandit_hurt", name: "Hurt", duration: 2 / 3 },
+    { id: "anim_bandit_die", name: "Die", duration: 2 / 3 }
+  ];
+  const cases = [
+    ["walks across the courtyard", "Walk"],
+    ["attacks the wooden target", "Attack"],
+    ["jumps over the gap", "Jump"],
+    ["falls down", "FallDown"],
+    ["gets hurt by the trap", "Hurt"],
+    ["dies after the final blow", "Die"],
+    ["waits quietly", "Idle"],
+    ["به هدف حمله می‌کند", "Attack"],
+    ["از روی مانع می‌پرد", "Jump"],
+    ["زمین می‌خورد", "FallDown"],
+    ["زخمی می‌شود", "Hurt"],
+    ["جان می‌دهد", "Die"]
+  ];
+  for (const [content, expected] of cases) {
+    const parsed = parseScenario([
+      "Character: bandit | Bandit 02",
+      `Action: bandit | ${content}`
+    ].join("\\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), banditClips);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, expected, content);
+  }
+});
