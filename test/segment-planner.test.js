@@ -45,6 +45,12 @@ test("never cuts a dialogue or action beat to satisfy segment duration", () => {
   );
 });
 
+test("refuses to flatten simultaneous beats into sequential segments", () => {
+  const plan = makePlan();
+  plan.hasOverlaps = true;
+  assert.throws(() => segmentScenarioPlan(plan, { maxDuration: 7 }), /simultaneous beats/i);
+});
+
 test("validates segment limits", () => {
   const plan = makePlan();
   assert.throws(() => segmentScenarioPlan(plan, { maxDuration: 0 }), /Maximum segment duration/);
