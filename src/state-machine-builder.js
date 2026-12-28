@@ -631,7 +631,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           duration: renderDuration,
           fps,
           scale: 1,
-          audio: false,
+          audio: dialogueLipSync.length > 0,
           out: exportPath
         });
       } catch (error) {
