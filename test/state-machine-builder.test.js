@@ -57,7 +57,7 @@ class FakeClient {
       return { content: [{ type: "text", text: JSON.stringify({ id: "sm1", layer: "sm1_layer1" }) }] };
     }
     if (name === "inspect_pose") {
-      return { content: [{ type: "text", text: JSON.stringify([{ bone: "root", worldX: args.time ?? 0, worldY: 0, worldRotation: 0 }]) }] };
+      return { content: [{ type: "text", text: JSON.stringify([{ bone: "root", worldX: args.time ?? 0, worldY: 0, worldRotation: 0, local: { x: args.time ?? 0, y: 0, rotation: 0 } }]) }] };
     }
     if (name === "render_gif") {
       return { content: [{ type: "text", text: "Saved preview.gif" }] };
@@ -75,12 +75,16 @@ test("creates a sequential state machine in reverse dependency order", async () 
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
   const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
   assert.equal(result.status, "preview-rendered");
-  assert.deepEqual(states.map(state => state.name), ["beat_002", "beat_001"]);
+  assert.deepEqual(states.map(state => state.name), ["beat_002", "handoff_001", "beat_001"]);
   assert.equal(states[0].entry, false);
   assert.equal(states[0].onComplete, undefined);
-  assert.equal(states[1].entry, true);
+  assert.equal(states[1].entry, false);
   assert.equal(states[1].onComplete, "beat_002");
-  assert.equal(states[0].speed, 0.5);
+  assert.equal(states[2].entry, true);
+  assert.equal(states[2].onComplete, "handoff_001");
+  assert.equal(states[0].speed, 1);
+  assert.equal(result.poseHandoffsCreated, 1);
+  assert.equal(result.statesCreated, 3);
   assert.equal(result.generatedMotions.length, 0);
 });
 
@@ -97,7 +101,7 @@ test("creates missing walk and speaking clips from the target rig's bones", asyn
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "generated.gif" });
   assert.equal(result.status, "preview-rendered");
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["talk", "walk"]);
-  assert.equal(client.calls.filter(call => call.name === "create_animation").length, 2);
+  assert.equal(client.calls.filter(call => call.name === "create_animation").length, 3);
   assert.ok(client.calls.filter(call => call.name === "set_keys").length >= 4);
   assert.equal(result.matching.unmatched.length, 0);
 });
@@ -115,7 +119,7 @@ test("rejects an unmapped dialogue before changing the project when the rig cann
 test("rolls back created edits when simulation fails", async () => {
   const client = new FakeClient({ failOn: "simulate_state_machine" });
   await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /rolled back/i);
-  assert.equal(client.calls.filter(call => call.name === "undo").length, 3);
+  assert.equal(client.calls.filter(call => call.name === "undo").length, 8);
 });
 
 test("optionally exports an MP4 while preserving the rendered GIF preview", async () => {
@@ -129,7 +133,7 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   assert.equal(exportCall.args.format, "mp4");
   assert.equal(exportCall.args.out.endsWith("final.mp4"), true);
   assert.equal(exportCall.args.audio, false);
-  assert.equal(exportCall.args.steps.length, Math.ceil(plan.duration * 24));
+  assert.equal(exportCall.args.steps.length, Math.ceil((plan.duration + 0.16) * 24));
   assert.equal(exportCall.args.steps[0].advance, 1 / 24);
   assert.equal(result.exportPath.endsWith("final.mp4"), true);
   assert.match(result.exportResult, /Saved/);
