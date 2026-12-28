@@ -9,6 +9,40 @@ function parseJson(value, label) {
   }
 }
 
+
+function normalizeCharacterText(value) {
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\u064A]/gu, "ی").replace(/[\\u0643]/gu, "ک")
+    .replace(/[_-]+/gu, " ").replace(/\\s+/gu, " ").trim();
+}
+
+/**
+ * Resolve the horizontal travel direction for approach/retreat gestures.
+ * An explicitly named character wins; otherwise the nearest staged partner
+ * is used, with the dialogue focus direction as a final fallback.
+ */
+export function inferCharacterTravelDirection(beat, plan, rigs) {
+  const current = rigs?.[beat?.characterId];
+  const currentX = Number(current?.x);
+  const fallback = Math.sign(current?.gazeDirection ?? 0) || 1;
+  if (!Number.isFinite(currentX)) return fallback;
+  const others = (plan?.characters ?? [])
+    .filter(character => character.id !== beat.characterId)
+    .map(character => ({ character, rig: rigs?.[character.id] }))
+    .filter(item => Number.isFinite(Number(item.rig?.x)));
+  if (!others.length) return fallback;
+  const content = normalizeCharacterText(beat?.content);
+  const named = others.find(({ character }) => [character.id, character.name]
+    .some(value => {
+      const token = normalizeCharacterText(value);
+      return token.length > 1 && content.includes(token);
+    }));
+  const target = named ?? others.sort((a, b) =>
+    Math.abs(Number(a.rig.x) - currentX) - Math.abs(Number(b.rig.x) - currentX)
+  )[0];
+  return Math.sign(Number(target.rig.x) - currentX) || fallback;
+}
+
 function descendantsOf(bones, rootId) {
   const found = new Set([rootId]);
   let changed = true;
