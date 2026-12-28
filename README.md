@@ -14,17 +14,16 @@ Implemented:
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
-- Measured pose-boundary diagnostics: query OpenBone's evaluated world-space bone positions/rotations and local transforms at adjacent same-character clip boundaries.
-- Occurrence-specific animation clips: each story beat gets a private copy of its source clip, preserving the original reusable animation. For rigs with a recognizable hip/pelvis/root bone, measured local root translation is rebased so each occurrence starts where the previous same-character beat ended; OpenBone re-inspects and verifies the new start pose. Source clips are never offset in place.
-- Automatic short pose-handoff clips: when adjacent beats have different measured poses, create a transition animation using local bone x/y/rotation keyframes, insert it between the story states, then re-sample its start/end in OpenBone and verify the generated keyframes against the measured target poses. Handoff duration is included in simulation, GIF and video export.
+- Measured pose-boundary diagnostics and verified pose-handoff clips.
+- Occurrence-specific animation clips and measured root-motion rebasing without modifying reusable source clips.
 - Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
-- A real OpenBone MCP integration test that creates temporary vector rigs, generates walk/talk/jump/wave/look/run/turn motions, clones each beat into an occurrence-specific clip, verifies cumulative root-position handoffs and pose handoffs, builds a seven-beat state machine, and renders a GIF plus an MP4 on Linux (GIF on Windows where FFmpeg is not installed).
-- Optional multi-character builds: import one existing `.obone` rig per scenario character into a stage project, keep imported clips scoped to their owner, space the rigs across the stage, and generate missing motions against that character's own bones.
-- Long-form renderer: split stories at beat boundaries, render every segment in a fresh copy of the same OpenBone stage, export per-segment GIF/MP4 previews, carry measured per-character root positions into later segments, and join MP4s with FFmpeg. Each segment uses the same stage artboard and stable character placement based on the full story cast.
+- Real OpenBone MCP integration tests that create temporary rigs, generate seven motion types, verify per-character root/pose continuity, render GIF/MP4 output, and join long-form segments on Linux.
+- Multi-character imports using one existing `.obone` rig per declared character.
+- Long-form rendering that splits stories at beat boundaries, renders each segment in a fresh stage copy, carries measured per-character root positions forward, and joins MP4 segments with FFmpeg.
 
-**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Characters are spaced horizontally in stable cast order and their beats are still sequenced one after another; simultaneous acting, dialogue-aware blocking and interaction choreography are not implemented. Each OpenBone render is limited to 20 seconds; longer stories are split and joined by the new segmented renderer. Cross-segment continuity currently carries measured hip/pelvis/root translation and holds the same fixed stage artboard/camera framing. Full-body pose handoffs across segment boundaries, camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Unmatched dialogue is not silently replaced with idle.
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Characters are spaced horizontally in stable cast order and their beats are still sequenced one after another; simultaneous acting, dialogue-aware blocking and interaction choreography are not implemented. Each OpenBone render is limited to 20 seconds; longer stories are split and joined by the segmented renderer. Cross-segment continuity currently carries measured hip/pelvis/root translation and holds the same fixed stage artboard/camera framing. Full-body pose handoffs across segment boundaries, camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Unmatched dialogue is not silently replaced with idle.
 
 ### Long-form rendering
 
@@ -46,13 +45,29 @@ The existing `segment` command still writes a planning-only `.segments.json` man
 ## Requirements
 
 - Node.js 20 or newer.
-- Run `npm install` once.
-- `npm install` installs the pinned OpenBone MCP server (0.6.2); subsequent runs use the local binary. If it is absent, the launcher falls back to pinned `npx`.
-- Free-form story interpretation requires a local Ollama server and the selected model.
-- GIF preview does not require FFmpeg.
-- MP4/WebM export requires FFmpeg on PATH.
+- FFmpeg on PATH for MP4 export and long-form MP4 joining.
+- A local Ollama server and selected model only for free-form story interpretation.
 
-## Run
+## Quick start
+
+The platform launchers check the Node.js version, install missing npm dependencies, and pass all arguments to the scenario CLI.
+
+**Windows (Command Prompt):**
+
+```bat
+run-windows.bat --help
+run-windows.bat examples/short-scene.txt --out short-scene.plan.json
+```
+
+**Linux:**
+
+```bash
+chmod +x run-linux.sh
+./run-linux.sh --help
+./run-linux.sh examples/short-scene.txt --out short-scene.plan.json
+```
+
+You can still use Node directly:
 
 ```bash
 npm install

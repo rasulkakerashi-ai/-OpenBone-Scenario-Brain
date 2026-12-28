@@ -32,6 +32,12 @@ jobs:
         run: npm test
       - name: Compile sample scenario
         run: node src/cli.js examples/short-scene.txt --out sample.plan.json
+      - name: Smoke-test Windows launcher
+        if: runner.os == 'Windows'
+        run: .\run-windows.bat --help
+      - name: Smoke-test Linux launcher
+        if: runner.os == 'Linux'
+        run: bash ./run-linux.sh --help
 
   openbone-integration:
     name: Real OpenBone MCP integration
