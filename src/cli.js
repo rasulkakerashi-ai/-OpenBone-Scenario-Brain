@@ -10,6 +10,8 @@ import { buildSequenceOnProject } from "./state-machine-builder.js";
 import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
+import { connectOpenBone } from "./openbone-client.js";
+import { createProceduralCharacter } from "./character-creator.js";
 
 function usage() {
   console.log("Usage:");
@@ -18,6 +20,7 @@ function usage() {
   console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
   console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--no-dialogue-reactions] [--export-path story.mp4]");
   console.log("  node src/cli.js inspect <project.obone>");
+  console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--export mp4]");
 }
@@ -108,7 +111,37 @@ async function writePlan(target, plan) {
   await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
 }
 
+function parseCharacterCreateOptions(argv) {
+  const options = {};
+  const flags = new Map([
+    ["--name", "name"], ["--out", "output"], ["--preview", "preview"],
+    ["--skin", "skin"], ["--hair", "hair"], ["--shirt", "shirt"],
+    ["--trousers", "trousers"], ["--shoes", "shoes"],
+    ["--accent", "accent"], ["--background", "background"]
+  ]);
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = flags.get(argv[i]);
+    if (!key || !argv[i + 1] || argv[i + 1].startsWith("--")) {
+      throw new Error(`Unknown or incomplete character option: ${argv[i]}`);
+    }
+    options[key] = argv[++i];
+  }
+  if (!options.name) throw new Error('character create requires --name "Character Name".');
+  return options;
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "create") {
+    const options = parseCharacterCreateOptions(argv.slice(2));
+    const client = await connectOpenBone();
+    try {
+      const result = await createProceduralCharacter(client, options);
+      console.log(JSON.stringify(result, null, 2));
+      return result.validation?.issues?.length ? 1 : 0;
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
   if (argv[0] === "inspect") {
     if (!argv[1]) throw new Error("Usage: node src/cli.js inspect <project.obone>");
     const report = await inspectOpenBoneProject(argv[1]);
