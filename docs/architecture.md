@@ -53,7 +53,7 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Match common English/Persian action words to actual clips in the inspected rig.
 - Require explicit mapping when inference is uncertain.
 - Block dialogue when no speaking clip exists.
-- Block multi-character plans from the single-rig execution path.
+- Block multi-character plans from the single-rig execution path unless a separate rig project is supplied for every declared character.
 
 ### 0.4 — state-machine execution (implemented, automated tests)
 - Create a sequence state machine through documented MCP tools.
@@ -85,9 +85,16 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Catch invalid, empty or visibly incorrect output.
 - Export video only after validation and preview checks pass.
 
-### 0.9 — multi-character and long-form scenes
-- Support multiple rigs in one scene and coordinate their timelines and staging.
+### 0.8 — multi-character rig import (first pass implemented)
+- Accept one existing `.obone` rig path for each declared character.
+- Import each rig and its existing clips into a stage project using OpenBone's public `import_data` operation.
+- Keep clip matching scoped to the owning character and generate missing keyframes only against that character's imported bones.
+- Space imported character roots across the stage and build one ordered state-machine sequence.
+- Remaining work: character blocking, simultaneous layered acting, dialogue turn-taking, camera framing and transitions.
+
+### 0.9 — long-form scenes and shot continuity
 - Segment long scenarios into shots and render without the current 20-second preview limit.
+- Preserve character positions, staging, dialogue attribution and visual continuity between shots.
 - Preserve each character's own dialogue and actions.
 
 ### 1.0 — Windows acceptance
