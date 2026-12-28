@@ -7,12 +7,15 @@ import { connectOpenBone, toolText } from "../src/openbone-client.js";
 import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
+import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
 const projectPath = join(directory, "ci-character.obone");
 const friendPath = join(directory, "ci-friend.obone");
 const stagePath = join(directory, "ci-stage.obone");
 const previewPath = join(directory, "ci-preview.gif");
+const segmentStagePath = join(directory, "ci-segment-stage.obone");
+const segmentOutputDir = join(directory, "segmented-story");
 let client;
 
 try {
@@ -97,6 +100,8 @@ try {
   assert.equal(result.rootMotionRebase.status, "applied");
   assert.equal(result.rootMotionRebase.clonedOccurrences, result.beatsCreated);
   assert.ok(result.rootMotionRebase.verified.every(item => item.startError <= 0.15), "each occurrence must start at the previous measured root position");
+  assert.equal(new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size, 2, "each character must use its own rig root-motion bone");
+  assert.deepEqual(new Set(result.rootMotionRebase.verified.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
 
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
   assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
@@ -116,6 +121,35 @@ try {
     : null;
   if (mp4ArtifactPath) await copyFile(videoPath, mp4ArtifactPath);
 
+  let segmentedResult = null;
+  let segmentedVideoBytes = 0;
+  if (canExportMp4) {
+    const segmentStage = JSON.parse(toolText(await client.callTool({
+      name: "new_project",
+      arguments: { name: "Scenario Brain Segmented Stage", path: segmentStagePath, width: 480, height: 240 }
+    })));
+    assert.ok(segmentStage.rootBone, "OpenBone should create the clean base stage for segment renders");
+    segmentedResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, plan, {
+      characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+      characterOrder: plan.characters.map(character => character.id),
+      outputDir: segmentOutputDir,
+      maxSegmentDuration: 3,
+      maxSegmentBeats: 3
+    });
+    assert.equal(segmentedResult.status, "segmented-video-rendered");
+    assert.equal(segmentedResult.segmentCount, 3);
+    assert.ok(segmentedResult.rootContinuity.checks.length >= 2, "later segments must carry measured positions for characters seen earlier");
+    assert.ok(segmentedResult.rootContinuity.checks.every(item => item.startError <= 0.15), "cross-segment root starts must be verified");
+    const joinedVideo = await stat(segmentedResult.finalVideoPath);
+    segmentedVideoBytes = joinedVideo.size;
+    assert.ok(joinedVideo.size > 1000, "FFmpeg should join all rendered segment MP4s into a non-empty story video");
+    assert.ok(segmentedResult.segmentDetails.every(item => item.gifBytes > 100 && item.mp4Bytes > 1000), "every segment must have a GIF and MP4 render");
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(segmentedResult.finalVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-segmented-story.mp4"));
+      await copyFile(join(segmentOutputDir, segmentedResult.segmentDetails[0].gif), join(process.env.GITHUB_WORKSPACE, "openbone-segment-001.gif"));
+    }
+  }
+
   console.log(JSON.stringify({
     poseDiagnostics: result.poseContinuity.checks.map(item => ({ from: item.fromAnimation, to: item.toAnimation, maxPositionDelta: item.maxPositionDelta, maxRotationDelta: item.maxRotationDelta, handoff: item.handoff ? { bones: item.handoff.bones.length, duration: item.handoff.duration } : null })),
     integration: "passed",
@@ -125,11 +159,12 @@ try {
     beatsCreated: result.beatsCreated,
     poseHandoffsCreated: result.poseHandoffsCreated,
     poseHandoffsVerified: result.poseHandoffs.filter(item => item.verified).length,
-    rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0 },
+    rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0, distinctRigRoots: new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size },
     poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
     mp4Exported: Boolean(result.exportResult),
     mp4Error: result.exportError ?? null,
+    segmentedRender: segmentedResult ? { status: segmentedResult.status, segments: segmentedResult.segmentCount, crossSegmentRootChecks: segmentedResult.rootContinuity.checks.length, joinedVideoBytes: segmentedVideoBytes } : { status: "skipped", reason: "FFmpeg unavailable on this runner" },
     artifactPath,
     mp4ArtifactPath
   }));
