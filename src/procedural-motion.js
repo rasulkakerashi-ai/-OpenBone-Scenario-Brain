@@ -1,0 +1,132 @@
+const ACTIONS = [
+  ["walk", ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند", "قدم میزند"]],
+  ["run", ["run", "running", "runs", "می‌دود", "میدود", "دویدن"]],
+  ["jump", ["jump", "jumping", "jumps", "می‌پرد", "میپرد", "پرش"]],
+  ["wave", ["wave", "waving", "waves", "دست تکان"]],
+  ["talk", ["talk", "talks", "speaks", "says", "گفت", "می‌گوید", "میگوید", "صحبت می‌کند", "صحبت میکند"]],
+  ["look", ["look", "looks", "looking", "نگاه می‌کند", "نگاه میکند", "اطراف را نگاه"]],
+  ["turn", ["turn", "turns", "turning", "می‌چرخد", "میچرخد", "برمی‌گردد", "برمیگردد"]]
+];
+
+function normalize(value) {
+  return String(value ?? "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\u064A]/gu, "ی").replace(/[\u0643]/gu, "ک").replace(/[\u0640]/gu, "")
+    .replace(/[_-]+/gu, " ").replace(/\s+/gu, " ").trim();
+}
+
+export function inferMotionType(beat) {
+  if (!beat || typeof beat.content !== "string") return null;
+  if (beat.kind === "dialogue") return "talk";
+  const content = normalize(beat.content);
+  return ACTIONS.find(([, words]) => words.some(word => content.includes(normalize(word))))?.[0] ?? null;
+}
+
+function classify(bones) {
+  const groups = { thighs: [], shins: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], jaw: [] };
+  for (const bone of bones) {
+    const n = normalize(bone.name);
+    if (/jaw|mouth|چانه|فک/u.test(n)) groups.jaw.push(bone);
+    else if (/forearm|lower arm|ساعد/u.test(n)) groups.forearms.push(bone);
+    else if (/hand|wrist|دست/u.test(n) && !/upper|arm/u.test(n)) groups.hands.push(bone);
+    else if (/thigh|upper leg|leg upper|ران/u.test(n)) groups.thighs.push(bone);
+    else if (/shin|calf|lower leg|ساق/u.test(n)) groups.shins.push(bone);
+    else if (/upper arm|arm|بازو/u.test(n)) groups.arms.push(bone);
+    else if (/head|سر/u.test(n)) groups.head.push(bone);
+    else if (/torso|chest|spine|body|سینه|تنه/u.test(n)) groups.torso.push(bone);
+    else if (/hip|pelvis|لگن/u.test(n)) groups.hips.push(bone);
+  }
+  return groups;
+}
+
+function sideSign(bone, index) {
+  const n = normalize(bone.name);
+  if (/front|left|چپ/u.test(n)) return 1;
+  if (/back|right|راست/u.test(n)) return -1;
+  return index % 2 ? -1 : 1;
+}
+
+function valueAt(bone, property, offset) {
+  const initial = Number(bone[property]);
+  return Number(((Number.isFinite(initial) ? initial : 0) + offset).toFixed(4));
+}
+
+function makeTimeline(bone, property, duration, points) {
+  return {
+    boneId: bone.id,
+    property,
+    keys: points.map(([fraction, offset]) => ({
+      time: Number((fraction * duration).toFixed(4)),
+      value: valueAt(bone, property, offset),
+      curve: "easeInOut"
+    }))
+  };
+}
+
+function cycle(amplitude, phase = 0) {
+  return Array.from({ length: 5 }, (_, i) => {
+    const t = i / 4;
+    return [t, amplitude * Math.sin(2 * Math.PI * t + phase)];
+  });
+}
+
+export function buildProceduralMotion(beat, bones, title = "scenario") {
+  if (!Array.isArray(bones) || !bones.length) return null;
+  const type = inferMotionType(beat);
+  if (!type) return null;
+  const g = classify(bones);
+  const timelines = [];
+  let duration = 1;
+  const add = (items, property, pointsFor) => items.forEach((bone, index) => timelines.push(makeTimeline(bone, property, duration, pointsFor(bone, index))));
+  const requireBones = (items, reason) => { if (!items.length) throw new Error(reason); };
+
+  if (type === "walk" || type === "run") {
+    requireBones(g.thighs, "Walk/run requires a recognizable thigh or upper-leg bone.");
+    duration = type === "run" ? 0.72 : 1.2;
+    const stride = type === "run" ? 34 : 23;
+    add(g.thighs, "rotation", (bone, i) => cycle(stride, sideSign(bone, i) > 0 ? 0 : Math.PI));
+    add(g.shins, "rotation", (bone, i) => {
+      const kick = sideSign(bone, i) > 0 ? 1 : -1;
+      return [[0, 0], [0.25, Math.max(0, kick) * (type === "run" ? 38 : 25)], [0.5, 0], [0.75, Math.max(0, -kick) * (type === "run" ? 38 : 25)], [1, 0]];
+    });
+    add(g.arms, "rotation", (bone, i) => cycle(type === "run" ? 27 : 18, sideSign(bone, i) > 0 ? Math.PI : 0));
+    add(g.forearms, "rotation", (bone, i) => cycle(8, sideSign(bone, i) > 0 ? Math.PI : 0));
+    add(g.torso, "rotation", () => cycle(type === "run" ? 6 : 3));
+    add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 4 : 2], [0.5, 0], [0.75, type === "run" ? 4 : 2], [1, 0]]);
+    add(g.head, "rotation", () => cycle(-2));
+  } else if (type === "jump") {
+    requireBones([...g.thighs, ...g.torso, ...g.hips], "Jump requires a recognizable leg, hip or torso bone.");
+    duration = 1.15;
+    const pose = [[0, 0], [0.18, 24], [0.42, -12], [0.68, -8], [0.86, 20], [1, 0]];
+    add(g.thighs, "rotation", (bone, i) => pose.map(([t, v]) => [t, v * sideSign(bone, i)]));
+    add(g.shins, "rotation", () => [[0, 0], [0.18, -28], [0.42, 16], [0.68, 12], [0.86, -24], [1, 0]]);
+    add(g.arms, "rotation", (bone, i) => [[0, 0], [0.18, -15 * sideSign(bone, i)], [0.42, 42 * sideSign(bone, i)], [0.68, 36 * sideSign(bone, i)], [0.86, -8 * sideSign(bone, i)], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.18, -5], [0.42, 4], [0.68, 3], [0.86, -4], [1, 0]]);
+    add(g.hips, "y", () => [[0, 0], [0.18, -5], [0.42, 25], [0.68, 25], [0.86, -4], [1, 0]]);
+  } else if (type === "wave") {
+    requireBones([...g.arms, ...g.forearms, ...g.hands], "Wave requires a recognizable arm, forearm or hand bone.");
+    duration = 1.4;
+    add(g.arms, "rotation", () => [[0, 0], [0.18, -38], [0.35, -48], [0.52, -45], [0.69, -50], [0.86, -42], [1, 0]]);
+    add(g.forearms, "rotation", () => [[0, 0], [0.18, -28], [0.35, -8], [0.52, -30], [0.69, -8], [0.86, -28], [1, 0]]);
+    add(g.hands, "rotation", () => [[0, 0], [0.18, 0], [0.35, 18], [0.52, -18], [0.69, 18], [0.86, -12], [1, 0]]);
+  } else if (type === "talk") {
+    requireBones([...g.jaw, ...g.head, ...g.torso], "Speaking gesture requires a recognizable jaw, head or torso bone.");
+    duration = 1.2;
+    add(g.jaw, "rotation", () => [[0, 0], [0.16, 10], [0.32, 1], [0.48, 12], [0.64, 0], [0.8, 8], [1, 0]]);
+    add(g.head, "rotation", () => [[0, 0], [0.25, 2], [0.5, -1], [0.75, 2], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5], [0.5, -1], [0.75, 1.5], [1, 0]]);
+  } else if (type === "look") {
+    requireBones([...g.head, ...g.torso], "Look-around requires a recognizable head or torso bone.");
+    duration = 1.25;
+    add(g.head, "rotation", () => [[0, 0], [0.22, 18], [0.48, -18], [0.74, 12], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.22, 3], [0.48, -3], [0.74, 2], [1, 0]]);
+  } else if (type === "turn") {
+    requireBones([...g.torso, ...g.head], "Turn requires a recognizable torso or head bone.");
+    duration = 1;
+    add(g.torso, "rotation", () => [[0, 0], [0.35, 35], [0.7, -25], [1, 0]]);
+    add(g.head, "rotation", () => [[0, 0], [0.35, -12], [0.7, 10], [1, 0]]);
+  }
+
+  if (!timelines.length) return null;
+  const slug = normalize(title).replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/gu, "").slice(0, 24) || "scene";
+  return { type, name: \`\${slug}_auto_\${type}\`, duration, timelines };
+}

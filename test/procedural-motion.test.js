@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildProceduralMotion, inferMotionType } from "../src/procedural-motion.js";
+
+const bones = [
+  { id: "hip", name: "hip", rotation: 0, y: 120 },
+  { id: "thigh-front", name: "front-thigh", rotation: -90, y: 0 },
+  { id: "thigh-back", name: "back-thigh", rotation: -90, y: 0 },
+  { id: "shin-front", name: "front-shin", rotation: 0, y: 0 },
+  { id: "arm-front", name: "front-arm", rotation: 180, y: 0 },
+  { id: "arm-back", name: "back-arm", rotation: 180, y: 0 },
+  { id: "head", name: "head", rotation: 0, y: 0 },
+  { id: "jaw", name: "jaw", rotation: 0, y: 0 }
+];
+
+test("recognizes Persian and English action phrases", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا آرام راه می‌رود" }), "walk");
+  assert.equal(inferMotionType({ kind: "action", content: "the character jumps" }), "jump");
+  assert.equal(inferMotionType({ kind: "dialogue", content: "سلام!" }), "talk");
+});
+
+test("builds walk keyframes from named leg and arm bones using absolute values", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "walks to the door" }, bones, "Garden");
+  assert.equal(motion.type, "walk");
+  assert.ok(motion.duration > 0);
+  const front = motion.timelines.find(item => item.boneId === "thigh-front");
+  assert.equal(front.keys[0].value, -90);
+  assert.notEqual(front.keys[1].value, -90);
+  assert.equal(front.keys.at(-1).value, -90);
+});
+
+test("builds a wave only when an arm bone is identifiable", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "waves hello" }, bones, "Greeting");
+  assert.equal(motion.type, "wave");
+  assert.ok(motion.timelines.some(item => item.boneId === "arm-front"));
+  assert.equal(buildProceduralMotion({ kind: "action", content: "waves hello" }, [{ id: "root", name: "root" }]), null);
+});
+
+test("does not invent a motion for unsupported actions or unknown skeletons", () => {
+  assert.equal(buildProceduralMotion({ kind: "action", content: "writes a letter" }, bones), null);
+  assert.equal(buildProceduralMotion({ kind: "action", content: "walks" }, []), null);
+});
+
+test("creates a speaking gesture from a jaw/head rig", () => {
+  const motion = buildProceduralMotion({ kind: "dialogue", content: "Hello" }, bones, "Speech");
+  assert.equal(motion.type, "talk");
+  assert.ok(motion.timelines.some(item => item.boneId === "jaw"));
+  assert.ok(motion.timelines.some(item => item.boneId === "head"));
+});
