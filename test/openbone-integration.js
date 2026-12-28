@@ -8,6 +8,7 @@ import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
+import { createProceduralCharacter } from "../src/character-creator.js";
 
 
 async function addStageEnvironment(client, rootBone) {
@@ -59,6 +60,9 @@ function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
 }
 
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
+const creatorProjectPath = join(directory, "native-created-hero.obone");
+const creatorPreviewPath = join(directory, "native-created-hero.png");
+let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
 const audioStagePath = join(directory, "ci-audio-stage.obone");
 const audioPreviewPath = join(directory, "ci-audio-preview.gif");
@@ -75,6 +79,29 @@ const longStoryOutputDir = join(directory, "sixty-second-story");
 let client;
 
 try {
+  // Exercise the new character creator against the actual OpenBone MCP engine
+  // on a separate server instance so it cannot replace the scenario test rig.
+  const creatorClient = await connectOpenBone();
+  try {
+    const created = await createProceduralCharacter(creatorClient, {
+      name: "Scenario Brain Created Hero",
+      output: creatorProjectPath,
+      preview: creatorPreviewPath
+    });
+    assert.equal(created.bones, 15);
+    assert.deepEqual(created.animations, ["Idle", "Walk"]);
+    assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
+    const [characterFile, characterPreview] = await Promise.all([stat(creatorProjectPath), stat(creatorPreviewPath)]);
+    assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
+    assert.ok(characterPreview.size > 1000, "OpenBone must export the character PNG preview");
+    characterCreatorSummary = { status: "passed", bones: created.bones, animations: created.animations, projectBytes: characterFile.size, previewBytes: characterPreview.size };
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
+    }
+  } finally {
+    await creatorClient.close().catch(() => {});
+  }
+
   client = await connectOpenBone();
   const project = JSON.parse(toolText(await client.callTool({
     name: "new_project",
@@ -406,6 +433,7 @@ try {
   console.log(JSON.stringify({
     poseDiagnostics: result.poseContinuity.checks.map(item => ({ from: item.fromAnimation, to: item.toAnimation, maxPositionDelta: item.maxPositionDelta, maxRotationDelta: item.maxRotationDelta, handoff: item.handoff ? { bones: item.handoff.bones.length, duration: item.handoff.duration } : null })),
     integration: "passed",
+    characterCreator: characterCreatorSummary,
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
     nativeFootLocks: result.nativeQuality.map(item => ({ animation: item.animation, status: item.status })),
