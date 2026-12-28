@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { segmentScenarioPlan } from "../src/segment-planner.js";
+import { buildSegmentRenderPlan, segmentScenarioPlan } from "../src/segment-planner.js";
 import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 
@@ -57,4 +57,18 @@ test("keeps all beats exactly once across segments", () => {
   const original = plan.scenes.flatMap(scene => scene.beats.map(beat => beat.id));
   const segmented = result.segments.flatMap(segment => segment.scenes.flatMap(scene => scene.beats.map(beat => beat.id)));
   assert.deepEqual(segmented, original);
+});
+
+
+test("builds segment-local plans with zero-based timestamps and only active characters", () => {
+  const plan = makePlan();
+  const segmented = segmentScenarioPlan(plan, { maxDuration: 7, maxBeats: 2 });
+  const second = buildSegmentRenderPlan(plan, segmented.segments[1]);
+  assert.equal(second.duration, 5);
+  assert.deepEqual(second.characters.map(character => character.id), ["sara"]);
+  assert.equal(second.scenes[0].beats[0].start, 0);
+  assert.equal(second.scenes[0].beats[0].end, 5);
+  assert.equal(second.scenes[0].beats[0].localStart, 0);
+  assert.equal(second.sourceSegment.sourceStart, 7);
+  assert.equal(second.status, "segment-render-plan");
 });
