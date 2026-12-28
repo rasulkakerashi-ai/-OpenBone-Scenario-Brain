@@ -1,0 +1,6 @@
+node_modules/
+.openbone-plan.json
+*.obone
+*.gif
+*.mp4
+*.webm

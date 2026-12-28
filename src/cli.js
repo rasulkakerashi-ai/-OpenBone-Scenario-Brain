@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
+import { parseScenario } from "./scenario-parser.js";
+import { compileScenario } from "./planner.js";
+
+function usage() {
+  console.log("Usage: node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
+}
+
+async function main(argv) {
+  const input = argv[0];
+  if (!input || input === "--help" || input === "-h") {
+    usage();
+    return input ? 0 : 2;
+  }
+
+  let output;
+  let fps = 24;
+  for (let i = 1; i < argv.length; i += 1) {
+    if (argv[i] === "--out" && argv[i + 1]) output = argv[++i];
+    else if (argv[i] === "--fps" && argv[i + 1]) fps = Number(argv[++i]);
+    else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
+  }
+
+  const source = await readFile(input, "utf8");
+  const parsed = parseScenario(source);
+  const plan = compileScenario(parsed, { fps });
+  const target = output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
+  await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
+  console.log(`Compiled ${plan.scenes.length} scene(s), ${plan.characters.length} character(s), ${plan.duration}s total.`);
+  console.log(`Plan: ${target}`);
+  console.log("Note: this is a plan JSON, not a rendered animation.");
+  return 0;
+}
+
+main(process.argv.slice(2)).then(code => {
+  process.exitCode = code;
+}).catch(error => {
+  console.error(`Scenario error: ${error.message}`);
+  process.exitCode = 1;
+});
