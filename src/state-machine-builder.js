@@ -59,8 +59,9 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
   const rootByCharacter = {};
   for (const character of plan.characters) {
     const rig = characterRigs?.[character.id];
-    const preferred = rig?.rootName && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)$/iu.test(rig.rootName)
-      ? [rig.rootName]
+    const preferred = rig
+      ? [rig.rootName, ...rig.bones.map(bone => bone.name)].filter(name =>
+          typeof name === "string" && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]\\d+)?$/iu.test(name))
       : [];
     rootByCharacter[character.id] = findRootMotionBone(bones, preferred);
   }
