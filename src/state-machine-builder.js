@@ -295,7 +295,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         let motion;
         try {
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
-          motion = buildProceduralMotion(beat, motionBones, plan.title);
+          motion = buildProceduralMotion(beat, motionBones, plan.title, {
+            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0
+          });
         } catch (error) {
           generationFailures.push(`${beat.id}: ${error.message}`);
           motion = null;
