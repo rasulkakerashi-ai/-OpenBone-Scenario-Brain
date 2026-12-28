@@ -47,6 +47,9 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   const rootPositions = { ...(options.initialRootPositions ?? {}) };
   const rendered = [];
   const crossSegmentRootChecks = [];
+  const dialogueAudio = options.dialogueAudio
+    ? Object.fromEntries(Object.entries(options.dialogueAudio).map(([beatId, path]) => [beatId, resolve(dirname(baseProject), path)]))
+    : undefined;
 
   for (const segment of segmented.segments) {
     const renderPlan = buildSegmentRenderPlan(plan, segment);
@@ -71,7 +74,10 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       previewPath,
       exportFormat: "mp4",
       exportPath: videoPath,
-      initialRootPositions: rootPositions
+      initialRootPositions: rootPositions,
+      dialogueAudio,
+      mouthSlots: options.mouthSlots,
+      mouthMappings: options.mouthMappings
     });
 
     if (result.status !== "preview-rendered") {
