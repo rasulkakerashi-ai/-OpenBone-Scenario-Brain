@@ -14,6 +14,7 @@ Implemented:
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Measured pose-boundary diagnostics: query OpenBone's evaluated world-space bone positions/rotations at adjacent same-character clip boundaries and report missing bones, positional jumps and angular jumps against configurable tolerances.
 - Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
@@ -21,7 +22,7 @@ Implemented:
 - Optional multi-character builds: import one existing `.obone` rig per scenario character into a stage project, keep imported clips scoped to their owner, space the rigs across the stage, and generate missing motions against that character's own bones.
 - Long-form segmentation planner: divide stories into bounded segments at beat boundaries while preserving global time, source scene/beat identity and character continuity references.
 
-**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Pose-boundary diagnostics identify discontinuities but do not yet auto-correct them. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 
 ### Long-form planning (new first pass)
 
@@ -33,7 +34,7 @@ node src/cli.js segment story.txt --max-seconds 20 --max-beats 12 --ollama
 
 This writes a `.segments.json` manifest with stable source scene/beat IDs, global source timestamps, segment-local timestamps, participating character IDs and previous/next segment links. If a single beat exceeds the requested segment limit, the planner stops with a clear error rather than silently cutting dialogue or motion.
 
-This is a **planning milestone only**: it does not yet render each segment or guarantee pose/camera continuity. The manifest explicitly avoids inventing screen positions or poses. The next implementation step is engine-side segment rendering, measured end-pose handoff and a continuity check before joining outputs.
+This is a **planning milestone only**: it does not yet render each segment or guarantee pose/camera continuity. The manifest explicitly avoids inventing screen positions or poses. The current build now measures adjacent same-character clip boundaries with OpenBone's `inspect_pose` and reports world-space pose differences. This is diagnostic only: it does not yet apply a measured end pose to the next segment or join multi-segment video. The next implementation step is engine-side segment rendering, measured end-pose handoff and a continuity check before joining outputs.
 
 ## Requirements
 
