@@ -74,18 +74,23 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       throw new Error(`OpenBone imported "${character.id}" but its rig root could not be identified unambiguously (found ${roots.length}).`);
     }
     const root = roots[0];
-    const stageIndex = characterOrder.indexOf(character.id);
-    if (stageIndex < 0) throw new Error('Character "' + character.id + '" is missing from the stable stage order.');
-    const x = Math.round((stageIndex - (count - 1) / 2) * 140);
+    const x = stageBlocking.positions[character.id];
+    if (!Number.isFinite(x)) throw new Error('Character "' + character.id + '" is missing from the stable stage positions.');
     await call(client, "update_bone", { bone: root.id, x });
     onMutation();
 
     const rigBones = descendantsOf(after.bones ?? [], root.id);
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
+    const gazeTargetId = stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
+    const gazeDirection = gazeTargetId
+      ? Math.sign(stageBlocking.positions[gazeTargetId] - x)
+      : 0;
     result[character.id] = {
       rootId: root.id,
       rootName: root.name,
       x,
+      gazeTargetId: gazeTargetId ?? null,
+      gazeDirection,
       bones: rigBones,
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []
