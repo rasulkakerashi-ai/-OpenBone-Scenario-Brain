@@ -21,8 +21,7 @@ if not exist "node_modules\@modelcontextprotocol\sdk\package.json" (
     exit /b 1
   )
   echo Installing Scenario Brain dependencies...
-  call npm install --ignore-scripts --no-audit --no-fund
-  if errorlevel 1 exit /b %errorlevel%
+  call npm install --ignore-scripts --no-audit --no-fund || exit /b 1
 )
 
 node src\cli.js %*
