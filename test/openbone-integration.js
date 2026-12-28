@@ -152,6 +152,8 @@ try {
   assert.equal(overlapResult.beatsCreated, 4);
   assert.equal(overlapResult.characterLayers.length, 2);
   assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
+  assert.equal(overlapResult.poseContinuity.checkedTransitions, 2, "pose continuity must compare consecutive beats within each interleaved character track");
+  assert.deepEqual(new Set(overlapResult.poseContinuity.checks.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   const concurrentMachines = JSON.parse(toolText(await client.callTool({
     name: "get_document",
     arguments: { section: "stateMachines" }
