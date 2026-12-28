@@ -33,6 +33,21 @@ test("supports Persian action matching", () => {
   assert.equal(result.matches[0].animationName, "kneel");
 });
 
+test("matches surprise reactions before generic look actions", () => {
+  for (const content of ["looks surprised and gasps", "جا می‌خورد و متعجب می‌شود"]) {
+    const parsed = parseScenario([
+      "Character: sara | Sara",
+      `Action: sara | ${content}`
+    ].join("\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), [
+      { id: "anim-look", name: "look", duration: 1.2 },
+      { id: "anim-surprise", name: "surprise", duration: 1.05 }
+    ]);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, "surprise", content);
+  }
+});
+
 test("does not substitute idle for missing dialogue animation", () => {
   const parsed = parseScenario([
     "Character: sara | Sara",
