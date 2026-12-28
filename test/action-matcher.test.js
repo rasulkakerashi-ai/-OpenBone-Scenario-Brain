@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseScenario } from "../src/scenario-parser.js";
+import { compileScenario } from "../src/planner.js";
+import { matchPlanToAnimations } from "../src/action-matcher.js";
+
+const clips = [
+  { id: "anim-walk", name: "walk", duration: 1.2 },
+  { id: "anim-talk", name: "talk", duration: 0.8 },
+  { id: "anim-kneel", name: "kneel", duration: 1.5 }
+];
+
+test("matches action and dialogue only to real named clips", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara | curious",
+    "Scene: Yard",
+    "Action: sara | walks to the gate",
+    "Dialogue: sara | Hello there"
+  ].join("\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), clips);
+  assert.equal(result.readyForExecution, true);
+  assert.equal(result.matches[0].animationName, "walk");
+  assert.equal(result.matches[1].animationName, "talk");
+});
+
+test("supports Persian action matching", () => {
+  const parsed = parseScenario([
+    "شخصیت: sara | سارا | کنجکاو",
+    "صحنه: حیاط",
+    "کنش: sara | زانو می‌زند"
+  ].join("\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), clips);
+  assert.equal(result.matches[0].animationName, "kneel");
+});
+
+test("does not substitute idle for missing dialogue animation", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Dialogue: sara | Hello"
+  ].join("\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), [{ id: "idle", name: "idle", duration: 2 }]);
+  assert.equal(result.readyForExecution, false);
+  assert.match(result.unmatched[0].reason, /not replaced with idle/);
+});
+
+test("accepts explicit per-beat clip mappings", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Action: sara | searches beneath the stairs"
+  ].join("\n"));
+  const plan = compileScenario(parsed);
+  const result = matchPlanToAnimations(plan, [{ id: "search", name: "search", duration: 2 }], {
+    "searches beneath the stairs": "search"
+  });
+  assert.equal(result.readyForExecution, true);
+  assert.equal(result.matches[0].reason, "explicit mapping");
+});
+
+test("blocks multi-character plans from single-rig execution", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Action: sara | walks",
+    "Action: ali | walks"
+  ].join("\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), clips);
+  assert.equal(result.readyForExecution, false);
+  assert.equal(result.characterCount, 2);
+});
