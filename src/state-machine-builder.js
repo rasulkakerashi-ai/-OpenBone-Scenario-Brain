@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
+import { buildProceduralMotion } from "./procedural-motion.js";
 
 function parseJson(value, label) {
   try {
@@ -35,7 +36,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "add_state", "simulate_state_machine", "render_gif", "undo"
+    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo"
   ];
   for (const name of required) {
     if (!available.has(name)) throw new Error(`OpenBone MCP is missing required tool: ${name}`);
@@ -43,31 +44,18 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
   const absolutePath = resolve(projectPath);
   await call(client, "open_project", { path: absolutePath });
-  const [animationsText, stateMachinesText, baselineValidation] = await Promise.all([
+  const [animationsText, stateMachinesText, skeletonText, baselineValidation] = await Promise.all([
     call(client, "get_document", { section: "animations" }),
     call(client, "get_document", { section: "stateMachines" }),
+    call(client, "get_document", { section: "skeleton" }),
     call(client, "validate", { hints: false })
   ]);
   ensureNoValidationIssues(baselineValidation);
 
-  const animations = parseJson(animationsText, "animations");
+  let animations = parseJson(animationsText, "animations");
   const existingMachines = parseJson(stateMachinesText, "state machines");
-  const matching = matchPlanToAnimations(plan, animations, options.mapping ?? {});
-  if (!matching.readyForExecution) {
-    const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
-    throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}`);
-  }
-  if (plan.duration <= 0 || plan.duration > 20) {
-    throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
-  }
-
-  const clipByName = new Map(animations.map(animation => [animation.name, animation]));
-  for (const match of matching.matches) {
-    if (!(match.animationDuration > 0)) {
-      throw new Error(`Animation "${match.animationName}" has no measurable duration; cannot safely time this beat.`);
-    }
-  }
-
+  const skeleton = parseJson(skeletonText, "skeleton");
+  const bones = Array.isArray(skeleton) ? skeleton : skeleton.bones;
   const baseName = options.name ?? `${safeName(plan.title)}_sequence`;
   let machineName = baseName;
   let suffix = 2;
@@ -76,8 +64,77 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   }
   const layerName = "Scenario";
   let mutationCount = 0;
+  const generatedMotions = [];
+  const generatedByType = new Map();
 
   try {
+    let matching = matchPlanToAnimations(plan, animations, options.mapping ?? {});
+    if (matching.unmatched.length) {
+      const flatBeats = plan.scenes.flatMap(scene => scene.beats);
+      for (const unmatched of matching.unmatched) {
+        const beat = flatBeats.find(item => item.id === unmatched.beatId);
+        if (!beat) continue;
+        const explicit = options.mapping?.[beat.id] ?? options.mapping?.[beat.content] ?? options.mapping?.[beat.kind];
+        if (typeof explicit === "string") continue;
+
+        let motion;
+        try {
+          motion = buildProceduralMotion(beat, bones, plan.title);
+        } catch {
+          motion = null;
+        }
+        if (!motion || generatedByType.has(motion.type)) continue;
+
+        const existingNames = new Set(animations.map(animation => animation.name));
+        const baseMotionName = motion.name;
+        let motionName = baseMotionName;
+        let motionSuffix = 2;
+        while (existingNames.has(motionName)) motionName = `${baseMotionName}_${motionSuffix++}`;
+        motion.name = motionName;
+
+        await call(client, "create_animation", { name: motion.name, duration: motion.duration });
+        mutationCount += 1;
+        for (const item of motion.timelines) {
+          await call(client, "set_keys", {
+            animation: motion.name,
+            target: "bone",
+            id: item.boneId,
+            property: item.property,
+            keys: item.keys,
+            replace: true
+          });
+          mutationCount += 1;
+        }
+        generatedByType.set(motion.type, motion.name);
+        generatedMotions.push({
+          type: motion.type,
+          animation: motion.name,
+          duration: motion.duration,
+          boneTimelines: motion.timelines.length
+        });
+      }
+
+      if (generatedMotions.length) {
+        animations = parseJson(await call(client, "get_document", { section: "animations" }), "generated animations");
+        matching = matchPlanToAnimations(plan, animations, options.mapping ?? {});
+      }
+    }
+
+    if (!matching.readyForExecution) {
+      const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
+      throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}`);
+    }
+    if (plan.duration <= 0 || plan.duration > 20) {
+      throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
+    }
+
+    const clipByName = new Map(animations.map(animation => [animation.name, animation]));
+    for (const match of matching.matches) {
+      if (!(match.animationDuration > 0)) {
+        throw new Error(`Animation "${match.animationName}" has no measurable duration; cannot safely time this beat.`);
+      }
+    }
+
     const created = parseJson(await call(client, "create_state_machine", {
       name: machineName,
       layerName
@@ -87,12 +144,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     const flatBeats = plan.scenes.flatMap(scene => scene.beats);
     const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
     const stateNames = flatBeats.map((beat, index) => `beat_${String(index + 1).padStart(3, "0")}`);
-    let nextState = undefined;
+    let nextState;
 
     for (let index = flatBeats.length - 1; index >= 0; index -= 1) {
       const beat = flatBeats[index];
       const match = matchesByBeat.get(beat.id);
-      const animation = clipByName.get(match.animationName);
       const animationDuration = match.animationDuration;
       const speed = animationDuration / beat.duration;
       const args = {
@@ -145,7 +201,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       previewPath,
       previewResult: preview,
       simulationLog,
-      matching
+      matching,
+      generatedMotions
     };
   } catch (error) {
     const rollbackErrors = [];
@@ -159,7 +216,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     }
     const rollbackNote = rollbackErrors.length
       ? ` Rollback was incomplete: ${rollbackErrors.join("; ")}`
-      : mutationCount ? " Newly added state-machine edits were rolled back." : " No edits had been made.";
+      : mutationCount ? " Newly added animation/state-machine edits were rolled back." : " No edits had been made.";
     throw new Error(`${error.message}${rollbackNote}`);
   }
 }
