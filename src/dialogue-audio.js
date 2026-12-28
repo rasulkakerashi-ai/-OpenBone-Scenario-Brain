@@ -14,7 +14,7 @@ export function planNativeLipSyncPass({ plan, matching, dialogueAudio, mouthSlot
     if (!beat || beat.kind !== "dialogue") continue;
     const path = dialogueAudio[beat.id];
     const slot = mouthSlots[beat.characterId];
-    if (typeof path !== "string" || !path.trim() || !/\\.wav$/iu.test(path.trim()) || typeof slot !== "string" || !slot.trim()) continue;
+    if (typeof path !== "string" || !path.trim() || !/\.wav$/iu.test(path.trim()) || typeof slot !== "string" || !slot.trim()) continue;
     if (!String(match.animationName ?? "").startsWith("occ_")) continue;
     const mapping = mouthMappings?.[beat.characterId];
     tasks.push({
