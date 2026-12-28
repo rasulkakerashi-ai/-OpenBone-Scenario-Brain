@@ -1,12 +1,12 @@
 const ACTION_RULES = [
-  { keys: ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند", "قدم می‌زند"], clips: ["walk"] },
+  { keys: ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند"], clips: ["walk"] },
   { keys: ["run", "running", "runs", "می‌دود", "دویدن"], clips: ["run"] },
   { keys: ["jump", "jumping", "jumps", "می‌پرد", "پرش"], clips: ["jump"] },
   { keys: ["wave", "waving", "waves", "دست تکان", "سلام می‌کند"], clips: ["wave"] },
   { keys: ["sit", "sits", "sitting", "می‌نشیند"], clips: ["sit"] },
   { keys: ["stand", "stands", "standing", "می‌ایستد"], clips: ["stand", "idle"] },
   { keys: ["turn", "turns", "turning", "می‌چرخد"], clips: ["turn"] },
-  { keys: ["look", "looks", "looking", "نگاه می‌کند", "نگاه می‌کند"], clips: ["look", "search"] },
+  { keys: ["look", "looks", "looking", "نگاه می‌کند"], clips: ["look", "search"] },
   { keys: ["kneel", "kneels", "kneeling", "زانو می‌زند"], clips: ["kneel"] },
   { keys: ["point", "points", "pointing", "اشاره می‌کند"], clips: ["point"] },
   { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
@@ -30,6 +30,15 @@ function findClip(name, animations) {
   const wanted = normalize(name);
   return animations.find(animation => normalize(animation.name) === wanted)
     ?? animations.find(animation => normalize(animation.name).includes(wanted));
+}
+
+function effectiveDuration(animation) {
+  if (Number.isFinite(animation.duration) && animation.duration > 0) return animation.duration;
+  let lastKey = 0;
+  for (const timeline of animation.timelines ?? []) {
+    for (const key of timeline.keys ?? []) lastKey = Math.max(lastKey, Number(key.time) || 0);
+  }
+  return lastKey;
 }
 
 function inferClip(beat, animations) {
@@ -85,7 +94,7 @@ export function matchPlanToAnimations(plan, animations, customMap = {}) {
           content: beat.content,
           animationId: result.clip.id,
           animationName: result.clip.name,
-          animationDuration: result.clip.duration ?? 0,
+          animationDuration: effectiveDuration(result.clip),
           reason: result.reason
         });
       } else if (!unmatched.some(item => item.beatId === beat.id)) {

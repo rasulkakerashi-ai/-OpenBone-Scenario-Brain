@@ -20,10 +20,10 @@ OpenBone MCP inspection
 Action-to-clip matching
       |
       v
-OpenBone state-machine executor [next milestone]
+Sequence state machine
       |
       v
-Render / validate / inspect
+Simulate + validate + render preview
       |
       v
 Exported animation
@@ -52,22 +52,24 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Block dialogue when no speaking clip exists.
 - Block multi-character plans from the single-rig execution path.
 
-### 0.4 — state-machine execution (next)
+### 0.4 — state-machine execution (implemented, automated tests)
 - Create a sequence state machine through documented MCP tools.
 - Use only clips that exist in the target project.
-- Validate and simulate before rendering.
+- Time clip playback to the requested beat duration.
+- Validate and simulate before rendering a preview.
 - Roll back newly added state-machine data if execution fails.
 
 ### 0.5 — visual quality gate
-- Render preview frames and GIFs.
-- Inspect poses and catch invalid or empty output.
+- Inspect rendered preview frames and GIFs.
+- Catch invalid, empty or visibly incorrect output.
 - Export video only after validation and preview checks pass.
 
 ### 0.6 — multi-character scenes
 - Support multiple rigs in one scene and coordinate their timelines and staging.
 - Preserve each character's own dialogue and actions.
 
-### 0.7 — Windows acceptance
+### 0.7 — long-form scenes and Windows acceptance
+- Segment long scenarios into shots and render without the current 20-second preview limit.
 - Package a simple launcher and setup checks.
 - Test on the user's actual Windows PC only after Linux/Windows CI and automated checks pass.
 
@@ -81,4 +83,4 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 
 ## OpenBone compatibility
 
-The upstream project is `UXCentury/open-bone` and is MIT-licensed. Its MCP server exposes editor operations as tools, and offers checks such as document validation, frame/GIF rendering and pose inspection. We target these public interfaces and discover tool schemas from the running server instead of hard-coding assumptions about undocumented operations.
+The upstream project is `UXCentury/open-bone` and is MIT-licensed. Its MCP server exposes editing operations and checks including validation, state-machine simulation, frame/GIF rendering and pose inspection. We target these public interfaces and discover tool schemas from the running server instead of hard-coding assumptions about undocumented operations.

@@ -1,26 +1,28 @@
 # OpenBone Scenario Brain
 
-A lightweight, cross-platform project focused on one job: **turn a written 2D animation scenario into a structured plan that can be checked against an OpenBone character rig and then executed through OpenBone**.
+A lightweight, cross-platform project focused on one job: **turn a written 2D animation scenario into a timed OpenBone animation using a character rig that already exists in the project**.
 
-This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to an automation client.
+This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 0.3 — scenario compiler, MCP inspection and clip matching
+## Current milestone: 0.4 — scenario-to-sequence preview
 
 Implemented:
-- A small, explicit scenario text format (English and Persian labels).
-- Character and role declarations.
-- Action and character-dialogue beats on a continuous timeline.
-- A read-only OpenBone MCP inspection command: discover tools, open a project, inspect its skeleton and animations, and validate it.
-- A preparation command that maps scenario beats to existing animation clips, with explicit JSON overrides.
+- Persian/English scenario compiler with character roles, actions and dialogue.
+- Continuous scene timeline and duration control.
+- Read-only OpenBone MCP inspection and document validation.
+- Action/dialogue matching against real animation clips, with explicit JSON overrides.
+- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Rollback of newly added state-machine edits if execution or preview fails.
 - Automated tests and Linux/Windows CI.
 
-**Important:** this milestone can compile and prepare a scenario, but it does not yet create a finished animation. Actual state-machine construction and rendered export are the next milestone. Multi-character scene composition is also not yet implemented; a multi-character plan is blocked rather than misrepresented as executable.
+**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Multi-character staging, long-form segmentation and MP4 export are subsequent milestones. It refuses unmatched dialogue instead of replacing it with idle.
 
 ## Requirements
 
 - Node.js 20 or newer.
 - Run `npm install` once.
-- OpenBone MCP server is downloaded on first inspection via `npx`; first use needs internet access.
+- OpenBone MCP server is downloaded on first use via `npx`; first use needs internet access.
+- GIF preview does not require FFmpeg.
 
 ## Run
 
@@ -31,7 +33,10 @@ npm run check
 node src/cli.js examples/short-scene.txt --out short-scene.plan.json
 node src/cli.js inspect path/to/character.obone
 node src/cli.js prepare examples/short-scene.txt --project path/to/character.obone
+node src/cli.js build examples/short-scene.txt --project path/to/character.obone
 ```
+
+The `build` command modifies the selected OpenBone project by adding a new state machine. It first validates the existing document, only uses existing clips, simulates the sequence and renders a uniquely named GIF preview. If a later step fails, it attempts to undo the new edits.
 
 ## Project principles
 

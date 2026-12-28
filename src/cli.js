@@ -5,12 +5,37 @@ import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
 import { inspectOpenBoneProject } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
+import { buildSequenceOnProject } from "./state-machine-builder.js";
 
 function usage() {
   console.log("Usage:");
   console.log("  node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--map mapping.json] [--out prepared.json]");
+  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--map mapping.json] [--preview preview.gif]");
+}
+
+function parseOptions(argv, startIndex) {
+  const options = {};
+  for (let i = startIndex; i < argv.length; i += 1) {
+    if (argv[i] === "--project" && argv[i + 1]) options.project = argv[++i];
+    else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
+    else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
+    else if (argv[i] === "--preview" && argv[i + 1]) options.previewPath = argv[++i];
+    else if (argv[i] === "--name" && argv[i + 1]) options.name = argv[++i];
+    else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
+    else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
+  }
+  return options;
+}
+
+async function loadScenario(input, fps = 24) {
+  const parsed = parseScenario(await readFile(input, "utf8"));
+  return compileScenario(parsed, { fps });
+}
+
+async function loadMapping(path) {
+  return path ? JSON.parse(await readFile(path, "utf8")) : {};
 }
 
 async function main(argv) {
@@ -21,47 +46,45 @@ async function main(argv) {
     return 0;
   }
 
-  if (argv[0] === "prepare") {
+  if (argv[0] === "prepare" || argv[0] === "build") {
+    const mode = argv[0];
     const input = argv[1];
-    if (!input) throw new Error("Usage: node src/cli.js prepare <scenario.txt> --project <project.obone>");
-    let project;
-    let mappingPath;
-    let output;
-    let fps = 24;
-    for (let i = 2; i < argv.length; i += 1) {
-      if (argv[i] === "--project" && argv[i + 1]) project = argv[++i];
-      else if (argv[i] === "--map" && argv[i + 1]) mappingPath = argv[++i];
-      else if (argv[i] === "--out" && argv[i + 1]) output = argv[++i];
-      else if (argv[i] === "--fps" && argv[i + 1]) fps = Number(argv[++i]);
-      else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
-    }
-    if (!project) throw new Error("prepare requires --project <project.obone>.");
+    if (!input) throw new Error(`Usage: node src/cli.js ${mode} <scenario.txt> --project <project.obone>`);
+    const options = parseOptions(argv, 2);
+    if (!options.project) throw new Error(`${mode} requires --project <project.obone>.`);
+    const plan = await loadScenario(input, options.fps ?? 24);
+    const mapping = await loadMapping(options.mappingPath);
 
-    const parsed = parseScenario(await readFile(input, "utf8"));
-    const plan = compileScenario(parsed, { fps });
-    const [projectReport, customMap] = await Promise.all([
-      inspectOpenBoneProject(project),
-      mappingPath ? readFile(mappingPath, "utf8").then(JSON.parse) : Promise.resolve({})
-    ]);
-    const matching = matchPlanToAnimations(plan, projectReport.animations, customMap);
-    const prepared = {
-      status: matching.readyForExecution ? "ready-for-single-rig-execution" : "needs-review",
-      plan,
-      project: {
-        path: projectReport.projectPath,
-        summary: projectReport.summary,
-        validation: projectReport.validation
-      },
-      matching
-    };
-    const target = output ?? join(dirname(input), `${basename(input, extname(input))}.prepared.json`);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, `${JSON.stringify(prepared, null, 2)}\n`, "utf8");
-    console.log(`Preparation: ${prepared.status}`);
-    console.log(`Matched ${matching.matches.length} of ${plan.scenes.reduce((n, scene) => n + scene.beats.length, 0)} beats.`);
-    console.log(`Report: ${target}`);
-    console.log("No OpenBone edits were made.");
-    return matching.readyForExecution ? 0 : 1;
+    if (mode === "prepare") {
+      const projectReport = await inspectOpenBoneProject(options.project);
+      const matching = matchPlanToAnimations(plan, projectReport.animations, mapping);
+      const prepared = {
+        status: matching.readyForExecution ? "ready-for-single-rig-execution" : "needs-review",
+        plan,
+        project: {
+          path: projectReport.projectPath,
+          summary: projectReport.summary,
+          validation: projectReport.validation
+        },
+        matching
+      };
+      const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.prepared.json`);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, `${JSON.stringify(prepared, null, 2)}\n`, "utf8");
+      console.log(`Preparation: ${prepared.status}`);
+      console.log(`Matched ${matching.matches.length} of ${plan.scenes.reduce((n, scene) => n + scene.beats.length, 0)} beats.`);
+      console.log(`Report: ${target}`);
+      console.log("No OpenBone edits were made.");
+      return matching.readyForExecution ? 0 : 1;
+    }
+
+    const result = await buildSequenceOnProject(options.project, plan, {
+      mapping,
+      name: options.name,
+      previewPath: options.previewPath
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
   }
 
   const input = argv[0];
@@ -70,18 +93,9 @@ async function main(argv) {
     return input ? 0 : 2;
   }
 
-  let output;
-  let fps = 24;
-  for (let i = 1; i < argv.length; i += 1) {
-    if (argv[i] === "--out" && argv[i + 1]) output = argv[++i];
-    else if (argv[i] === "--fps" && argv[i + 1]) fps = Number(argv[++i]);
-    else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
-  }
-
-  const source = await readFile(input, "utf8");
-  const parsed = parseScenario(source);
-  const plan = compileScenario(parsed, { fps });
-  const target = output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
+  const options = parseOptions(argv, 1);
+  const plan = await loadScenario(input, options.fps ?? 24);
+  const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
   console.log(`Compiled ${plan.scenes.length} scene(s), ${plan.characters.length} character(s), ${plan.duration}s total.`);

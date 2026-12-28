@@ -21,21 +21,26 @@ function parseJsonOrText(value) {
   }
 }
 
-export async function inspectOpenBoneProject(projectPath, options = {}) {
-  if (!projectPath) throw new Error("An OpenBone .obone project path is required.");
-  const absolutePath = resolve(projectPath);
+export async function connectOpenBone(options = {}) {
   const transport = new StdioClientTransport({
     command: options.command ?? "npx",
     args: options.args ?? ["--yes", "@openbone/mcp", "--no-bridge"],
     stderr: "inherit"
   });
   const client = new Client(
-    { name: "openbone-scenario-brain", version: "0.2.0" },
+    { name: "openbone-scenario-brain", version: "0.4.0" },
     { capabilities: {} }
   );
+  await client.connect(transport);
+  return client;
+}
+
+export async function inspectOpenBoneProject(projectPath, options = {}) {
+  if (!projectPath) throw new Error("An OpenBone .obone project path is required.");
+  const absolutePath = resolve(projectPath);
+  const client = await connectOpenBone(options);
 
   try {
-    await client.connect(transport);
     const discovered = await client.listTools();
     const available = new Set(discovered.tools.map(tool => tool.name));
     for (const required of ["open_project", "get_summary", "get_document", "validate"]) {
