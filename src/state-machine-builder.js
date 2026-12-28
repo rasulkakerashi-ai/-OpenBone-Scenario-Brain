@@ -266,6 +266,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const generatedMotions = [];
   const generationFailures = [];
   const generatedByType = new Map();
+  const generatedMapping = { ...(options.mapping ?? {}) };
   let characterRigs = null;
 
   try {
@@ -283,15 +284,15 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       bones = Array.isArray(importedSkeleton) ? importedSkeleton : importedSkeleton.bones;
     }
     const rematch = () => characterRigs
-      ? matchPlanByCharacter(plan, animations, characterRigs, options.mapping ?? {})
-      : matchPlanToAnimations(plan, animations, options.mapping ?? {});
+      ? matchPlanByCharacter(plan, animations, characterRigs, generatedMapping)
+      : matchPlanToAnimations(plan, animations, generatedMapping);
     let matching = rematch();
     if (matching.unmatched.length) {
       const flatBeats = plan.scenes.flatMap(scene => scene.beats);
       for (const unmatched of matching.unmatched) {
         const beat = flatBeats.find(item => item.id === unmatched.beatId);
         if (!beat) continue;
-        const explicit = options.mapping?.[beat.id] ?? options.mapping?.[beat.content] ?? options.mapping?.[beat.kind];
+        const explicit = generatedMapping[beat.id] ?? generatedMapping[beat.content] ?? generatedMapping[beat.kind];
         if (typeof explicit === "string") continue;
 
         let motion;
@@ -307,7 +308,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         }
         const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}` : "";
         const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}${directionKey}`;
-        if (!motion || generatedByType.has(motionKey)) continue;
+        if (!motion) continue;
+        const reusedMotion = generatedByType.get(motionKey);
+        if (reusedMotion) {
+          generatedMapping[beat.id] = reusedMotion;
+          continue;
+        }
 
         const existingNames = new Set(animations.map(animation => animation.name));
         const baseMotionName = characterRigs
@@ -335,6 +341,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           mutationCount += 1;
         }
         generatedByType.set(motionKey, motion.name);
+        generatedMapping[beat.id] = motion.name;
         generatedMotions.push({
           characterId: beat.characterId,
           type: motion.type,
