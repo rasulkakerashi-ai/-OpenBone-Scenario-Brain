@@ -171,5 +171,5 @@ test("does not mistake a target-directed approach for a generic walk clip", () =
     { id: "walk", name: "walk", duration: 1.2 }
   ]);
   assert.equal(result.readyForExecution, false);
-  assert.match(result.unmatched[0].reason, /No matching animation clip/);
+  assert.match(result.unmatched[0].reason, /no matching animation clip found/);
 });
