@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPoseHandoff, comparePoseSnapshots, normalizePoseSnapshot } from "../src/pose-continuity.js";
+import { buildPoseHandoff, comparePoseSnapshots, normalizePoseSnapshot, verifyPoseHandoff } from "../src/pose-continuity.js";
 
 const pose = (overrides = {}) => [
   { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 }, ...overrides.root },
@@ -53,4 +53,17 @@ test("builds local transform handoffs and avoids full-turn rotation snaps", () =
   assert.deepEqual(handoff.bones[0].to, { x: 8, y: 9, rotation: 370 });
   assert.equal(buildPoseHandoff(from, from), null);
   assert.throws(() => buildPoseHandoff(from, to, 0), /positive/);
+});
+
+test("verifies generated handoff start and end poses against measured OpenBone snapshots", () => {
+  const from = normalizePoseSnapshot([{ bone: "arm", worldX: 2, worldY: 3, worldRotation: 350, local: { x: 2, y: 3, rotation: 350 } }]);
+  const to = normalizePoseSnapshot([{ bone: "arm", worldX: 8, worldY: 9, worldRotation: 10, local: { x: 8, y: 9, rotation: 10 } }]);
+  const handoff = buildPoseHandoff(from, to, 0.2);
+  const end = normalizePoseSnapshot([{ bone: "arm", worldX: 8, worldY: 9, worldRotation: 370, local: { x: 8, y: 9, rotation: 370 } }]);
+  const result = verifyPoseHandoff(from, end, handoff);
+  assert.equal(result.valid, true);
+  assert.equal(result.checkedBones, 1);
+  assert.equal(result.maxEndError, 0);
+  const bad = verifyPoseHandoff(from, from, handoff);
+  assert.equal(bad.valid, false);
 });
