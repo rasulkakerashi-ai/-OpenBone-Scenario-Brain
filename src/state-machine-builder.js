@@ -173,6 +173,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     if (startError > 0.15) {
       throw new Error("Root-motion rebase for " + beat.id + " failed measured start-pose verification (error " + startError.toFixed(3) + ").");
     }
+    const carriedFromPreviousSegment = seededCharacterIds.has(beat.characterId) && !seenCharacterIds.has(beat.characterId);
     previousEndByCharacter.set(beat.characterId, { x: actualEnd.local.x, y: actualEnd.local.y });
     seenCharacterIds.add(beat.characterId);
     verified.push({
@@ -185,7 +186,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
       offset,
       startPosition: { x: actualStart.local.x, y: actualStart.local.y },
       endPosition: { x: actualEnd.local.x, y: actualEnd.local.y },
-      carriedFromPreviousSegment: seededCharacterIds.has(beat.characterId) && !seenCharacterIds.has(beat.characterId),
+      carriedFromPreviousSegment,
       startError: Number(startError.toFixed(4))
     });
     occurrenceMatches.push({ ...originalMatch, animationName: occurrenceName });
