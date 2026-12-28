@@ -1,0 +1,9 @@
+Character: bandit | Bandit 02 | agile masked adventurer
+Scene: Forest training ground
+Action: bandit | waits quietly | 2
+Action: bandit | walks across the courtyard | 2
+Action: bandit | jumps over the fallen log | 1
+Action: bandit | attacks the wooden target | 1
+Action: bandit | gets hurt by a trap | 1
+Action: bandit | falls down | 1
+Action: bandit | gets back up and waits quietly | 2
