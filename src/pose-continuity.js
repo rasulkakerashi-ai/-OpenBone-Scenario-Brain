@@ -118,3 +118,38 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     checks
   };
 }
+
+export function verifyPoseHandoff(startValue, endValue, handoff, tolerance = 0.15) {
+  if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error("Pose handoff verification tolerance must be non-negative.");
+  const start = startValue instanceof Map ? startValue : normalizePoseSnapshot(startValue);
+  const end = endValue instanceof Map ? endValue : normalizePoseSnapshot(endValue);
+  const checks = handoff.bones.map(item => {
+    const actualStart = start.get(item.bone)?.local;
+    const actualEnd = end.get(item.bone)?.local;
+    if (!actualStart || !actualEnd) return { bone: item.bone, valid: false, reason: "bone missing from measured handoff" };
+    const startError = Math.max(
+      Math.abs(actualStart.x - item.from.x),
+      Math.abs(actualStart.y - item.from.y),
+      angleDelta(actualStart.rotation, item.from.rotation)
+    );
+    const endError = Math.max(
+      Math.abs(actualEnd.x - item.to.x),
+      Math.abs(actualEnd.y - item.to.y),
+      angleDelta(actualEnd.rotation, item.to.rotation)
+    );
+    return {
+      bone: item.bone,
+      valid: startError <= tolerance && endError <= tolerance,
+      startError: Number(startError.toFixed(4)),
+      endError: Number(endError.toFixed(4))
+    };
+  });
+  return {
+    valid: checks.length === handoff.bones.length && checks.every(item => item.valid),
+    checkedBones: checks.length,
+    tolerance,
+    maxStartError: Math.max(0, ...checks.map(item => item.startError ?? Infinity)),
+    maxEndError: Math.max(0, ...checks.map(item => item.endError ?? Infinity)),
+    checks
+  };
+}
