@@ -141,7 +141,7 @@ test("adds a simultaneous listener reaction for two-character dialogue", () => {
     "Scene: Conversation",
     "Dialogue: sara | I found it | 2",
     "Dialogue: ali | Let me see | 1"
-  ].join("\\n"));
+  ].join("\n"));
   const plan = compileScenario(parsed);
   const reactions = plan.scenes[0].beats.filter(beat => beat.generated === true);
   assert.equal(reactions.length, 2);
@@ -163,7 +163,7 @@ test("does not overlap a listener's existing action and supports opting out", ()
     "Scene: Conversation",
     "Dialogue: sara | Look at this | 3",
     "Action: ali | walks away | 2 | 1"
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
   assert.equal(compileScenario(parsed, { autoDialogueReactions: false }).scenes[0].beats.length, 2);
 });
@@ -177,6 +177,6 @@ test("does not guess listeners in a cast larger than two", () => {
     "Dialogue: sara | Hello everyone | 2",
     "Action: ali | waits | 1",
     "Action: reza | waits | 1"
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
 });
