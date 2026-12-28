@@ -96,6 +96,8 @@ try {
   assert.equal(result.characterRigs.ci_actor.bones, result.characterRigs.ci_friend.bones);
   assert.notEqual(result.characterRigs.ci_actor.x, result.characterRigs.ci_friend.x);
   assert.ok(result.matching.readyForExecution);
+  assert.equal(result.poseContinuity.status, "measured");
+  assert.ok(result.poseContinuity.checkedTransitions >= 1, "OpenBone should measure same-character clip boundaries");
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
   const artifactPath = process.env.GITHUB_WORKSPACE
@@ -112,6 +114,7 @@ try {
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
     statesCreated: result.statesCreated,
+    poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
     mp4Exported: Boolean(result.exportResult),
     mp4Error: result.exportError ?? null,
