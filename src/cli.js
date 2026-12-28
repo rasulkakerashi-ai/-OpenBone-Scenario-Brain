@@ -190,6 +190,7 @@ async function main(argv) {
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
+    const characterProjects = await ensureScenarioCharacterRigs(plan, options);
     const result = await renderSegmentedSequenceOnProject(options.project, plan, {
       mapping,
       characterProjects,
@@ -248,13 +249,14 @@ async function main(argv) {
       return matching.readyForExecution ? 0 : 1;
     }
 
+    const characterProjects = await ensureScenarioCharacterRigs(plan, options);
     const result = await buildSequenceOnProject(options.project, plan, {
       mapping,
       name: options.name,
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
       exportPath: options.exportPath,
-      characterProjects: options.characterProjects,
+      characterProjects,
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,
       mouthMappings: options.mouthMappings
