@@ -6,13 +6,15 @@ const plan = {
   scenes: [{ beats: [
     { id: "s1-dialogue", kind: "dialogue", characterId: "sara" },
     { id: "s1-action", kind: "action", characterId: "sara" },
-    { id: "s1-other", kind: "dialogue", characterId: "ali" },\n    { id: "s1-mp3", kind: "dialogue", characterId: "sara" }
+    { id: "s1-other", kind: "dialogue", characterId: "ali" },
+    { id: "s1-mp3", kind: "dialogue", characterId: "sara" }
   ] }]
 };
 const matching = { matches: [
   { beatId: "s1-dialogue", animationName: "occ_s1_dialogue_speak" },
   { beatId: "s1-action", animationName: "occ_s1_action_walk" },
-  { beatId: "s1-other", animationName: "talk" },\n  { beatId: "s1-mp3", animationName: "occ_s1_mp3_speak" }
+  { beatId: "s1-other", animationName: "talk" },
+  { beatId: "s1-mp3", animationName: "occ_s1_mp3_speak" }
 ] };
 const availableTools = new Set(["import_audio", "lip_sync"]);
 
