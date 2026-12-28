@@ -10,6 +10,8 @@ import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
 const projectPath = join(directory, "ci-character.obone");
+const friendPath = join(directory, "ci-friend.obone");
+const stagePath = join(directory, "ci-stage.obone");
 const previewPath = join(directory, "ci-preview.gif");
 let client;
 
@@ -69,7 +71,8 @@ try {
   const ffmpegCheck = spawnSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], { stdio: "ignore" });
   const canExportMp4 = ffmpegCheck.status === 0;
   const videoPath = join(directory, "ci-preview.mp4");
-  const result = await buildSequenceWithClient(client, projectPath, plan, {
+  const result = await buildSequenceWithClient(client, stagePath, plan, {
+    characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
     previewPath,
     ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath } : {})
   });
@@ -81,6 +84,9 @@ try {
   }
   assert.equal(result.statesCreated, 7);
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
+  assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
+  assert.equal(result.characterRigs.ci_actor.bones, result.characterRigs.ci_friend.bones);
+  assert.notEqual(result.characterRigs.ci_actor.x, result.characterRigs.ci_friend.x);
   assert.ok(result.matching.readyForExecution);
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
