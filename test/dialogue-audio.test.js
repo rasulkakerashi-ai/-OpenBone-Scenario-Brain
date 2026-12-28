@@ -20,7 +20,7 @@ test("plans native lip sync only for dialogue occurrence clips with explicit WAV
   const tasks = planNativeLipSyncPass({
     plan, matching,
     dialogueAudio: { "s1-dialogue": "voices/sara.wav", "s1-action": "voices/action.wav" },
-    mouthSlots: { sara: "Mouth" },
+    mouthSlots: { sara: "Mouth" }, mouthMappings: { sara: { rest: "rest", closed: "closed", small: "small", open: "open", wide: "wide", round: "round" } },
     availableTools
   });
   assert.deepEqual(tasks, [{
@@ -28,7 +28,8 @@ test("plans native lip sync only for dialogue occurrence clips with explicit WAV
     characterId: "sara",
     path: "voices/sara.wav",
     slot: "Mouth",
-    animation: "occ_s1_dialogue_speak"
+    animation: "occ_s1_dialogue_speak",
+    mapping: { rest: "rest", closed: "closed", small: "small", open: "open", wide: "wide", round: "round" }
   }]);
 });
 
@@ -39,6 +40,9 @@ test("does not plan lip sync without native tools, an audio path, or a mouth slo
   }), []);
   assert.deepEqual(planNativeLipSyncPass({
     plan, matching, dialogueAudio: {}, mouthSlots: { sara: "Mouth" }, availableTools
+  }), []);
+  assert.deepEqual(planNativeLipSyncPass({
+    plan, matching, dialogueAudio: { "s1-dialogue": "voices/sara.mp3" }, mouthSlots: { sara: "Mouth" }, availableTools
   }), []);
   assert.deepEqual(planNativeLipSyncPass({
     plan, matching, dialogueAudio: { "s1-dialogue": "voices/sara.wav" },
