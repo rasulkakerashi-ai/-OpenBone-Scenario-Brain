@@ -74,7 +74,13 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Keep the explicit DSL available as a deterministic fallback.
 - Do not use hosted AI APIs or require a model for basic compilation.
 
-### 0.7 — procedural motion generation (implemented, first pass)\n- Generate editable keyframes for walk/run/jump/wave/talk/look/turn from existing bone names and setup values.\n- Prefer existing matching clips; generate only when a beat has no suitable clip.\n- Reject rigs that do not expose bones required for an action.\n- Roll back generated helper animations if the build later fails.\n\n### 0.8 — visual quality gate
+### 0.7 — procedural motion generation (implemented, first pass)
+- Generate editable keyframes for walk/run/jump/wave/talk/look/turn from existing bone names and setup values.
+- Prefer existing matching clips; generate only when a beat has no suitable clip.
+- Reject rigs that do not expose bones required for an action.
+- Roll back generated helper animations if the build later fails.
+
+### 0.8 — visual quality gate
 - Inspect rendered preview frames and GIFs.
 - Catch invalid, empty or visibly incorrect output.
 - Export video only after validation and preview checks pass.
