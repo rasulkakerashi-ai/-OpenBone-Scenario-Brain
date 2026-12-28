@@ -4,10 +4,11 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 0.5 — tested scenario-to-GIF pipeline
+## Current milestone: 0.6 — local story interpretation + tested sequence pipeline
 
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
+- Optional local Ollama interpretation for free-form story text, followed by deterministic schema validation.
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
@@ -23,6 +24,7 @@ Implemented:
 - Node.js 20 or newer.
 - Run `npm install` once.
 - OpenBone MCP server is downloaded on first use via `npx`; first use needs internet access.
+- Free-form story interpretation requires a local Ollama server and the selected model.
 - GIF preview does not require FFmpeg.
 
 ## Run
@@ -32,22 +34,14 @@ npm install
 npm test
 npm run check
 node src/cli.js examples/short-scene.txt --out short-scene.plan.json
+node src/cli.js interpret story.txt --model qwen2.5:3b
 node src/cli.js inspect path/to/character.obone
-node src/cli.js prepare examples/short-scene.txt --project path/to/character.obone
-node src/cli.js build examples/short-scene.txt --project path/to/character.obone
+node src/cli.js prepare story.txt --project path/to/character.obone --ollama
+node src/cli.js build story.txt --project path/to/character.obone --ollama
 ```
 
 The `build` command modifies the selected OpenBone project by adding a new state machine. It first validates the existing document, only uses existing clips, simulates the sequence and renders a uniquely named GIF preview. If a later step fails, it attempts to undo the new edits.
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
-## Project principles
-
-1. Scenario-to-animation is the product; this is not a general chatbot.
-2. Characters speak their own dialogue. Narration is not silently substituted for character dialogue.
-3. Keep the planner small and runnable on modest Windows hardware.
-4. Use OpenBone's public MCP/CLI interfaces; do not fork or modify its engine.
-5. Every animation must be rendered and validated before it is called complete.
-6. Develop and test in Linux and Windows CI; reserve the final hands-on acceptance test for the user's Windows PC.
-
-See [architecture](docs/architecture.md), [scenario format](docs/scenario-format.md), [MCP integration](docs/openbone-integration.md) and [action matching](docs/action-matching.md).
+See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options.

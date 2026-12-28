@@ -5,10 +5,13 @@
 OpenBone is the animation engine. This repository owns the scenario workflow around it:
 
 ```text
-Written scenario
+Free-form story
       |
       v
-Scenario parser ----> validation
+Optional local Ollama interpreter
+      |
+      v
+Scenario schema validation
       |
       v
 Timed scene plan (JSON)
@@ -65,17 +68,23 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Compile a scenario, build its state machine and render a real GIF.
 - Run this integration test in Linux CI after the cross-platform unit-test matrix.
 
-### 0.6 — visual quality gate
+### 0.6 — local free-form story interpretation (implemented)
+- Optionally call local Ollama with JSON mode.
+- Validate character references, roles, scenes, action beats and dialogue attribution.
+- Keep the explicit DSL available as a deterministic fallback.
+- Do not use hosted AI APIs or require a model for basic compilation.
+
+### 0.7 — visual quality gate
 - Inspect rendered preview frames and GIFs.
 - Catch invalid, empty or visibly incorrect output.
 - Export video only after validation and preview checks pass.
 
-### 0.7 — multi-character and long-form scenes
+### 0.8 — multi-character and long-form scenes
 - Support multiple rigs in one scene and coordinate their timelines and staging.
 - Segment long scenarios into shots and render without the current 20-second preview limit.
 - Preserve each character's own dialogue and actions.
 
-### 0.8 — Windows acceptance
+### 0.9 — Windows acceptance
 - Package a simple launcher and setup checks.
 - Test on the user's actual Windows PC only after Linux/Windows CI and automated checks pass.
 
