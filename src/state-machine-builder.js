@@ -430,8 +430,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       generatedPoseHandoffs.push(record);
     }
 
-    const flatBeats = plan.scenes.flatMap(scene => scene.beats);
-    const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
     const characterTracks = concurrent
       ? plan.characters.map(character => ({
           characterId: character.id,
@@ -467,10 +465,10 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       let cursor = 0;
       for (let index = 0; index < track.beats.length; index += 1) {
         const beat = track.beats[index];
-        if (beat.start < cursor - 1e-6) {
+        if (concurrent && beat.start < cursor - 1e-6) {
           throw new Error(`Character "${track.characterId ?? "scene"}" has overlapping or out-of-order beats near "${beat.id}".`);
         }
-        const gap = beat.start - cursor;
+        const gap = Math.max(0, beat.start - cursor);
         if (gap > 1e-6) {
           const holdName = `hold_${safeName(track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`;
           const holdAnimation = parseJson(await call(client, "create_animation", {
