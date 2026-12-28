@@ -69,7 +69,7 @@ function cycle(amplitude, phase = 0) {
   });
 }
 
-export function buildProceduralMotion(beat, bones, title = "scenario") {
+export function buildProceduralMotion(beat, bones, title = "scenario", options = {}) {
   if (!Array.isArray(bones) || !bones.length) return null;
   const type = inferMotionType(beat);
   if (!type) return null;
@@ -121,13 +121,15 @@ export function buildProceduralMotion(beat, bones, title = "scenario") {
     requireBones([...g.jaw, ...g.head, ...g.torso], "Speaking gesture requires a recognizable jaw, head or torso bone.");
     duration = 1.2;
     add(g.jaw, "rotation", () => [[0, 0], [0.16, 10], [0.32, 1], [0.48, 12], [0.64, 0], [0.8, 8], [1, 0]]);
-    add(g.head, "rotation", () => [[0, 0], [0.25, 2], [0.5, -1], [0.75, 2], [1, 0]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5], [0.5, -1], [0.75, 1.5], [1, 0]]);
+    const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
+    add(g.head, "rotation", () => [[0, 0], [0.2, gaze * 0.55], [0.45, gaze], [0.7, gaze * 0.8], [1, gaze]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5 + gaze * 0.12], [0.5, -1 + gaze * 0.12], [0.75, 1.5 + gaze * 0.12], [1, gaze * 0.12]]);
   } else if (type === "look") {
     requireBones([...g.head, ...g.torso], "Look-around requires a recognizable head or torso bone.");
     duration = 1.25;
-    add(g.head, "rotation", () => [[0, 0], [0.22, 18], [0.48, -18], [0.74, 12], [1, 8]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.22, 3], [0.48, -3], [0.74, 2], [1, 2]]);
+    const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
+    add(g.head, "rotation", () => [[0, 0], [0.22, gaze || 18], [0.48, gaze || -18], [0.74, gaze || 12], [1, gaze || 8]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.22, 3 + gaze * 0.12], [0.48, -3 + gaze * 0.12], [0.74, 2 + gaze * 0.12], [1, 2 + gaze * 0.12]]);
   } else if (type === "turn") {
     requireBones([...g.torso, ...g.head], "Turn requires a recognizable torso or head bone.");
     duration = 1;
