@@ -149,3 +149,24 @@ test("builds a one-sided reach gesture with an optional partner-directed gaze", 
 test("recognizes Persian reach phrasing", () => {
   assert.equal(inferMotionType({ kind: "action", content: "سارا دستش را به سمت علی دراز می‌کند" }), "reach");
 });
+
+
+test("builds approach and retreat travel with a walk cycle and opposite root motion", () => {
+  const approachBeat = { kind: "action", content: "Sara approaches Ali" };
+  assert.equal(inferMotionType(approachBeat), "approach");
+  const approach = buildProceduralMotion(approachBeat, bones, "Meeting", { travelDirection: -1 });
+  assert.equal(approach.type, "approach");
+  assert.ok(approach.timelines.some(track => track.boneId === "thigh-front"));
+  assert.equal(approach.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -105);
+
+  const retreatBeat = { kind: "action", content: "backs away from Ali" };
+  assert.equal(inferMotionType(retreatBeat), "retreat");
+  const retreat = buildProceduralMotion(retreatBeat, bones, "Meeting", { travelDirection: -1 });
+  assert.equal(retreat.type, "retreat");
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 105);
+});
+
+test("recognizes Persian approach and retreat phrasing", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا به علی نزدیک می‌شود" }), "approach");
+  assert.equal(inferMotionType({ kind: "action", content: "علی از او عقب می‌رود" }), "retreat");
+});
