@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -306,35 +306,8 @@ try {
   // segments, leaving headroom for measured pose handoffs under the 20s cap.
   let longStorySummary = { status: "skipped", reason: "FFmpeg unavailable on this runner" };
   if (canExportMp4) {
-  const longScenes = [
-    { title: "The Meeting", dialogue: ["I saw a light near the old gate.", "Then let's take a closer look."] },
-    { title: "The Hidden Trail", dialogue: ["Look, these footprints are fresh.", "They lead toward the garden."] },
-    { title: "The Strange Discovery", dialogue: ["There is something under the tree.", "I think it is an old map."] },
-    { title: "The Lost Book", dialogue: ["This book might explain the symbols.", "Let me hold it while you read."] },
-    { title: "The Final Clue", dialogue: ["The last mark points back home.", "We solved the mystery together."] },
-    { title: "Home Again", dialogue: ["What an adventure that was.", "And tomorrow we explore again."] }
-  ];
-  const longStoryLines = [
-    "Title: The Lost Map — One Minute OpenBone Story",
-    "Character: ci_actor | Explorer | curious and brave",
-    "Character: ci_friend | Companion | thoughtful and careful",
-    ...longScenes.flatMap(scene => [
-      "Scene: " + scene.title,
-      "Action: ci_actor | walks across the stage | 1",
-      "Action: ci_friend | looks around | 1",
-      "Dialogue: ci_actor | " + scene.dialogue[0] + " | 1",
-      "Dialogue: ci_friend | " + scene.dialogue[1] + " | 1",
-      "Action: ci_actor | points toward the old gate | 1",
-      "Action: ci_friend | looks surprised and gasps | 1",
-      "Action: ci_actor | offers the book to ci_friend | 1",
-      "Action: ci_friend | receives the book from ci_actor | 1",
-      "Action: ci_actor | nods to show agreement | 1",
-      "Action: ci_friend | waves goodbye | 1"
-    ])
-  ];
-  const longStoryPlan = compileScenario(parseScenario(longStoryLines.join("\n")), {
-    fps: 24, autoDialogueReactions: false
-  });
+  const longStoryText = await readFile(new URL("../examples/one-minute-story.txt", import.meta.url), "utf8");
+  const longStoryPlan = compileScenario(parseScenario(longStoryText), { fps: 24 });
   assert.equal(longStoryPlan.duration, 60, "the story source must be exactly 60 seconds");
   assert.equal(longStoryPlan.scenes.reduce((sum, scene) => sum + scene.beats.length, 0), 60);
   const longStoryResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, longStoryPlan, {
