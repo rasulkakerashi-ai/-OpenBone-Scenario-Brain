@@ -328,7 +328,13 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
-    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter });
+    const boneIdsByCharacter = characterRigs
+      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, Object.fromEntries([
+          [rig.rootName, rig.rootId],
+          ...rig.bones.map(bone => [bone.name, bone.id])
+        ])]))
+      : {};
+    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter, boneIdsByCharacter });
 
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
@@ -359,7 +365,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           await call(client, "set_keys", {
             animation: animationName,
             target: "bone",
-            id: item.bone,
+            id: item.id ?? item.bone,
             property,
             keys: [
               { time: 0, value: item.from[property], curve: "easeInOut" },
@@ -370,7 +376,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           mutationCount += 1;
         }
       }
-      const handoffBones = handoff.bones.map(item => item.bone);
+      const handoffBones = handoff.bones.map(item => item.id ?? item.bone);
       const handoffEndTime = Math.max(0, handoff.duration - 0.0001);
       const [handoffStartText, handoffEndText] = await Promise.all([
         client.callTool({ name: "inspect_pose", arguments: { animation: animationName, time: 0, bones: handoffBones } }),
