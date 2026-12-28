@@ -64,7 +64,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   }
   const layerName = "Scenario";
   let mutationCount = 0;
-  const generatedMotions = [];\n  const generationFailures = [];
+  const generatedMotions = [];
+  const generationFailures = [];
   const generatedByType = new Map();
 
   try {
