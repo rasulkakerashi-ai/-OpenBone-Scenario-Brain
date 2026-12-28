@@ -55,16 +55,24 @@ try {
     toolText(await client.callTool({ name, arguments: args }));
   }
 
+  await copyFile(projectPath, friendPath);
+  const stage = JSON.parse(toolText(await client.callTool({
+    name: "new_project",
+    arguments: { name: "Scenario Brain CI Stage", path: stagePath, width: 480, height: 240 }
+  })));
+  assert.ok(stage.rootBone, "OpenBone should create a stage root bone");
+
   const scenario = parseScenario([
     "Character: ci_actor | Test actor | integration fixture",
-    "Scene: MCP procedural motion integration",
+    "Character: ci_friend | Test friend | integration fixture",
+    "Scene: MCP multi-character procedural motion integration",
     "Action: ci_actor | walks across the stage | 1",
     "Dialogue: ci_actor | Hello from the integration test | 1",
     "Action: ci_actor | jumps over a puddle | 1",
     "Action: ci_actor | waves hello | 1",
-    "Action: ci_actor | looks around | 1",
-    "Action: ci_actor | runs across the stage | 1",
-    "Action: ci_actor | turns toward the door | 1"
+    "Action: ci_friend | looks around | 1",
+    "Action: ci_friend | runs across the stage | 1",
+    "Action: ci_friend | turns toward the door | 1"
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
