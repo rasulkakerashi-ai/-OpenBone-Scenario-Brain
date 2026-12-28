@@ -9,6 +9,7 @@ const ACTIONS = [
   ["nod", ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"]],
   ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]],
   ["point", ["point", "points", "pointing", "اشاره می‌کند", "اشاره میکند", "با انگشت نشان"]],
+  ["reach", ["reach", "reaches", "reaching", "reach for", "reaches for", "reaching toward", "دست دراز می‌کند", "دست دراز میکند", "دستش را دراز می‌کند", "دستش را دراز میکند", "به سمتش دست می‌برد", "به سمتش دست میبرد"]],
   ["surprise", ["surprise", "surprised", "gasps", "startled", "متعجب", "تعجب می‌کند", "تعجب میکند", "وحشت‌زده", "جا می‌خورد", "جا میخورد"]]
 ];
 
@@ -157,6 +158,19 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(onChosenSide(g.forearms), "rotation", () => [[0, 0], [0.24, -18], [0.58, -12], [1, -14]]);
     add(onChosenSide(g.hands), "rotation", () => [[0, 0], [0.24, 8], [0.58, 12], [1, 10]]);
     add(g.head, "rotation", () => [[0, 0], [0.35, Math.sign(options.gazeDirection ?? 0) * 7], [1, Math.sign(options.gazeDirection ?? 0) * 7]]);
+  } else if (type === "reach") {
+    const candidates = [...g.arms, ...g.forearms, ...g.hands];
+    requireBones(candidates, "Reaching requires a recognizable arm, forearm or hand bone.");
+    const chosenSide = sideSign(candidates[0], 0);
+    const onChosenSide = items => items.filter((bone, index) => sideSign(bone, index) === chosenSide);
+    duration = 1.05;
+    // Extend smoothly, hold the reach, then ease back instead of implying a physical grab.
+    add(onChosenSide(g.arms), "rotation", () => [[0, 0], [0.24, -18], [0.58, -34], [0.82, -30], [1, -8]]);
+    add(onChosenSide(g.forearms), "rotation", () => [[0, 0], [0.24, -12], [0.58, -26], [0.82, -22], [1, -5]]);
+    add(onChosenSide(g.hands), "rotation", () => [[0, 0], [0.24, 4], [0.58, 12], [0.82, 10], [1, 2]]);
+    const gaze = Math.sign(options.gazeDirection ?? 0) * 8;
+    add(g.head, "rotation", () => [[0, 0], [0.3, gaze], [0.65, gaze], [1, gaze * 0.6]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.3, gaze * 0.2], [0.65, gaze * 0.35], [1, 0]]);
   } else if (type === "surprise") {
     requireBones(g.head, "Surprise requires a recognizable head bone.");
     requireBones(g.torso, "Surprise requires a recognizable torso bone.");
