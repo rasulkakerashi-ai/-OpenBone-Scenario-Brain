@@ -91,7 +91,8 @@ try {
     previewBytes: preview.size,
     mp4Exported: Boolean(result.exportResult),
     mp4Error: result.exportError ?? null,
-    artifactPath
+    artifactPath,
+    mp4ArtifactPath
   }));
 } finally {
   if (client) await client.close().catch(() => {});
