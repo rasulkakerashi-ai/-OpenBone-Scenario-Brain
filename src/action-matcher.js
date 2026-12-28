@@ -6,6 +6,7 @@ const ACTION_RULES = [
   { keys: ["sit", "sits", "sitting", "می‌نشیند"], clips: ["sit"] },
   { keys: ["stand", "stands", "standing", "می‌ایستد"], clips: ["stand", "idle"] },
   { keys: ["turn", "turns", "turning", "می‌چرخد"], clips: ["turn"] },
+  { keys: ["surprise", "surprised", "gasps", "startled", "متعجب", "تعجب می‌کند", "تعجب میکند", "وحشت‌زده", "جا می‌خورد", "جا میخورد"], clips: ["surprise"] },
   { keys: ["look", "looks", "looking", "نگاه می‌کند"], clips: ["look", "search"] },
   { keys: ["kneel", "kneels", "kneeling", "زانو می‌زند"], clips: ["kneel"] },
   { keys: ["point", "points", "pointing", "اشاره می‌کند"], clips: ["point"] },
