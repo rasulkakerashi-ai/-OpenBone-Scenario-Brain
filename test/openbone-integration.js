@@ -37,12 +37,16 @@ try {
     ["add_bone", { name: "back-thigh", parent: "torso", length: 32, x: 10, y: -34, rotation: -90 }],
     ["add_slot", { name: "back-thigh", bone: "back-thigh" }],
     ["add_shape", { slot: "back-thigh", shape: "rect", width: 10, height: 32, fill: "#667788" }],
+    ["add_bone", { name: "front-shin", parent: "front-thigh", length: 28, x: 0, y: -28 }],
+    ["add_bone", { name: "back-shin", parent: "back-thigh", length: 28, x: 0, y: -28 }],
     ["add_bone", { name: "front-arm", parent: "torso", length: 28, x: -18, y: 24, rotation: 180 }],
     ["add_slot", { name: "front-arm", bone: "front-arm" }],
     ["add_shape", { slot: "front-arm", shape: "rect", width: 10, height: 28, fill: "#f0c090" }],
+    ["add_bone", { name: "front-forearm", parent: "front-arm", length: 22, x: 0, y: -24 }],
     ["add_bone", { name: "back-arm", parent: "torso", length: 28, x: 18, y: 24, rotation: 180 }],
     ["add_slot", { name: "back-arm", bone: "back-arm" }],
-    ["add_shape", { slot: "back-arm", shape: "rect", width: 10, height: 28, fill: "#d0a070" }]
+    ["add_shape", { slot: "back-arm", shape: "rect", width: 10, height: 28, fill: "#d0a070" }],
+    ["add_bone", { name: "back-forearm", parent: "back-arm", length: 22, x: 0, y: -24 }]
   ];
 
   for (const [name, args] of operations) {
@@ -56,7 +60,9 @@ try {
     "Dialogue: ci_actor | Hello from the integration test | 1",
     "Action: ci_actor | jumps over a puddle | 1",
     "Action: ci_actor | waves hello | 1",
-    "Action: ci_actor | looks around | 1"
+    "Action: ci_actor | looks around | 1",
+    "Action: ci_actor | runs across the stage | 1",
+    "Action: ci_actor | turns toward the door | 1"
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
@@ -73,8 +79,8 @@ try {
     const video = await stat(videoPath);
     assert.ok(video.size > 1000, "OpenBone should write a non-empty MP4 video");
   }
-  assert.equal(result.statesCreated, 5);
-  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "talk", "walk", "wave"]);
+  assert.equal(result.statesCreated, 7);
+  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
   assert.ok(result.matching.readyForExecution);
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
