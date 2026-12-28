@@ -107,7 +107,9 @@ async function main(argv) {
     const result = await buildSequenceOnProject(options.project, plan, {
       mapping,
       name: options.name,
-      previewPath: options.previewPath
+      previewPath: options.previewPath,
+      exportFormat: options.exportFormat,
+      exportPath: options.exportPath
     });
     console.log(JSON.stringify(result, null, 2));
     return 0;
