@@ -12,6 +12,8 @@ const ACTION_RULES = [
   { keys: ["point", "points", "pointing", "اشاره می‌کند"], clips: ["point"] },
   { keys: ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"], clips: ["nod"] },
   { keys: ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"], clips: ["listen"] },
+  { keys: ["offer", "offers", "offering", "hand over", "hands over", "give", "gives", "تعارف می‌کند", "تعارف میکند", "به او می‌دهد", "به او میدهد"], clips: ["offer"] },
+  { keys: ["receive", "receives", "receiving", "accepts", "takes", "take", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"], clips: ["receive"] },
   { keys: ["offer", "offers", "offering", "hand over", "hands over", "gives", "give", "تعارف می‌کند", "تعارف میکند", "می‌دهد", "میدهد", "به او می‌دهد", "به او میدهد"], clips: ["offer"] },
   { keys: ["receive", "receives", "receiving", "accepts", "takes", "take", "می‌گیرد", "میگیرد", "دریافت می‌کند", "دریافت میکند", "از او می‌گیرد", "از او میگیرد"], clips: ["receive"] },
   { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
