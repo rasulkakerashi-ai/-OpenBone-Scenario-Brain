@@ -56,3 +56,8 @@ test("rejects malformed, duplicate and unsupported dialogue audio options", () =
   assert.throws(() => parseOptions(["--mouth-slot", "sara"], 0), /character_id=slot_name/);
   assert.throws(() => parseOptions(["--mouth-shape", "sara=teeth=mouth"], 0), /Mouth shape must be/);
 });
+
+test("allows dialogue reactions to be disabled explicitly for scenario compilation", () => {
+  const options = parseOptions(["build", "story.txt", "--no-dialogue-reactions"], 2);
+  assert.equal(options.autoDialogueReactions, false);
+});
