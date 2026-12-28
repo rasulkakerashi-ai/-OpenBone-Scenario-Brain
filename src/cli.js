@@ -78,7 +78,21 @@ async function main(argv) {
     return 0;
   }
 
-  if (argv[0] === "segment") {\n    const input = argv[1];\n    if (!input) throw new Error("Usage: node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12]");\n    const options = parseOptions(argv, 2);\n    const plan = await loadScenario(input, options.fps ?? 24, options);\n    const segmented = segmentScenarioPlan(plan, { maxDuration: options.maxSegmentDuration, maxBeats: options.maxSegmentBeats });\n    const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.segments.json`);\n    await writePlan(target, segmented);\n    console.log(`Split ${segmented.totalDuration}s into ${segmented.segmentCount} segment(s), each at most ${segmented.limits.maxDuration}s.`);\n    console.log(`Segment plan: ${target}`);\n    console.log("Planning only: no OpenBone project was modified or rendered.");\n    return 0;\n  }\n\n  if (argv[0] === "interpret") {
+  if (argv[0] === "segment") {
+    const input = argv[1];
+    if (!input) throw new Error("Usage: node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12]");
+    const options = parseOptions(argv, 2);
+    const plan = await loadScenario(input, options.fps ?? 24, options);
+    const segmented = segmentScenarioPlan(plan, { maxDuration: options.maxSegmentDuration, maxBeats: options.maxSegmentBeats });
+    const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.segments.json`);
+    await writePlan(target, segmented);
+    console.log(`Split ${segmented.totalDuration}s into ${segmented.segmentCount} segment(s), each at most ${segmented.limits.maxDuration}s.`);
+    console.log(`Segment plan: ${target}`);
+    console.log("Planning only: no OpenBone project was modified or rendered.");
+    return 0;
+  }
+
+  if (argv[0] === "interpret") {
     const input = argv[1];
     if (!input) throw new Error("Usage: node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b]");
     const options = parseOptions(argv, 2);
