@@ -81,8 +81,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     if (options.characterProjects) {
       const stageRoot = bones.find(bone => bone.parent === null);
       if (!stageRoot) throw new Error("The stage project needs a root bone before character rigs can be imported.");
+      const absoluteCharacterProjects = Object.fromEntries(
+        Object.entries(options.characterProjects).map(([id, path]) => [id, resolve(path)])
+      );
       characterRigs = await importCharacterRigs(
-        client, plan, options.characterProjects, stageRoot.id, call, () => { mutationCount += 1; }
+        client, plan, absoluteCharacterProjects, stageRoot.id, call, () => { mutationCount += 1; }
       );
       animations = parseJson(await call(client, "get_document", { section: "animations" }), "imported character animations");
     }
