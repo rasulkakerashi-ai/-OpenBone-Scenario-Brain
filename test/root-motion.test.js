@@ -35,3 +35,13 @@ test("rejects incomplete measured root positions", () => {
   assert.throws(() => rootMotionOffset(null, { x: NaN, y: 0 }), /measured current start/);
   assert.throws(() => buildRootTranslationKeys([], "hip", { x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 0 }, 0), /positive/);
 });
+
+
+test("selects root motion only inside the requested character rig", () => {
+  const result = findRootMotionBone([
+    { id: "actor-hip", name: "hip" },
+    { id: "friend-hip", name: "hip" },
+    { id: "stage-root", name: "root" }
+  ], ["hip"], ["friend-hip"]);
+  assert.equal(result.id, "friend-hip");
+});
