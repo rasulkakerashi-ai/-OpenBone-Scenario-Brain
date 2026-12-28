@@ -77,7 +77,9 @@ try {
     "Action: ci_actor | waves hello | 1",
     "Action: ci_friend | looks around | 1",
     "Action: ci_friend | runs across the stage | 1",
-    "Action: ci_friend | turns toward the door | 1"
+    "Action: ci_friend | turns toward the door | 1",
+    "Action: ci_actor | points toward the door | 1",
+    "Action: ci_friend | looks surprised and gasps | 1"
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
@@ -95,7 +97,7 @@ try {
     const video = await stat(videoPath);
     assert.ok(video.size > 1000, "OpenBone should write a non-empty MP4 video");
   }
-  assert.equal(result.beatsCreated, 7);
+  assert.equal(result.beatsCreated, 9);
   assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
   assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create a measured handoff after a non-neutral look pose");
   assert.ok(result.poseHandoffs.every(item => item.verified), "each generated handoff must be re-measured and verified in OpenBone");
@@ -105,7 +107,7 @@ try {
   assert.equal(new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size, 2, "each character must use its own rig root-motion bone");
   assert.deepEqual(new Set(result.rootMotionRebase.verified.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
 
-  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "run", "talk", "turn", "walk", "wave"]);
+  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "point", "run", "surprise", "talk", "turn", "walk", "wave"]);
   assert.deepEqual(Object.keys(result.characterRigs).sort(), ["ci_actor", "ci_friend"]);
   assert.equal(result.characterRigs.ci_actor.bones, result.characterRigs.ci_friend.bones);
   assert.notEqual(result.characterRigs.ci_actor.x, result.characterRigs.ci_friend.x);
