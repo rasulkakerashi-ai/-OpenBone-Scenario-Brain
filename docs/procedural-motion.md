@@ -9,11 +9,11 @@ First-pass supported actions:
 - Dialogue: a speaking gesture using jaw/head/torso bones. This is not phoneme-accurate lip sync.
 - Look and turn: head/torso motion.
 - Listen and nod: restrained listener reactions without invented arm movement.
-- Point: a one-sided arm/forearm/hand gesture that holds its target direction.
+- Point: a one-sided arm/forearm/hand gesture that holds its target direction.\n- Reach: a one-sided arm extension with a brief hold and controlled recovery; optional head/torso gaze can orient toward a dialogue partner. This is a reaching pose, not verified hand-to-object contact.
 - Surprise: a readable head-and-torso recoil with both arms raised; it requires recognizable head, torso and arm bones.
 
 The generator recognizes conservative English/Persian bone-name patterns and writes absolute bone-property values through OpenBone's public `create_animation` and `set_keys` MCP tools. It does not rename bones, change the setup pose, or invent missing limbs. If the rig lacks bones required for an action, execution stops and explains what it could not identify.
 
 Generated helper animations are named `<scene>_auto_<action>`. Existing matching clips always take priority. New animation and state-machine edits are tracked for rollback if validation, simulation or preview rendering fails.
 
-Accurate phoneme-driven mouth shapes, foot locking, IK-aware contacts, nuanced facial acting, physical prop contact and motion-quality review remain future work. Pointing and surprise are deterministic first-pass gestures; they are not context-aware acting or hand-to-object contact.
+Accurate phoneme-driven mouth shapes, foot locking, IK-aware contacts, nuanced facial acting, physical prop contact and motion-quality review remain future work. Reach is an expressive approximation and does not attach the hand to a prop or another character. Pointing and surprise are deterministic first-pass gestures; they are not context-aware acting or hand-to-object contact.
