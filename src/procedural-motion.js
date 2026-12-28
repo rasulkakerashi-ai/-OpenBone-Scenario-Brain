@@ -158,7 +158,9 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(onChosenSide(g.hands), "rotation", () => [[0, 0], [0.24, 8], [0.58, 12], [1, 10]]);
     add(g.head, "rotation", () => [[0, 0], [0.35, Math.sign(options.gazeDirection ?? 0) * 7], [1, Math.sign(options.gazeDirection ?? 0) * 7]]);
   } else if (type === "surprise") {
-    requireBones([...g.head, ...g.torso, ...g.arms], "Surprise requires recognizable head, torso and arm bones.");
+    requireBones(g.head, "Surprise requires a recognizable head bone.");
+    requireBones(g.torso, "Surprise requires a recognizable torso bone.");
+    requireBones(g.arms, "Surprise requires a recognizable arm bone.");
     duration = 1.05;
     add(g.head, "rotation", () => [[0, 0], [0.16, -12], [0.38, 7], [0.68, 3], [1, 2]]);
     add(g.torso, "rotation", () => [[0, 0], [0.16, -7], [0.38, 4], [0.68, 1], [1, 0]]);
