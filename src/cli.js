@@ -19,7 +19,7 @@ function usage() {
   console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--out-dir rendered] [--ollama]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--character id2=rig2.obone] [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
@@ -38,6 +38,40 @@ export function parseOptions(argv, startIndex) {
     else if (argv[i] === "--max-beats" && argv[i + 1]) options.maxSegmentBeats = Number(argv[++i]);
     else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];
     else if (argv[i] === "--ollama-url" && argv[i + 1]) options.ollamaUrl = argv[++i];
+    else if (argv[i] === "--dialogue-audio" && argv[i + 1]) {
+      const entry = argv[++i];
+      const separator = entry.indexOf("=");
+      if (separator < 1 || separator === entry.length - 1) throw new Error("--dialogue-audio format is beat_id=path/to/voice.wav.");
+      const beatId = entry.slice(0, separator);
+      const path = entry.slice(separator + 1);
+      options.dialogueAudio ??= {};
+      if (Object.hasOwn(options.dialogueAudio, beatId)) throw new Error(`Dialogue audio for beat "${beatId}" was supplied more than once.`);
+      options.dialogueAudio[beatId] = path;
+    }
+    else if (argv[i] === "--mouth-slot" && argv[i + 1]) {
+      const entry = argv[++i];
+      const separator = entry.indexOf("=");
+      if (separator < 1 || separator === entry.length - 1) throw new Error("--mouth-slot format is character_id=slot_name.");
+      const characterId = entry.slice(0, separator);
+      const slot = entry.slice(separator + 1);
+      options.mouthSlots ??= {};
+      if (Object.hasOwn(options.mouthSlots, characterId)) throw new Error(`Mouth slot for character "${characterId}" was supplied more than once.`);
+      options.mouthSlots[characterId] = slot;
+    }
+    else if (argv[i] === "--mouth-shape" && argv[i + 1]) {
+      const entry = argv[++i];
+      const first = entry.indexOf("=");
+      const second = entry.indexOf("=", first + 1);
+      if (first < 1 || second < 0 || second === entry.length - 1) throw new Error("--mouth-shape format is character_id=shape=attachment_name.");
+      const characterId = entry.slice(0, first);
+      const shape = entry.slice(first + 1, second);
+      const attachment = entry.slice(second + 1);
+      if (!["rest", "closed", "small", "open", "wide", "round"].includes(shape)) throw new Error("Mouth shape must be rest, closed, small, open, wide or round.");
+      options.mouthMappings ??= {};
+      options.mouthMappings[characterId] ??= {};
+      if (Object.hasOwn(options.mouthMappings[characterId], shape)) throw new Error(`Mouth shape "${shape}" for character "${characterId}" was supplied more than once.`);
+      options.mouthMappings[characterId][shape] = attachment;
+    }
     else if (argv[i] === "--character" && argv[i + 1]) {
       const entry = argv[++i];
       const separator = entry.indexOf("=");
@@ -108,7 +142,10 @@ async function main(argv) {
       maxSegmentDuration: options.maxSegmentDuration ?? 20,
       maxSegmentBeats: options.maxSegmentBeats ?? 12,
       outputDir: options.outputDir,
-      finalVideoPath: options.exportPath
+      finalVideoPath: options.exportPath,
+      dialogueAudio: options.dialogueAudio,
+      mouthSlots: options.mouthSlots,
+      mouthMappings: options.mouthMappings
     });
     console.log(JSON.stringify(result, null, 2));
     return 0;
@@ -163,7 +200,10 @@ async function main(argv) {
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
       exportPath: options.exportPath,
-      characterProjects: options.characterProjects
+      characterProjects: options.characterProjects,
+      dialogueAudio: options.dialogueAudio,
+      mouthSlots: options.mouthSlots,
+      mouthMappings: options.mouthMappings
     });
     console.log(JSON.stringify(result, null, 2));
     return 0;
