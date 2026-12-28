@@ -1,6 +1,8 @@
 const ACTION_RULES = [
   { keys: ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند"], clips: ["walk"] },
   { keys: ["run", "running", "runs", "می‌دود", "دویدن"], clips: ["run"] },
+  { keys: ["approach", "approaches", "approaching", "come closer", "moves closer", "walk toward", "walks toward", "نزدیک می‌شود", "نزدیک میشه", "به او نزدیک"], clips: ["approach", "walk"] },
+  { keys: ["retreat", "retreats", "retreating", "backs away", "back away", "moves away", "عقب‌نشینی", "عقب نشینی", "عقب می‌رود", "عقب میره"], clips: ["retreat", "run", "walk"] },
   { keys: ["jump", "jumping", "jumps", "می‌پرد", "پرش"], clips: ["jump"] },
   { keys: ["wave", "waving", "waves", "دست تکان", "سلام می‌کند"], clips: ["wave"] },
   { keys: ["sit", "sits", "sitting", "می‌نشیند"], clips: ["sit"] },
