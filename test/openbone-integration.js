@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { copyFile, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { connectOpenBone, toolText } from "../src/openbone-client.js";
 import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
@@ -59,8 +60,19 @@ try {
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
-  const result = await buildSequenceWithClient(client, projectPath, plan, { previewPath });
+  const ffmpegCheck = spawnSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], { stdio: "ignore" });
+  const canExportMp4 = ffmpegCheck.status === 0;
+  const videoPath = join(directory, "ci-preview.mp4");
+  const result = await buildSequenceWithClient(client, projectPath, plan, {
+    previewPath,
+    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath } : {})
+  });
   assert.equal(result.status, "preview-rendered");
+  if (canExportMp4) {
+    assert.ok(result.exportResult, result.exportError ?? "OpenBone MP4 export should succeed when FFmpeg is available");
+    const video = await stat(videoPath);
+    assert.ok(video.size > 1000, "OpenBone should write a non-empty MP4 video");
+  }
   assert.equal(result.statesCreated, 5);
   assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "talk", "walk", "wave"]);
   assert.ok(result.matching.readyForExecution);
@@ -77,6 +89,8 @@ try {
     generatedMotions: result.generatedMotions.map(item => item.type),
     statesCreated: result.statesCreated,
     previewBytes: preview.size,
+    mp4Exported: Boolean(result.exportResult),
+    mp4Error: result.exportError ?? null,
     artifactPath
   }));
 } finally {
