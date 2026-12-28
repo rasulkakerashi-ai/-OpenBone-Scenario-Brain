@@ -45,10 +45,37 @@ test("never cuts a dialogue or action beat to satisfy segment duration", () => {
   );
 });
 
-test("refuses to flatten simultaneous beats into sequential segments", () => {
+test("keeps cross-character overlapping dialogue and listener reactions together", () => {
   const plan = makePlan();
+  plan.scenes[0].beats.push({
+    id: "listener-reaction", kind: "action", characterId: "ali", characterName: "Ali",
+    content: "listens attentively", start: 0, end: 4, duration: 4, localStart: 0
+  });
   plan.hasOverlaps = true;
-  assert.throws(() => segmentScenarioPlan(plan, { maxDuration: 7 }), /simultaneous beats/i);
+  const segmented = segmentScenarioPlan(plan, { maxDuration: 7, maxBeats: 1 });
+  const first = segmented.segments[0];
+  const renderPlan = buildSegmentRenderPlan(plan, first);
+  const simultaneous = first.scenes.flatMap(scene => scene.beats).filter(beat => beat.start === 0);
+  assert.equal(first.duration, 4);
+  assert.equal(simultaneous.length, 2, "overlap cluster may exceed maxBeats but must remain atomic");
+  assert.equal(renderPlan.hasOverlaps, true);
+  assert.equal(renderPlan.characters.length, 2);
+});
+
+test("rejects overlapping beats on the same character and clusters beyond max duration", () => {
+  const sameCharacter = makePlan();
+  sameCharacter.scenes[0].beats.push({
+    id: "sara-overlap", kind: "action", characterId: "sara",
+    content: "jumps", start: 1, end: 2, duration: 1, localStart: 1
+  });
+  assert.throws(() => segmentScenarioPlan(sameCharacter, { maxDuration: 7 }), /same character/i);
+
+  const tooLong = makePlan();
+  tooLong.scenes[0].beats.push({
+    id: "ali-long", kind: "action", characterId: "ali",
+    content: "listens", start: 0, end: 8, duration: 8, localStart: 0
+  });
+  assert.throws(() => segmentScenarioPlan(tooLong, { maxDuration: 7 }), /longer than the 7s segment limit/);
 });
 
 test("validates segment limits", () => {
