@@ -65,7 +65,9 @@ export function buildPoseHandoff(previous, next, duration = 0.16) {
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Pose handoff duration must be positive.");
   const bones = [...previous.keys()].filter(name => next.has(name)).sort().map(name => {
     const from = previous.get(name).local;
-    const to = next.get(name).local;
+    const target = next.get(name).local;
+    const rotationDelta = ((target.rotation - from.rotation + 180) % 360 + 360) % 360 - 180;
+    const to = { ...target, rotation: from.rotation + rotationDelta };
     return { bone: name, from, to };
   });
   if (!bones.length) return null;
