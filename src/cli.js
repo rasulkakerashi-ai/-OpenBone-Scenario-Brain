@@ -8,11 +8,13 @@ import { inspectOpenBoneProject } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildSequenceOnProject } from "./state-machine-builder.js";
 import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
+import { segmentScenarioPlan } from "./segment-planner.js";
 
 function usage() {
   console.log("Usage:");
   console.log("  node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
   console.log("  node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b] [--ollama-url http://127.0.0.1:11434]");
+  console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--character id2=rig2.obone] [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
@@ -29,6 +31,8 @@ export function parseOptions(argv, startIndex) {
     else if (argv[i] === "--export-path" && argv[i + 1]) options.exportPath = argv[++i];
     else if (argv[i] === "--name" && argv[i + 1]) options.name = argv[++i];
     else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
+    else if (argv[i] === "--max-seconds" && argv[i + 1]) options.maxSegmentDuration = Number(argv[++i]);
+    else if (argv[i] === "--max-beats" && argv[i + 1]) options.maxSegmentBeats = Number(argv[++i]);
     else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];
     else if (argv[i] === "--ollama-url" && argv[i + 1]) options.ollamaUrl = argv[++i];
     else if (argv[i] === "--character" && argv[i + 1]) {
@@ -74,7 +78,7 @@ async function main(argv) {
     return 0;
   }
 
-  if (argv[0] === "interpret") {
+  if (argv[0] === "segment") {\n    const input = argv[1];\n    if (!input) throw new Error("Usage: node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12]");\n    const options = parseOptions(argv, 2);\n    const plan = await loadScenario(input, options.fps ?? 24, options);\n    const segmented = segmentScenarioPlan(plan, { maxDuration: options.maxSegmentDuration, maxBeats: options.maxSegmentBeats });\n    const target = options.output ?? join(dirname(input), `${basename(input, extname(input))}.segments.json`);\n    await writePlan(target, segmented);\n    console.log(`Split ${segmented.totalDuration}s into ${segmented.segmentCount} segment(s), each at most ${segmented.limits.maxDuration}s.`);\n    console.log(`Segment plan: ${target}`);\n    console.log("Planning only: no OpenBone project was modified or rendered.");\n    return 0;\n  }\n\n  if (argv[0] === "interpret") {
     const input = argv[1];
     if (!input) throw new Error("Usage: node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b]");
     const options = parseOptions(argv, 2);
