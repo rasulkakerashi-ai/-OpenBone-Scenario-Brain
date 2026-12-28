@@ -90,8 +90,11 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     if (previousBeat.characterId !== nextBeat.characterId) continue;
     const previous = byBeat.get(previousBeat.id), next = byBeat.get(nextBeat.id);
     if (!previous || !next) continue;
+    // OpenBone inspect_pose currently evaluates animations as looping; sample just before the exact duration
+    // so the end pose is not wrapped back to the first frame.
+    const endTime = Math.max(0, previous.animationDuration - (options.endEpsilon ?? 0.0001));
     const [fromText, toText] = await Promise.all([
-      client.callTool({ name: "inspect_pose", arguments: { animation: previous.animationName, time: previous.animationDuration, ...(options.bonesByCharacter?.[previousBeat.characterId] ? { bones: options.bonesByCharacter[previousBeat.characterId] } : {}) } }),
+      client.callTool({ name: "inspect_pose", arguments: { animation: previous.animationName, time: endTime, ...(options.bonesByCharacter?.[previousBeat.characterId] ? { bones: options.bonesByCharacter[previousBeat.characterId] } : {}) } }),
       client.callTool({ name: "inspect_pose", arguments: { animation: next.animationName, time: 0, ...(options.bonesByCharacter?.[nextBeat.characterId] ? { bones: options.bonesByCharacter[nextBeat.characterId] } : {}) } })
     ]);
     const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
