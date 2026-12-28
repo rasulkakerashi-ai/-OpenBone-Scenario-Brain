@@ -97,7 +97,7 @@ try {
   assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
   assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create a measured handoff after a non-neutral look pose");
   assert.ok(result.poseHandoffs.every(item => item.verified), "each generated handoff must be re-measured and verified in OpenBone");
-  assert.equal(result.rootMotionRebase.status, "applied");
+  assert.equal(result.rootMotionRebase.status, "applied", JSON.stringify(result.rootMotionRebase));
   assert.equal(result.rootMotionRebase.clonedOccurrences, result.beatsCreated);
   assert.ok(result.rootMotionRebase.verified.every(item => item.startError <= 0.15), "each occurrence must start at the previous measured root position");
   assert.equal(new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size, 2, "each character must use its own rig root-motion bone");
