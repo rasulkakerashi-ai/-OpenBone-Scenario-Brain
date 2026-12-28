@@ -90,7 +90,7 @@ test("CLI writes a long-form segmented plan without modifying an OpenBone projec
       "Dialogue: sara | I am here | 3",
       "Scene: Departure",
       "Action: sara | walks away | 4"
-    ].join("\\n"));
+    ].join("\n"));
     const cli = fileURLToPath(new URL("../src/cli.js", import.meta.url));
     const run = spawnSync(process.execPath, [cli, "segment", input, "--max-seconds", "5", "--out", output], { encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);
