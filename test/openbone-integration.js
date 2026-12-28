@@ -137,7 +137,7 @@ try {
     "Action: ci_actor | walks across the stage | 1 | 0",
     "Action: ci_friend | waves hello | 1 | 0",
     "Dialogue: ci_actor | Hello from the concurrent scene | 1 | 1",
-    "Action: ci_friend | jumps over a puddle | 1 | 1"
+    "Dialogue: ci_friend | Hello back from the other side | 1 | 1"
   ].join("\n"));
   const overlapPlan = compileScenario(overlapScenario, { fps: 24 });
   assert.equal(overlapPlan.hasOverlaps, true, "the fixture must contain simultaneous actions");
@@ -152,6 +152,9 @@ try {
   assert.equal(overlapResult.beatsCreated, 4);
   assert.equal(overlapResult.characterLayers.length, 2);
   assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
+  assert.equal(overlapResult.characterRigs.ci_actor.gazeDirection, 1, "the left speaker should look toward the right-hand dialogue partner");
+  assert.equal(overlapResult.characterRigs.ci_friend.gazeDirection, -1, "the right speaker should look toward the left-hand dialogue partner");
+  assert.deepEqual(new Set(overlapResult.generatedMotions.filter(item => item.type === "talk").map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   assert.equal(overlapResult.poseContinuity.checkedTransitions, 2, "pose continuity must compare consecutive beats within each interleaved character track");
   assert.deepEqual(new Set(overlapResult.poseContinuity.checks.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   const concurrentMachines = JSON.parse(toolText(await client.callTool({
