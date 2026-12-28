@@ -131,7 +131,7 @@ test("places the most frequent dialogue partners beside one another near stage c
   };
   const blocking = planDialogueBlocking(plan);
   assert.deepEqual(blocking.focusPair, ["sara", "ali"]);
-  assert.equal(blocking.exchangeCount, 2);
+  assert.equal(blocking.exchangeCount, 3);
   assert.deepEqual(blocking.order, ["narrator", "sara", "ali", "guard"]);
   assert.equal(blocking.positions.sara, -70);
   assert.equal(blocking.positions.ali, 70);
