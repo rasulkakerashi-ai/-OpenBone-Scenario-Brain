@@ -130,7 +130,7 @@ async function loadMapping(path) {
 
 async function writePlan(target, plan) {
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, `${JSON.stringify(plan, null, 2)}\\n`, "utf8");
+  await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
 }
 
 function parseCharacterCreateOptions(argv) {
