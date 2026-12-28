@@ -28,7 +28,7 @@ function descendantsOf(bones, rootId) {
  * Import each scenario character as a separate rig under the stage root.
  * The stage must be a normal OpenBone project; source rigs remain untouched.
  */
-export async function importCharacterRigs(client, plan, characterProjects, stageRootId, call, onMutation = () => {}) {
+export async function importCharacterRigs(client, plan, characterProjects, stageRootId, call, onMutation = () => {}, options = {}) {
   const ids = new Set(plan.characters.map(character => character.id));
   for (const id of Object.keys(characterProjects)) {
     if (!ids.has(id)) throw new Error(`Character project supplied for undeclared character "${id}".`);
@@ -40,7 +40,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
   }
 
   const result = {};
-  const count = plan.characters.length;
+  const characterOrder = options.characterOrder ?? plan.characters.map(character => character.id);\n  const count = characterOrder.length;
   for (let index = 0; index < count; index += 1) {
     const character = plan.characters[index];
     const projectPath = characterProjects[character.id];
@@ -72,7 +72,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       throw new Error(`OpenBone imported "${character.id}" but its rig root could not be identified unambiguously (found ${roots.length}).`);
     }
     const root = roots[0];
-    const x = Math.round((index - (count - 1) / 2) * 140);
+    const stageIndex = characterOrder.indexOf(character.id);\n    if (stageIndex < 0) throw new Error('Character "' + character.id + '" is missing from the stable stage order.');\n    const x = Math.round((stageIndex - (count - 1) / 2) * 140);
     await call(client, "update_bone", { bone: root.id, x });
     onMutation();
 
