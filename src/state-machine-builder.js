@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
@@ -376,12 +376,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     // callers explicitly provide dialogue recordings and per-character mouth slots.
     const dialogueLipSync = [];
     const lipSyncTasks = planNativeLipSyncPass({
-      plan, matching, dialogueAudio: options.dialogueAudio, mouthSlots: options.mouthSlots,
+      plan, matching, dialogueAudio: options.dialogueAudio, mouthSlots: options.mouthSlots, mouthMappings: options.mouthMappings,
       availableTools: available
     });
     for (const task of lipSyncTasks) {
       const soundName = "voice_" + safeName(task.beatId);
-      await call(client, "import_audio", { path: resolve(task.path), name: soundName, embed: true });
+      await call(client, "import_audio", { path: resolve(dirname(absolutePath), task.path), name: soundName, embed: true });
       mutationCount += 1;
       await call(client, "lip_sync", {
         sound: soundName, slot: task.slot, animation: task.animation,
