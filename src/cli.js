@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
@@ -37,6 +37,7 @@ async function main(argv) {
   const parsed = parseScenario(source);
   const plan = compileScenario(parsed, { fps });
   const target = output ?? join(dirname(input), `${basename(input, extname(input))}.plan.json`);
+  await mkdir(dirname(target), { recursive: true });
   await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
   console.log(`Compiled ${plan.scenes.length} scene(s), ${plan.characters.length} character(s), ${plan.duration}s total.`);
   console.log(`Plan: ${target}`);

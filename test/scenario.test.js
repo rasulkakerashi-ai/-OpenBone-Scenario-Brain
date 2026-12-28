@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 
@@ -29,6 +33,21 @@ test("supports English directives and explicit durations", () => {
   assert.equal(plan.duration, 3.5);
 });
 
+test("places multiple scenes on one continuous timeline", () => {
+  const parsed = parseScenario([
+    "Character: a | A",
+    "Scene: First",
+    "Action: a | waits | 2",
+    "Scene: Second",
+    "Action: a | walks | 3"
+  ].join("\n"));
+  const plan = compileScenario(parsed);
+  assert.equal(plan.scenes[1].start, 2);
+  assert.equal(plan.scenes[1].beats[0].localStart, 0);
+  assert.equal(plan.scenes[1].beats[0].start, 2);
+  assert.equal(plan.duration, 5);
+});
+
 test("rejects undeclared characters instead of guessing", () => {
   assert.throws(() => parseScenario("Scene: Test\nDialogue: ghost | Boo"), /must be declared/);
 });
@@ -40,4 +59,20 @@ test("rejects empty scenes", () => {
 test("rejects invalid fps", () => {
   const parsed = parseScenario("Character: a | A\nAction: a | waits");
   assert.throws(() => compileScenario(parsed, { fps: 0 }), /FPS/);
+});
+
+test("CLI creates a nested output directory and writes a JSON plan", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scenario-brain-"));
+  try {
+    const input = fileURLToPath(new URL("../examples/short-scene.txt", import.meta.url));
+    const output = join(directory, "nested", "sample.plan.json");
+    const cli = fileURLToPath(new URL("../src/cli.js", import.meta.url));
+    const run = spawnSync(process.execPath, [cli, input, "--out", output], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const plan = JSON.parse(await readFile(output, "utf8"));
+    assert.equal(plan.title, "کلید گمشده");
+    assert.equal(plan.scenes[0].beats.length, 4);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -9,15 +9,12 @@ Written scenario
       |
       v
 Scenario parser ----> validation
-      |
-      v
+      |                  |
+      v                  v
 Timed scene plan (JSON)
       |
       v
-Rig-aware action planner
-      |
-      v
-OpenBone MCP executor
+OpenBone MCP executor       [next milestone]
       |
       v
 OpenBone document (.obone)
@@ -30,7 +27,7 @@ OpenBone document (.obone)
 Exported animation
 ```
 
-OpenBone's MCP server exposes project operations, rigging, animation keys, state machines, rendering, validation and export. The executor calls those documented tools rather than writing undocumented internals into an `.obone` file.
+OpenBone's MCP server exposes project operations, rigging, animation keys, state machines, rendering, validation and export. The executor should call those documented tools rather than writing undocumented internals into an `.obone` file.
 
 ## Milestones
 
@@ -39,19 +36,19 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Preserve character names and roles.
 - Convert action and dialogue lines into ordered, timed beats.
 - Emit a versioned JSON plan.
+- Run dependency-free tests on Linux and Windows.
 
-### 0.2 — OpenBone MCP inspection (implemented)
-- Launch the official MCP server through the MCP SDK.
-- Discover available tools at runtime.
-- Open an existing project and inspect its skeleton and animations.
-- Run the OpenBone document validator.
-- Keep this command read-only.
+### 0.2 — OpenBone MCP connection
+- Start or connect to a local OpenBone MCP server.
+- Discover available tools and schemas at runtime.
+- Create/open a project without overwriting existing work.
+- Report missing assets, missing rigs and unsupported actions clearly.
 
 ### 0.3 — rig-aware animation
+- Inspect the target project's skeleton, slots, skins and animations.
 - Map scenario actions to available animation clips and bone controls.
-- Generate transitions and timing while respecting the inspected rig.
+- Generate transitions and timing while respecting the rig.
 - Never assume that a character has a bone or animation that has not been inspected.
-- Apply edits only through documented OpenBone MCP tools.
 
 ### 0.4 — visual quality gate
 - Render preview frames and GIFs.
@@ -65,7 +62,7 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 
 ## Design constraints
 
-- Keep the compiler dependency-light and low-memory.
+- Keep the compiler dependency-free and low-memory.
 - Do not require a local language model for basic parsing.
 - Add an optional model-assisted interpretation layer only after deterministic validation exists.
 - Do not create placeholder characters or claim an animation exists when only a plan was produced.
@@ -73,4 +70,4 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 
 ## OpenBone compatibility
 
-The upstream project is `UXCentury/open-bone` and is MIT-licensed. Its MCP server exposes editor operations as tools, and offers checks such as document validation, frame/GIF rendering and pose inspection. We target these public interfaces and discover tool schemas from the running server instead of hard-coding assumptions about undocumented operations.
+The upstream project is `UXCentury/open-bone` and is MIT-licensed. Its MCP server exposes editor operations as tools, and offers checks such as document validation, frame/GIF rendering and pose inspection. We will target these public interfaces and discover tool schemas from the running server instead of hard-coding assumptions about undocumented operations.

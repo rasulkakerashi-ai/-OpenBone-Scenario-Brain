@@ -46,4 +46,4 @@ Persian labels are also accepted:
 
 ## Output
 
-The compiler emits a versioned JSON plan. Each beat includes its scene-local start time, duration, character ID, role, content and kind (`action` or `dialogue`). The plan is an intermediate representation, not an OpenBone project or rendered video.
+The compiler emits a versioned JSON plan. Each beat includes its scene-local `localStart` and global `start` / `end` times, duration, character ID, role, content and kind (`action` or `dialogue`). Scenes are placed sequentially on one continuous timeline. The plan is an intermediate representation, not an OpenBone project or rendered video.

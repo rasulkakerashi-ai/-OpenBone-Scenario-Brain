@@ -4,33 +4,32 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to an automation client.
 
-## Current milestone: 0.2 — scenario compiler + MCP inspection
+## Current milestone: 0.1 — scenario compiler
 
-Implemented:
+The first milestone provides:
 - A small, explicit scenario text format (English and Persian labels).
 - Character and role declarations.
 - Action and character-dialogue beats.
 - Deterministic timing and a machine-readable animation plan.
-- A read-only OpenBone MCP inspection command: discover tools, open a project, inspect its skeleton and animations, and validate it.
 - Automated tests and Linux/Windows CI.
 
-**Important:** scenario compilation produces a plan JSON. The inspect command reads an existing `.obone` project. This milestone does not yet turn a plan into a finished animation. The next milestone is rig-aware motion generation and OpenBone MCP editing, followed by render-based quality checks.
+**Important:** this milestone produces a plan JSON file. It does not yet create a finished `.obone` animation. The next milestone is the OpenBone MCP executor, followed by rig-aware motion generation and render-based checks.
 
 ## Requirements
 
 - Node.js 20 or newer.
-- OpenBone MCP server is downloaded on first inspection via `npx`; first use needs internet access.
-- The scenario compiler itself has no runtime dependency beyond Node.js.
+- No npm dependencies for the scenario compiler.
+- OpenBone editor / MCP server will be required for the animation-execution milestone.
 
 ## Run
 
 ```bash
-npm install
 npm test
 npm run check
-node src/cli.js examples/short-scene.txt --out short-scene.plan.json
-node src/cli.js inspect path/to/character.obone
+node src/cli.js examples/short-scene.txt --out build/short-scene.plan.json
 ```
+
+The output is a JSON plan containing scenes, timed beats, character roles, actions and dialogue.
 
 ## Project principles
 
@@ -41,4 +40,4 @@ node src/cli.js inspect path/to/character.obone
 5. Every animation must be rendered and validated before it is called complete.
 6. Develop and test in Linux and Windows CI; reserve the final hands-on acceptance test for the user's Windows PC.
 
-See [architecture](docs/architecture.md), [scenario format](docs/scenario-format.md) and [MCP integration](docs/openbone-integration.md).
+See [architecture](docs/architecture.md) and [scenario format](docs/scenario-format.md).

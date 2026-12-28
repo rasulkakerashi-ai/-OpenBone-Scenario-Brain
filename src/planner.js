@@ -7,12 +7,16 @@ export function compileScenario(parsed, options = {}) {
   }
 
   const characters = new Map(parsed.characters.map(character => [character.id, character]));
+  let sceneCursor = 0;
   const scenes = parsed.scenes.map(scene => {
-    let cursor = 0;
+    const sceneStart = sceneCursor;
+    let localCursor = 0;
     const beats = scene.beats.map((beat, index) => {
       const character = characters.get(beat.characterId);
       if (!character) throw new Error(`Unknown character id "${beat.characterId}".`);
       const duration = beat.duration ?? DEFAULT_DURATION[beat.kind];
+      const start = sceneStart + localCursor;
+      const end = start + duration;
       const planned = {
         id: `${scene.id}-beat-${index + 1}`,
         kind: beat.kind,
@@ -20,14 +24,23 @@ export function compileScenario(parsed, options = {}) {
         characterName: character.name,
         characterRole: character.role,
         content: beat.content,
-        start: Number(cursor.toFixed(3)),
+        localStart: Number(localCursor.toFixed(3)),
+        start: Number(start.toFixed(3)),
         duration,
-        end: Number((cursor + duration).toFixed(3))
+        end: Number(end.toFixed(3))
       };
-      cursor += duration;
+      localCursor += duration;
       return planned;
     });
-    return { id: scene.id, title: scene.title, duration: Number(cursor.toFixed(3)), beats };
+    sceneCursor += localCursor;
+    return {
+      id: scene.id,
+      title: scene.title,
+      start: Number(sceneStart.toFixed(3)),
+      end: Number(sceneCursor.toFixed(3)),
+      duration: Number(localCursor.toFixed(3)),
+      beats
+    };
   });
 
   return {
@@ -36,7 +49,7 @@ export function compileScenario(parsed, options = {}) {
     engine: "OpenBone",
     title: parsed.title,
     fps,
-    duration: Number(scenes.reduce((sum, scene) => sum + scene.duration, 0).toFixed(3)),
+    duration: Number(sceneCursor.toFixed(3)),
     characters: parsed.characters,
     scenes,
     nextStep: "Execute this plan through the OpenBone MCP server after a compatible character rig is available."

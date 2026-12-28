@@ -1,11 +1,10 @@
 {
   "name": "openbone-scenario-brain",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "description": "A lightweight scenario compiler and animation planner for OpenBone.",
   "type": "module",
   "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test", "check": "node --check src/scenario-parser.js && node --check src/planner.js && node --check src/openbone-client.js && node --check src/cli.js" },
-  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2" },
+  "scripts": { "test": "node --test", "check": "node --check src/scenario-parser.js && node --check src/planner.js && node --check src/cli.js" },
   "license": "MIT"
 }
