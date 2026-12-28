@@ -22,7 +22,7 @@ function usage() {
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
@@ -88,7 +88,7 @@ export function parseOptions(argv, startIndex) {
       if (options.characterProjects[id]) throw new Error(`Character rig "${id}" was supplied more than once.`);
       options.characterProjects[id] = path;
     }
-    else if (argv[i] === "--ollama") options.ollama = true;
+    else if (argv[i] === "--auto-characters") options.autoCharacters = true;\n    else if (argv[i] === "--character-dir" && argv[i + 1]) options.characterOutputDir = argv[++i];\n    else if (argv[i] === "--ollama") options.ollama = true;
     else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
   }
   return options;
@@ -100,6 +100,26 @@ async function loadScenario(input, fps = 24, options = {}) {
     ? await interpretScenarioWithOllama(source, { model: options.model, baseUrl: options.ollamaUrl })
     : parseScenario(source);
   return compileScenario(parsed, { fps, autoDialogueReactions: options.autoDialogueReactions });
+}
+
+async function ensureScenarioCharacterRigs(plan, options) {
+  const projects = { ...(options.characterProjects ?? {}) };
+  if (!options.autoCharacters) return projects;
+  const outputDir = options.characterOutputDir ?? "characters";
+  await mkdir(outputDir, { recursive: true });
+  for (const character of plan.characters) {
+    if (projects[character.id]) continue;
+    const safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || "character";
+    const output = join(outputDir, `${safeId}.obone`);
+    const client = await connectOpenBone();
+    try {
+      await createProceduralCharacter(client, { name: character.name || character.id, output });
+    } finally {
+      await client.close().catch(() => {});
+    }
+    projects[character.id] = output;
+  }
+  return projects;
 }
 
 async function loadMapping(path) {
@@ -172,7 +192,7 @@ async function main(argv) {
     const mapping = await loadMapping(options.mappingPath);
     const result = await renderSegmentedSequenceOnProject(options.project, plan, {
       mapping,
-      characterProjects: options.characterProjects,
+      characterProjects,
       maxSegmentDuration: options.maxSegmentDuration ?? 20,
       maxSegmentBeats: options.maxSegmentBeats ?? 12,
       outputDir: options.outputDir,
