@@ -22,3 +22,15 @@ Optional palette flags:
 This is a more detailed flat-vector starter character, not yet a high-detail illustrated character. The design is modular so a later art-generation stage can replace individual vector parts while preserving the rig and animation names. The current template has front-facing art only; side/back views, outfit variants, facial-expression sets, and a visual editor are follow-up phases.
 
 The implementation uses only native OpenBone operations: `new_project`, `add_bone`, `add_slot`, `add_shape`, `create_animation`, `set_keys`, `validate`, and `export_file`.
+
+## Use generated characters directly in a story
+
+For a scenario whose characters do not yet have rig files, the build and segmented-render commands can create native starter rigs automatically and import them into the stage:
+
+```bash
+node src/cli.js build story.txt --project stage.obone --auto-characters --export mp4
+```
+
+By default, generated rigs are written to `characters/<character-id>.obone`. Change that folder with `--character-dir path/to/rigs`. Existing `--character id=path.obone` entries take priority, so a mixed cast can combine custom rigs with automatically generated characters. The same flags work with `render-segments`.
+
+Automatic creation requires the local OpenBone MCP server and writes new character project files before the scenario build begins. Review the generated rigs and keep backups of the stage project before rendering.
