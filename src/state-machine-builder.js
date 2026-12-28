@@ -245,7 +245,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         Object.entries(options.characterProjects).map(([id, path]) => [id, resolve(path)])
       );
       characterRigs = await importCharacterRigs(
-        client, plan, absoluteCharacterProjects, stageRoot.id, call, () => { mutationCount += 1; }
+        client, plan, absoluteCharacterProjects, stageRoot.id, call, () => { mutationCount += 1; }, { characterOrder: options.characterOrder }
       );
       animations = parseJson(await call(client, "get_document", { section: "animations" }), "imported character animations");
     }
