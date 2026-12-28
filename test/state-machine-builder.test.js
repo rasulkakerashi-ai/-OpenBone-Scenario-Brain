@@ -12,14 +12,19 @@ const plan = compileScenario(parseScenario([
 ].join("\n")));
 
 class FakeClient {
-  constructor({ failOn } = {}) {
+  constructor({ failOn, animations, bones } = {}) {
     this.calls = [];
     this.failOn = failOn;
+    this.animations = animations ?? [
+      { id: "walk-id", name: "walk", duration: 1 },
+      { id: "talk-id", name: "talk", duration: 1 }
+    ];
+    this.bones = bones ?? [];
   }
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "add_state", "simulate_state_machine", "render_gif", "undo"
+      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -28,16 +33,25 @@ class FakeClient {
       return { isError: true, content: [{ type: "text", text: "simulated failure" }] };
     }
     if (name === "get_document" && args.section === "animations") {
-      return { content: [{ type: "text", text: JSON.stringify([
-        { id: "walk-id", name: "walk", duration: 1 },
-        { id: "talk-id", name: "talk", duration: 1 }
-      ]) }] };
+      return { content: [{ type: "text", text: JSON.stringify(this.animations) }] };
     }
     if (name === "get_document" && args.section === "stateMachines") {
       return { content: [{ type: "text", text: "[]" }] };
     }
+    if (name === "get_document" && args.section === "skeleton") {
+      return { content: [{ type: "text", text: JSON.stringify({ bones: this.bones }) }] };
+    }
     if (name === "validate") {
       return { content: [{ type: "text", text: "No issues found." }] };
+    }
+    if (name === "create_animation") {
+      this.animations.push({ id: `id_${args.name}`, name: args.name, duration: args.duration, timelines: [] });
+      return { content: [{ type: "text", text: JSON.stringify({ id: `id_${args.name}` }) }] };
+    }
+    if (name === "set_keys") {
+      const animation = this.animations.find(item => item.name === args.animation);
+      animation.timelines.push({ target: args.target, id: args.id, property: args.property, keys: args.keys });
+      return { content: [{ type: "text", text: "{}" }] };
     }
     if (name === "create_state_machine") {
       return { content: [{ type: "text", text: JSON.stringify({ id: "sm1", layer: "sm1_layer1" }) }] };
@@ -61,21 +75,35 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(states[1].entry, true);
   assert.equal(states[1].onComplete, "beat_002");
   assert.equal(states[0].speed, 0.5);
+  assert.equal(result.generatedMotions.length, 0);
 });
 
-test("rejects an unmapped dialogue before changing the project", async () => {
-  const client = new FakeClient();
-  client.callTool = async ({ name, arguments: args }) => {
-    client.calls.push({ name, args });
-    if (name === "get_document" && args.section === "animations") {
-      return { content: [{ type: "text", text: JSON.stringify([{ id: "idle", name: "idle", duration: 2 }]) }] };
-    }
-    if (name === "get_document" && args.section === "stateMachines") return { content: [{ type: "text", text: "[]" }] };
-    if (name === "validate") return { content: [{ type: "text", text: "No issues found." }] };
-    return { content: [{ type: "text", text: "{}" }] };
-  };
+test("creates missing walk and speaking clips from the target rig's bones", async () => {
+  const client = new FakeClient({
+    animations: [],
+    bones: [
+      { id: "thigh-front", name: "front-thigh", rotation: -90 },
+      { id: "thigh-back", name: "back-thigh", rotation: -90 },
+      { id: "head", name: "head", rotation: 0 },
+      { id: "jaw", name: "jaw", rotation: 0 }
+    ]
+  });
+  const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "generated.gif" });
+  assert.equal(result.status, "preview-rendered");
+  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["talk", "walk"]);
+  assert.equal(client.calls.filter(call => call.name === "create_animation").length, 2);
+  assert.ok(client.calls.filter(call => call.name === "set_keys").length >= 4);
+  assert.equal(result.matching.unmatched.length, 0);
+});
+
+test("rejects an unmapped dialogue before changing the project when the rig cannot speak", async () => {
+  const client = new FakeClient({
+    animations: [{ id: "idle", name: "idle", duration: 2 }],
+    bones: [{ id: "root", name: "root" }]
+  });
   await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /not ready for execution/i);
   assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
+  assert.equal(client.calls.some(call => call.name === "create_animation"), false);
 });
 
 test("rolls back created edits when simulation fails", async () => {

@@ -4,7 +4,7 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 0.6 — local story interpretation + tested sequence pipeline
+## Current milestone: 0.7 — rig-aware procedural keyframe generation
 
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
@@ -12,12 +12,12 @@ Implemented:
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
-- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip.\n- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
 - A real OpenBone MCP integration test that creates a temporary vector rig, adds walk/talk clips, builds a scenario state machine and renders a GIF.
 
-**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Multi-character staging, long-form segmentation and MP4 export are subsequent milestones. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging, long-form segmentation and MP4 export are subsequent milestones. It refuses unmatched dialogue instead of replacing it with idle.
 
 ## Requirements
 
@@ -44,4 +44,4 @@ The `build` command modifies the selected OpenBone project by adding a new state
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
-See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options.
+See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
