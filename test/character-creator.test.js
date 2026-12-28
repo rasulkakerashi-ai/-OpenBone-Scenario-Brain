@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createProceduralCharacter } from "../src/character-creator.js";
+
+test("creates a complete native OpenBone character with editable body parts and motion", async () => {
+  const calls = [];
+  const client = {
+    async callTool({ name, arguments: args }) {
+      calls.push({ name, args });
+      if (name === "new_project") return { content: [{ type: "text", text: "{}" }] };
+      if (name === "add_bone" || name === "add_slot") return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  const result = await createProceduralCharacter(client, {
+    name: "Test Hero", output: "/tmp/test-hero.obone", preview: "/tmp/test-hero.png"
+  });
+  assert.equal(result.name, "Test Hero");
+  assert.equal(result.bones, 14);
+  assert.deepEqual(result.animations, ["Idle", "Walk"]);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 22);
+  assert.equal(calls.filter(call => call.name === "create_animation").length, 2);
+  assert.equal(calls.filter(call => call.name === "set_keys").length, 5);
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-shoe"));
+  assert.ok(calls.some(call => call.name === "validate"));
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png"));
+});
+
+test("rejects an empty character name before opening OpenBone", async () => {
+  let called = false;
+  await assert.rejects(() => createProceduralCharacter({
+    callTool: async () => { called = true; return { content: [{ type: "text", text: "{}" }] }; }
+  }, { name: "  " }), /cannot be empty/);
+  assert.equal(called, false);
+});
