@@ -129,3 +129,14 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   assert.equal(result.exportPath.endsWith("final.mp4"), true);
   assert.match(result.exportResult, /Saved/);
 });
+
+test("keeps a valid state machine and GIF when optional MP4 export fails", async () => {
+  const client = new FakeClient({ failOn: "export_file" });
+  const result = await buildSequenceWithClient(client, "character.obone", plan, {
+    previewPath: "preview.gif",
+    exportFormat: "mp4"
+  });
+  assert.equal(result.status, "preview-rendered");
+  assert.match(result.exportError, /simulated failure/);
+  assert.equal(client.calls.some(call => call.name === "undo"), false);
+});
