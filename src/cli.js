@@ -3,12 +3,22 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
+import { inspectOpenBoneProject } from "./openbone-client.js";
 
 function usage() {
-  console.log("Usage: node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
+  console.log("Usage:");
+  console.log("  node src/cli.js <scenario.txt> [--out plan.json] [--fps 24]");
+  console.log("  node src/cli.js inspect <project.obone>");
 }
 
 async function main(argv) {
+  if (argv[0] === "inspect") {
+    if (!argv[1]) throw new Error("Usage: node src/cli.js inspect <project.obone>");
+    const report = await inspectOpenBoneProject(argv[1]);
+    console.log(JSON.stringify(report, null, 2));
+    return 0;
+  }
+
   const input = argv[0];
   if (!input || input === "--help" || input === "-h") {
     usage();
