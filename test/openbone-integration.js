@@ -331,7 +331,15 @@ try {
   assert.ok(longStoryResult.segmentDetails.every(item => item.duration === 10 && item.gifBytes > 100 && item.mp4Bytes > 1000));
   const longStoryVideo = await stat(longStoryResult.finalVideoPath);
   assert.ok(longStoryVideo.size > 10000, "the one-minute OpenBone render must be a substantial MP4 file");
-  longStorySummary = { status: longStoryResult.status, sourceSeconds: longStoryResult.totalDuration, renderedSeconds: longStoryResult.renderedDuration, segments: longStoryResult.segmentCount, bytes: longStoryVideo.size };
+  const longStoryProbe = spawnSync(process.platform === "win32" ? "ffprobe.exe" : "ffprobe", [
+    "-v", "error", "-show_entries", "format=duration",
+    "-of", "default=noprint_wrappers=1:nokey=1", longStoryResult.finalVideoPath
+  ], { encoding: "utf8", windowsHide: true });
+  assert.equal(longStoryProbe.status, 0, longStoryProbe.stderr || "ffprobe should inspect the one-minute MP4");
+  const actualVideoSeconds = Number(longStoryProbe.stdout.trim());
+  assert.ok(Number.isFinite(actualVideoSeconds) && Math.abs(actualVideoSeconds - 60) < 0.25,
+    `the joined MP4 must be 60 seconds; ffprobe reported ${actualVideoSeconds}`);
+  longStorySummary = { status: longStoryResult.status, sourceSeconds: longStoryResult.totalDuration, renderedSeconds: longStoryResult.renderedDuration, actualVideoSeconds, segments: longStoryResult.segmentCount, bytes: longStoryVideo.size };
   if (process.env.GITHUB_WORKSPACE) {
     await copyFile(longStoryResult.finalVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-60s-story.mp4"));
     await copyFile(longStoryResult.manifestPath, join(process.env.GITHUB_WORKSPACE, "openbone-60s-story-manifest.json"));
