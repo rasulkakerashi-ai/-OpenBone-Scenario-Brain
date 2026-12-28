@@ -214,7 +214,7 @@ test("does not fake a get-up action with Bandit02 idle", () => {
   const parsed = parseScenario([
     "Character: bandit | Bandit 02",
     "Action: bandit | gets back up and waits quietly"
-  ].join("\\n"));
+  ].join("\n"));
   const result = matchPlanToAnimations(compileScenario(parsed), [
     { id: "anim_bandit_idle", name: "Idle", duration: 2 },
     { id: "anim_bandit_fall", name: "FallDown", duration: 2 / 3 }
