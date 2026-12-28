@@ -34,7 +34,7 @@ test("builds a wave only when an arm bone is identifiable", () => {
   assert.equal(motion.type, "wave");
   assert.ok(motion.timelines.some(item => item.boneId === "arm-front"));
   assert.equal(motion.timelines.some(item => item.boneId === "arm-back"), false, "a wave should animate one arm, not both");
-  assert.equal(buildProceduralMotion({ kind: "action", content: "waves hello" }, [{ id: "root", name: "root" }]), null);
+  assert.throws(() => buildProceduralMotion({ kind: "action", content: "waves hello" }, [{ id: "root", name: "root" }]), /Wave requires a recognizable arm/);
 });
 
 test("does not invent a motion for unsupported actions or unknown skeletons", () => {

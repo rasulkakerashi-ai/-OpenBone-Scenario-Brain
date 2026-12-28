@@ -64,7 +64,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   }
   const layerName = "Scenario";
   let mutationCount = 0;
-  const generatedMotions = [];
+  const generatedMotions = [];\n  const generationFailures = [];
   const generatedByType = new Map();
 
   try {
@@ -80,7 +80,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         let motion;
         try {
           motion = buildProceduralMotion(beat, bones, plan.title);
-        } catch {
+        } catch (error) {
+          generationFailures.push(`${beat.id}: ${error.message}`);
           motion = null;
         }
         if (!motion || generatedByType.has(motion.type)) continue;
@@ -122,7 +123,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
     if (!matching.readyForExecution) {
       const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
-      throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}`);
+      const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
+      throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
     }
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
