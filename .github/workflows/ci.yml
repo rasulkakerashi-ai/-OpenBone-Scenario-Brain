@@ -1,5 +1,9 @@
 name: Scenario Brain CI
 
+concurrency:
+  group: scenario-brain-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, "work/**"]
