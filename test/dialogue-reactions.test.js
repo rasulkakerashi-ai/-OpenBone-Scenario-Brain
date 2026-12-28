@@ -7,13 +7,14 @@ const speaker = { id: "scene-1-beat-1", kind: "dialogue", characterId: "sara", s
 
 test("creates a listener beat with matching timing and role metadata", () => {
   const reactions = createDialogueReactions({ sceneId: "scene-1", characters, beats: [speaker, { id: "scene-1-beat-2", kind: "dialogue", characterId: "ali", start: 3, end: 4, localStart: 3, duration: 1 }] });
-  assert.equal(reactions.length, 1);
+  assert.equal(reactions.length, 2);
   assert.deepEqual(reactions[0], {
     id: "scene-1-reaction-scene-1-beat-1", kind: "action", characterId: "ali",
     characterName: "Ali", characterRole: "careful", content: "listens attentively",
     localStart: 0, start: 0, duration: 2, end: 2, generated: true,
     reactionForBeatId: "scene-1-beat-1"
   });
+  assert.equal(reactions[1].characterId, "sara");
 });
 
 test("skips reactions when the listener is busy or the cast is larger than two", () => {
