@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
+import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
 
 function parseJson(value, label) {
   try {
@@ -37,7 +38,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
     "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo",
-    ...(options.exportFormat ? ["export_file"] : [])
+    ...(options.exportFormat ? ["export_file"] : []),
+    ...(options.characterProjects ? ["import_data", "update_bone"] : [])
   ];
   for (const name of required) {
     if (!available.has(name)) throw new Error(`OpenBone MCP is missing required tool: ${name}`);
@@ -73,9 +75,21 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const generatedMotions = [];
   const generationFailures = [];
   const generatedByType = new Map();
+  let characterRigs = null;
 
   try {
-    let matching = matchPlanToAnimations(plan, animations, options.mapping ?? {});
+    if (options.characterProjects) {
+      const stageRoot = bones.find(bone => bone.parent === null);
+      if (!stageRoot) throw new Error("The stage project needs a root bone before character rigs can be imported.");
+      characterRigs = await importCharacterRigs(
+        client, plan, options.characterProjects, stageRoot.id, call, () => { mutationCount += 1; }
+      );
+      animations = parseJson(await call(client, "get_document", { section: "animations" }), "imported character animations");
+    }
+    const rematch = () => characterRigs
+      ? matchPlanByCharacter(plan, animations, characterRigs, options.mapping ?? {})
+      : matchPlanToAnimations(plan, animations, options.mapping ?? {});
+    let matching = rematch();
     if (matching.unmatched.length) {
       const flatBeats = plan.scenes.flatMap(scene => scene.beats);
       for (const unmatched of matching.unmatched) {
@@ -86,15 +100,19 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
         let motion;
         try {
-          motion = buildProceduralMotion(beat, bones, plan.title);
+          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
+          motion = buildProceduralMotion(beat, motionBones, plan.title);
         } catch (error) {
           generationFailures.push(`${beat.id}: ${error.message}`);
           motion = null;
         }
-        if (!motion || generatedByType.has(motion.type)) continue;
+        const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}`;
+        if (!motion || generatedByType.has(motionKey)) continue;
 
         const existingNames = new Set(animations.map(animation => animation.name));
-        const baseMotionName = motion.name;
+        const baseMotionName = characterRigs
+          ? `${safeName(beat.characterId)}_${motion.name}`
+          : motion.name;
         let motionName = baseMotionName;
         let motionSuffix = 2;
         while (existingNames.has(motionName)) motionName = `${baseMotionName}_${motionSuffix++}`;
@@ -113,7 +131,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           });
           mutationCount += 1;
         }
-        generatedByType.set(motion.type, motion.name);
+        generatedByType.set(motionKey, motion.name);
         generatedMotions.push({
           type: motion.type,
           animation: motion.name,
@@ -124,7 +142,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
       if (generatedMotions.length) {
         animations = parseJson(await call(client, "get_document", { section: "animations" }), "generated animations");
-        matching = matchPlanToAnimations(plan, animations, options.mapping ?? {});
+        matching = rematch();
       }
     }
 
@@ -236,7 +254,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       ...(exportError ? { exportError } : {}),
       simulationLog,
       matching,
-      generatedMotions
+      generatedMotions,
+      ...(characterRigs ? {
+        characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
+          rootName: rig.rootName, x: rig.x, bones: rig.bones.length, importedAnimations: rig.importedAnimations.length
+        }]))
+      } : {})
     };
   } catch (error) {
     const rollbackErrors = [];
