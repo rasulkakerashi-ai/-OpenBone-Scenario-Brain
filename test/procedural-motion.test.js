@@ -129,3 +129,23 @@ test("builds a readable surprise reaction using both arms and a backward torso r
   assert.equal(motion.timelines.find(track => track.boneId === "torso").keys[1].value, -7);
   assert.throws(() => buildProceduralMotion(beat, [{ id: "head", name: "head" }]), /Surprise requires a recognizable torso bone/);
 });
+
+
+test("builds a one-sided reach gesture with an optional partner-directed gaze", () => {
+  const beat = { kind: "action", content: "reaches toward the other character" };
+  assert.equal(inferMotionType(beat), "reach");
+  const motion = buildProceduralMotion(beat, bones, "Conversation", { gazeDirection: 1 });
+  assert.equal(motion.type, "reach");
+  assert.ok(motion.duration > 1);
+  assert.ok(motion.timelines.some(track => track.boneId === "arm-front"));
+  assert.equal(motion.timelines.some(track => track.boneId === "arm-back"), false);
+  assert.equal(motion.timelines.find(track => track.boneId === "head").keys.at(-1).value, 4.8);
+  assert.throws(
+    () => buildProceduralMotion(beat, [{ id: "root", name: "root" }]),
+    /Reaching requires a recognizable arm/
+  );
+});
+
+test("recognizes Persian reach phrasing", () => {
+  assert.equal(inferMotionType({ kind: "action", content: "سارا دستش را به سمت علی دراز می‌کند" }), "reach");
+});
