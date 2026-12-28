@@ -22,7 +22,7 @@ test("imports separate character rigs and preserves character-specific clip owne
     const bones = [{ id: "stage-root", name: "root", parent: null }];
     const imported = [];
     const calls = [];
-    const call = async (name, args) => {
+    const call = async (_client, name, args) => {
       calls.push({ name, args });
       if (name === "get_document") return JSON.stringify({ bones });
       if (name === "import_data") {
