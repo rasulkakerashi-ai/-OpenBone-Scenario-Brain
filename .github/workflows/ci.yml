@@ -102,6 +102,8 @@ jobs:
             openbone-60s-story.mp4
             openbone-60s-story-manifest.json
             openbone-60s-story-segment-001.gif
+            openbone-dialogue-audio-preview.gif
+            openbone-dialogue-audio.mp4
             docs/openbone-tool-catalog.md
             docs/openbone-tool-catalog.json
           if-no-files-found: ignore
@@ -131,4 +133,6 @@ jobs:
             openbone-60s-story.mp4
             openbone-60s-story-manifest.json
             openbone-60s-story-segment-001.gif
+            openbone-dialogue-audio-preview.gif
+            openbone-dialogue-audio.mp4
           if-no-files-found: ignore
