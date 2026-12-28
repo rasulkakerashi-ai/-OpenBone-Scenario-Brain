@@ -3,7 +3,7 @@
 The executor can create deterministic, editable helper animations when the target rig has no matching clip. This is not a generative video model: it creates OpenBone keyframes from the rig's existing bone names and setup-pose values.
 
 First-pass supported actions:
-- Walk and run: alternating thigh/shin and arm motion, with optional torso/head counter-motion, hip bounce and forward travel through the hip bone. Phrases such as "walks in place" suppress forward travel.
+- Walk and run: alternating thigh/shin and arm motion, with optional torso/head counter-motion, hip bounce and forward travel through the hip bone. Phrases such as "walks in place" suppress forward travel.\n- Approach and retreat: a walk-cycle variant with a root-translation path toward or away from the partner; callers may set `travelDirection` from the stage layout. This is linear root motion, not collision-aware navigation.
 - Jump: crouch, take-off, airborne pose and landing keys.
 - Wave: upper-arm, forearm and hand keys.
 - Dialogue: a speaking gesture using jaw/head/torso bones. This is not phoneme-accurate lip sync.
