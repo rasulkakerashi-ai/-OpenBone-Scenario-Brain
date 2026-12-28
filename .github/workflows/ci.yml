@@ -58,6 +58,8 @@ jobs:
           path: |
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
+            openbone-segmented-story.mp4
+            openbone-segment-001.gif
           if-no-files-found: ignore
 
   openbone-integration-windows:
