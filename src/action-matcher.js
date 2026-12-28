@@ -1,0 +1,117 @@
+const ACTION_RULES = [
+  { keys: ["walk", "walking", "walks", "راه می‌رود", "راه میره", "قدم می‌زند", "قدم می‌زند"], clips: ["walk"] },
+  { keys: ["run", "running", "runs", "می‌دود", "دویدن"], clips: ["run"] },
+  { keys: ["jump", "jumping", "jumps", "می‌پرد", "پرش"], clips: ["jump"] },
+  { keys: ["wave", "waving", "waves", "دست تکان", "سلام می‌کند"], clips: ["wave"] },
+  { keys: ["sit", "sits", "sitting", "می‌نشیند"], clips: ["sit"] },
+  { keys: ["stand", "stands", "standing", "می‌ایستد"], clips: ["stand", "idle"] },
+  { keys: ["turn", "turns", "turning", "می‌چرخد"], clips: ["turn"] },
+  { keys: ["look", "looks", "looking", "نگاه می‌کند", "نگاه می‌کند"], clips: ["look", "search"] },
+  { keys: ["kneel", "kneels", "kneeling", "زانو می‌زند"], clips: ["kneel"] },
+  { keys: ["point", "points", "pointing", "اشاره می‌کند"], clips: ["point"] },
+  { keys: ["pick", "picks", "pick up", "برمی‌دارد"], clips: ["pick", "grab"] },
+  { keys: ["fall", "falls", "falling", "می‌افتد"], clips: ["fall"] },
+  { keys: ["dance", "dances", "dancing", "می‌رقصد"], clips: ["dance"] }
+];
+
+function normalize(value) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[\u064A]/gu, "ی")
+    .replace(/[\u0643]/gu, "ک")
+    .replace(/[\u0640]/gu, "")
+    .replace(/[_-]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function findClip(name, animations) {
+  const wanted = normalize(name);
+  return animations.find(animation => normalize(animation.name) === wanted)
+    ?? animations.find(animation => normalize(animation.name).includes(wanted));
+}
+
+function inferClip(beat, animations) {
+  const content = normalize(beat.content);
+  const rules = beat.kind === "dialogue"
+    ? [{ keys: ["گفت", "صحبت", "دیالوگ", "talk", "speak", "speaking", "dialogue"], clips: ["talk", "speak", "dialogue", "speech"] }]
+    : ACTION_RULES;
+
+  for (const rule of rules) {
+    if (rule.keys.some(key => content.includes(normalize(key)))) {
+      for (const clipName of rule.clips) {
+        const clip = findClip(clipName, animations);
+        if (clip) return { clip, reason: `matched action keyword: ${clipName}` };
+      }
+    }
+  }
+
+  const words = content.split(/\s+/u).filter(word => word.length >= 4);
+  const candidate = animations.find(animation => {
+    const clipWords = normalize(animation.name).split(/\s+/u);
+    return words.some(word => clipWords.includes(word));
+  });
+  return candidate ? { clip: candidate, reason: "matched a shared action word" } : null;
+}
+
+export function matchPlanToAnimations(plan, animations, customMap = {}) {
+  if (!Array.isArray(animations)) throw new Error("OpenBone animations must be an array.");
+  const matches = [];
+  const unmatched = [];
+
+  for (const scene of plan.scenes) {
+    for (const beat of scene.beats) {
+      const explicit = customMap[beat.id] ?? customMap[beat.content] ?? customMap[beat.kind];
+      let result = null;
+      if (typeof explicit === "string") {
+        const clip = findClip(explicit, animations);
+        if (clip) result = { clip, reason: "explicit mapping" };
+        else unmatched.push({ beatId: beat.id, character: beat.characterName, content: beat.content, reason: `mapped clip "${explicit}" does not exist in this project` });
+      } else {
+        result = inferClip(beat, animations);
+      }
+
+      if (result) {
+        matches.push({
+          beatId: beat.id,
+          characterId: beat.characterId,
+          characterName: beat.characterName,
+          kind: beat.kind,
+          content: beat.content,
+          animationId: result.clip.id,
+          animationName: result.clip.name,
+          animationDuration: result.clip.duration ?? 0,
+          reason: result.reason
+        });
+      } else if (!unmatched.some(item => item.beatId === beat.id)) {
+        unmatched.push({
+          beatId: beat.id,
+          character: beat.characterName,
+          content: beat.content,
+          reason: beat.kind === "dialogue"
+            ? "no speaking/talking animation found; dialogue is not replaced with idle"
+            : "no matching animation clip found; add an explicit mapping"
+        });
+      }
+    }
+  }
+
+  const characterIds = [...new Set(plan.characters.map(character => character.id))];
+  const limitations = [];
+  if (characterIds.length !== 1) {
+    limitations.push("This executor milestone supports one character rig per scene plan; multi-character scene composition is not enabled yet.");
+  }
+  if (unmatched.length) {
+    limitations.push("Every beat must map to a real animation clip before execution; unmatched beats are never silently skipped.");
+  }
+
+  return {
+    matchVersion: 1,
+    readyForExecution: unmatched.length === 0 && characterIds.length === 1,
+    characterCount: characterIds.length,
+    matches,
+    unmatched,
+    limitations
+  };
+}
