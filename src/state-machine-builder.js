@@ -4,7 +4,7 @@ import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
 import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
-import { measureAdjacentPoseContinuity } from "./pose-continuity.js";
+import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 
 function parseJson(value, label) {
   try {
@@ -203,12 +203,28 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           mutationCount += 1;
         }
       }
+      const handoffBones = handoff.bones.map(item => item.bone);
+      const handoffEndTime = Math.max(0, handoff.duration - 0.0001);
+      const [handoffStartText, handoffEndText] = await Promise.all([
+        client.callTool({ name: "inspect_pose", arguments: { animation: animationName, time: 0, bones: handoffBones } }),
+        client.callTool({ name: "inspect_pose", arguments: { animation: animationName, time: handoffEndTime, bones: handoffBones } })
+      ]);
+      const verification = verifyPoseHandoff(
+        normalizePoseSnapshot(toolText(handoffStartText)),
+        normalizePoseSnapshot(toolText(handoffEndText)),
+        handoff
+      );
+      if (!verification.valid) {
+        throw new Error(`OpenBone pose handoff "${animationName}" failed its measured start/end verification.`);
+      }
       const record = {
         fromBeatId: check.fromBeatId,
         toBeatId: check.toBeatId,
         animationName,
         duration: handoff.duration,
-        bones: handoff.bones.length
+        bones: handoff.bones.length,
+        verified: verification.valid,
+        verificationMaxError: Math.max(verification.maxStartError, verification.maxEndError)
       };
       handoffByBeat.set(check.fromBeatId, record);
       generatedPoseHandoffs.push(record);
