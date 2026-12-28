@@ -135,7 +135,7 @@ async function main(argv) {
     if (!input) throw new Error("Usage: node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone");
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
-    const plan = await loadScenario(input, options.fps ?? 24, { ...options, autoDialogueReactions: false });
+    const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
     const result = await renderSegmentedSequenceOnProject(options.project, plan, {
       mapping,
