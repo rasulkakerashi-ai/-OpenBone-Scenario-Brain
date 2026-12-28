@@ -18,8 +18,9 @@ Implemented:
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
 - A real OpenBone MCP integration test that creates a temporary vector rig, generates walk/talk/jump/wave/look/run/turn motions, builds a seven-beat state machine and renders a GIF on Linux and Windows.
+- Optional multi-character builds: import one existing `.obone` rig per scenario character into a stage project, keep imported clips scoped to their owner, space the rigs across the stage, and generate missing motions against that character's own bones.
 
-**Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Multi-character staging and long-form segmentation are subsequent milestones. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 
 ## Requirements
 
@@ -40,10 +41,10 @@ node src/cli.js examples/short-scene.txt --out short-scene.plan.json
 node src/cli.js interpret story.txt --model qwen2.5:3b
 node src/cli.js inspect path/to/character.obone
 node src/cli.js prepare story.txt --project path/to/character.obone --ollama
-node src/cli.js build story.txt --project path/to/character.obone --ollama --export mp4
+node src/cli.js build story.txt --project path/to/stage.obone --character sara=path/to/sara.obone --character ali=path/to/ali.obone --ollama --export mp4
 ```
 
-The `build` command modifies the selected OpenBone project by adding generated helper animations when needed and a new state machine. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` for a video file. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
+The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, adding generated helper animations when needed and creating a new state machine. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` for a video file. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
