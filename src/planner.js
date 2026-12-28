@@ -42,12 +42,28 @@ export function compileScenario(parsed, options = {}) {
       return planned;
     });
     sceneCursor += localCursor;
+    const tracks = parsed.characters
+      .map(character => {
+        const trackBeats = beats
+          .filter(beat => beat.characterId === character.id)
+          .sort((a, b) => a.start - b.start || a.end - b.end);
+        if (!trackBeats.length) return null;
+        return {
+          characterId: character.id,
+          characterName: character.name,
+          start: trackBeats[0].start,
+          end: Math.max(...trackBeats.map(beat => beat.end)),
+          beats: trackBeats
+        };
+      })
+      .filter(Boolean);
     return {
       id: scene.id,
       title: scene.title,
       start: Number(sceneStart.toFixed(3)),
       end: Number(sceneCursor.toFixed(3)),
       duration: Number(localCursor.toFixed(3)),
+      tracks,
       beats
     };
   });
