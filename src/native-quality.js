@@ -1,7 +1,7 @@
 import { inferMotionType } from "./procedural-motion.js";
 
 const LOCOMOTION = new Set(["walk", "run", "approach", "retreat"]);
-const FOOT_TARGET = /(?:^|[ _-])(?:foot|feet|ankle|paw)(?:[ _-]?(?:ik|target))?$|^(?:ik|target)[ _-]?(?:foot|feet|ankle|paw)(?:$|[ _-])/iu;
+const FOOT_TARGET = /(?:^|[ _-])(?:foot|feet|ankle|paw)(?:[ _-]?(?:ik|target))?(?:[ _-]?(?:l|r|left|right))?$|^(?:ik|target)[ _-]?(?:foot|feet|ankle|paw)(?:[ _-]?(?:l|r|left|right))?(?:$|[ _-])/iu;
 
 /**
  * Build a conservative plan for OpenBone's native lock_feet tool.
