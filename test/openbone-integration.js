@@ -9,8 +9,38 @@ import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 
+
+function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
+  const sampleCount = Math.floor(duration * sampleRate);
+  const dataBytes = sampleCount * 2;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + dataBytes, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < sampleCount; i += 1) {
+    const envelope = Math.min(1, i / 320, (sampleCount - i) / 320);
+    const sample = Math.round(Math.sin(2 * Math.PI * frequency * i / sampleRate) * 1800 * envelope);
+    wav.writeInt16LE(sample, 44 + i * 2);
+  }
+  return wav;
+}
+
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
 const projectPath = join(directory, "ci-character.obone");
+const audioStagePath = join(directory, "ci-audio-stage.obone");
+const audioPreviewPath = join(directory, "ci-audio-preview.gif");
+const audioVideoPath = join(directory, "ci-audio-preview.mp4");
+const audioWavPath = join(directory, "ci-dialogue.wav");
 const friendPath = join(directory, "ci-friend.obone");
 const stagePath = join(directory, "ci-stage.obone");
 const previewPath = join(directory, "ci-preview.gif");
@@ -37,6 +67,13 @@ try {
     ["add_shape", { slot: "torso", shape: "rect", width: 36, height: 72, fill: "#55aadd" }],
     ["add_bone", { name: "head", parent: "torso", length: 24, x: 0, y: 42 }],
     ["add_slot", { name: "head", bone: "head" }],
+    ["add_slot", { name: "Mouth", bone: "head" }],
+    ["add_shape", { slot: "Mouth", name: "mouth_rest", shape: "ellipse", width: 6, height: 2, x: 0, y: -10, fill: "#222222", activate: true }],
+    ["add_shape", { slot: "Mouth", name: "mouth_closed", shape: "ellipse", width: 7, height: 1, x: 0, y: -10, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_small", shape: "ellipse", width: 5, height: 3, x: 0, y: -10, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_open", shape: "ellipse", width: 7, height: 6, x: 0, y: -10, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_wide", shape: "ellipse", width: 9, height: 4, x: 0, y: -10, fill: "#222222", activate: false }],
+    ["add_shape", { slot: "Mouth", name: "mouth_round", shape: "ellipse", width: 6, height: 6, x: 0, y: -10, fill: "#222222", activate: false }],,
     ["add_shape", { slot: "head", shape: "ellipse", width: 26, height: 26, fill: "#f0c090" }],
     ["add_bone", { name: "jaw", parent: "head", length: 8, x: 0, y: -8 }],
     ["add_bone", { name: "front-thigh", parent: "torso", length: 32, x: -10, y: -34, rotation: -90 }],
@@ -125,6 +162,60 @@ try {
     ? join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.mp4")
     : null;
   if (mp4ArtifactPath) await copyFile(videoPath, mp4ArtifactPath);
+
+
+  // Exercise the real OpenBone WAV analyser and animation audio track on a
+  // temporary mouth rig. The fixture tone is only a CI signal, not story audio.
+  await writeFile(audioWavPath, makeWavTone());
+  const audioStage = JSON.parse(toolText(await client.callTool({
+    name: "new_project",
+    arguments: { name: "Scenario Brain Dialogue Audio Stage", path: audioStagePath, width: 480, height: 240 }
+  })));
+  assert.ok(audioStage.rootBone, "OpenBone should create the stage for the dialogue audio test");
+  const audioScenario = parseScenario([
+    "Character: ci_actor | Test actor | integration fixture",
+    "Scene: Native WAV dialogue",
+    "Dialogue: ci_actor | Hello from native OpenBone lip sync | 1.5"
+  ].join("\n"));
+  const audioPlan = compileScenario(audioScenario, { fps: 24 });
+  const audioBeat = audioPlan.scenes.flatMap(scene => scene.beats).find(beat => beat.kind === "dialogue");
+  const audioResult = await buildSequenceWithClient(client, audioStagePath, audioPlan, {
+    characterProjects: { ci_actor: projectPath },
+    previewPath: audioPreviewPath,
+    dialogueAudio: { [audioBeat.id]: audioWavPath },
+    mouthSlots: { ci_actor: "Mouth" },
+    mouthMappings: {
+      ci_actor: {
+        rest: "mouth_rest", closed: "mouth_closed", small: "mouth_small",
+        open: "mouth_open", wide: "mouth_wide", round: "mouth_round"
+      }
+    },
+    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: audioVideoPath } : {})
+  });
+  assert.equal(audioResult.status, "preview-rendered");
+  assert.equal(audioResult.dialogueLipSync.length, 1);
+  assert.equal(audioResult.dialogueLipSync[0].status, "applied");
+  const audioTrack = audioResult.dialogueAudioTracks.find(item => item.beatId === audioBeat.id);
+  assert.equal(audioTrack.status, "applied");
+  assert.equal(audioTrack.lipSync, true);
+  const audioPreviewInfo = await stat(audioPreviewPath);
+  assert.ok(audioPreviewInfo.size > 100, "OpenBone should render the WAV lip-sync preview");
+  let audioStreamVerified = false;
+  if (canExportMp4) {
+    assert.ok(audioResult.exportResult, audioResult.exportError ?? "OpenBone should export the dialogue audio MP4");
+    const probe = spawnSync(process.platform === "win32" ? "ffprobe.exe" : "ffprobe", [
+      "-v", "error", "-select_streams", "a:0",
+      "-show_entries", "stream=codec_type",
+      "-of", "default=noprint_wrappers=1:nokey=1", audioVideoPath
+    ], { encoding: "utf8", windowsHide: true });
+    assert.equal(probe.status, 0, probe.stderr || "ffprobe should inspect the dialogue MP4");
+    assert.equal(probe.stdout.trim(), "audio", "the exported MP4 must contain a real audio stream");
+    audioStreamVerified = true;
+  }
+  if (process.env.GITHUB_WORKSPACE) {
+    await copyFile(audioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio-preview.gif"));
+    if (audioStreamVerified) await copyFile(audioVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio.mp4"));
+  }
 
   // Two independent character tracks start together, then continue with their
   // own second beat. This proves native OpenBone layer playback, not just plan data.
@@ -284,6 +375,7 @@ try {
     rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0, distinctRigRoots: new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size },
     poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
+    nativeDialogueAudio: { status: audioTrack.status, lipSync: audioTrack.lipSync, audioStreamVerified },
     concurrentRender: {
       status: overlapResult.concurrent ? "passed" : "failed",
       characterLayers: overlapResult.characterLayers.length,
