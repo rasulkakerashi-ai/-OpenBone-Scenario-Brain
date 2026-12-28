@@ -67,6 +67,8 @@ jobs:
           BRANCH="${{ github.head_ref || github.ref_name }}"
           mkdir -p "$RUNNER_TEMP/openbone-catalog"
           cp docs/openbone-tool-catalog.md docs/openbone-tool-catalog.json "$RUNNER_TEMP/openbone-catalog/"
+          # The live catalog generator rewrites tracked files; restore those files before switching to the latest branch head.
+          git restore --worktree -- docs/openbone-tool-catalog.md docs/openbone-tool-catalog.json
           git fetch origin "$BRANCH"
           git checkout -B "$BRANCH" FETCH_HEAD
           mkdir -p docs
