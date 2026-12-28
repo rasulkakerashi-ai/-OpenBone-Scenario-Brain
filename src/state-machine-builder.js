@@ -222,7 +222,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   let animations = parseJson(animationsText, "animations");
   const existingMachines = parseJson(stateMachinesText, "state machines");
   const skeleton = parseJson(skeletonText, "skeleton");
-  const bones = Array.isArray(skeleton) ? skeleton : skeleton.bones;
+  let bones = Array.isArray(skeleton) ? skeleton : skeleton.bones;
   const baseName = options.name ?? `${safeName(plan.title)}_sequence`;
   let machineName = baseName;
   let suffix = 2;
@@ -252,6 +252,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         client, plan, absoluteCharacterProjects, stageRoot.id, call, () => { mutationCount += 1; }, { characterOrder: options.characterOrder }
       );
       animations = parseJson(await call(client, "get_document", { section: "animations" }), "imported character animations");
+      const importedSkeleton = parseJson(await call(client, "get_document", { section: "skeleton" }), "imported character skeleton");
+      bones = Array.isArray(importedSkeleton) ? importedSkeleton : importedSkeleton.bones;
     }
     const rematch = () => characterRigs
       ? matchPlanByCharacter(plan, animations, characterRigs, options.mapping ?? {})
