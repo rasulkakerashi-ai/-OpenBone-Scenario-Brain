@@ -45,3 +45,12 @@ test("selects root motion only inside the requested character rig", () => {
   ], ["hip"], ["friend-hip"]);
   assert.equal(result.id, "friend-hip");
 });
+
+
+test("recognizes OpenBone collision-renamed root bones without a separator", () => {
+  const result = findRootMotionBone([
+    { id: "friend-root", name: "ScenarioRig2" },
+    { id: "friend-hip", name: "hip2" }
+  ], ["ScenarioRig2", "hip2"], ["friend-root", "friend-hip"]);
+  assert.equal(result.id, "friend-hip");
+});
