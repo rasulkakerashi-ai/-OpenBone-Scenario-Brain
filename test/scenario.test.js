@@ -63,6 +63,9 @@ test("schedules overlapping actions and dialogue at explicit scene-local times",
   assert.equal(plan.scheduling, "scene-local-overlap");
   assert.deepEqual(plan.scenes[0].beats.map(beat => [beat.start, beat.end]), [[0, 4], [1, 3], [4, 5]]);
   assert.equal(plan.duration, 5);
+  assert.deepEqual(plan.scenes[0].tracks.map(track => track.characterId), ["sara", "ali"]);
+  assert.deepEqual(plan.scenes[0].tracks[0].beats.map(beat => beat.id), ["scene-1-beat-1"]);
+  assert.deepEqual(plan.scenes[0].tracks[1].beats.map(beat => beat.id), ["scene-1-beat-2", "scene-1-beat-3"]);
 });
 
 test("keeps implicit beats sequential after the furthest scheduled end", () => {
