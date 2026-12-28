@@ -7,14 +7,16 @@ const plan = {
     { id: "s1-dialogue", kind: "dialogue", characterId: "sara" },
     { id: "s1-action", kind: "action", characterId: "sara" },
     { id: "s1-other", kind: "dialogue", characterId: "ali" },
-    { id: "s1-mp3", kind: "dialogue", characterId: "sara" }
+    { id: "s1-mp3", kind: "dialogue", characterId: "sara" },
+    { id: "s1-bad", kind: "dialogue", characterId: "ali" }
   ] }]
 };
 const matching = { matches: [
   { beatId: "s1-dialogue", animationName: "occ_s1_dialogue_speak" },
   { beatId: "s1-action", animationName: "occ_s1_action_walk" },
   { beatId: "s1-other", animationName: "talk" },
-  { beatId: "s1-mp3", animationName: "occ_s1_mp3_speak" }
+  { beatId: "s1-mp3", animationName: "occ_s1_mp3_speak" },
+  { beatId: "s1-bad", animationName: "occ_s1_bad_speak" }
 ] };
 const availableTools = new Set(["import_audio", "lip_sync"]);
 
@@ -66,7 +68,7 @@ test("plans dialogue audio playback independently from WAV lip-sync and mouth sl
       "s1-other": "voices/ali.ogg",
       "s1-action": "voices/not-dialogue.wav",
       "missing": "voices/missing.wav",
-      "bad": "voices/no-audio.txt"
+      "s1-bad": "voices/no-audio.txt"
     }
   });
   assert.deepEqual(result.tasks, [
@@ -75,5 +77,5 @@ test("plans dialogue audio playback independently from WAV lip-sync and mouth sl
   ]);
   assert.equal(result.skipped.length, 4);
   assert.match(result.skipped.find(item => item.beatId === "s1-other").reason, /occurrence animation/);
-  assert.match(result.skipped.find(item => item.beatId === "bad").reason, /WAV, MP3, OGG and FLAC/);
+  assert.match(result.skipped.find(item => item.beatId === "s1-bad").reason, /WAV, MP3, OGG and FLAC/);
 });
