@@ -7,6 +7,7 @@ import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
 import { planNativeFootLockPass } from "./native-quality.js";
+import { planNativeLipSyncPass } from "./dialogue-audio.js";
 
 function parseJson(value, label) {
   try {
@@ -371,6 +372,35 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         nativeQuality.push({ tool: task.tool, animation: task.arguments.animation, status: "skipped", reason: error.message });
       }
     }
+    // Use OpenBone's native WAV analysis and mouth-attachment keying when
+    // callers explicitly provide dialogue recordings and per-character mouth slots.
+    const dialogueLipSync = [];
+    const lipSyncTasks = planNativeLipSyncPass({
+      plan, matching, dialogueAudio: options.dialogueAudio, mouthSlots: options.mouthSlots,
+      availableTools: available
+    });
+    for (const task of lipSyncTasks) {
+      const soundName = "voice_" + safeName(task.beatId);
+      await call(client, "import_audio", { path: resolve(task.path), name: soundName, embed: true });
+      mutationCount += 1;
+      await call(client, "lip_sync", {
+        sound: soundName, slot: task.slot, animation: task.animation,
+        start: 0, ...(task.mapping ? { mapping: task.mapping } : {})
+      });
+      mutationCount += 1;
+      dialogueLipSync.push({
+        beatId: task.beatId, characterId: task.characterId, animation: task.animation,
+        sound: soundName, slot: task.slot, status: "applied"
+      });
+    }
+    if (options.dialogueAudio && Object.keys(options.dialogueAudio).length && !lipSyncTasks.length) {
+      dialogueLipSync.push({
+        status: "skipped",
+        reason: !available.has("lip_sync") || !available.has("import_audio")
+          ? "OpenBone does not expose both import_audio and lip_sync."
+          : "No dialogue beat had both a supplied WAV path and a configured mouth slot."
+      });
+    }
     const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
@@ -634,6 +664,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       poseContinuity,
       generatedMotions,
       nativeQuality,
+      dialogueLipSync,
       ...(characterRigs ? {
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
           rootName: rig.rootName, x: rig.x, bones: rig.bones.length, importedAnimations: rig.importedAnimations.length,
