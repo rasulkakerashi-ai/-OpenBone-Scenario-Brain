@@ -4,7 +4,7 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 0.9 — long-form segmentation planning and multi-character first pass
+## Current milestone: 1.0 — real segmented rendering and video joining
 
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
@@ -22,21 +22,26 @@ Implemented:
 - Automated tests and Linux/Windows CI.
 - A real OpenBone MCP integration test that creates temporary vector rigs, generates walk/talk/jump/wave/look/run/turn motions, clones each beat into an occurrence-specific clip, verifies cumulative root-position handoffs and pose handoffs, builds a seven-beat state machine, and renders a GIF plus an MP4 on Linux (GIF on Windows where FFmpeg is not installed).
 - Optional multi-character builds: import one existing `.obone` rig per scenario character into a stage project, keep imported clips scoped to their owner, space the rigs across the stage, and generate missing motions against that character's own bones.
-- Long-form segmentation planner: divide stories into bounded segments at beat boundaries while preserving global time, source scene/beat identity and character continuity references.
+- Long-form renderer: split stories at beat boundaries, render every segment in a fresh copy of the same OpenBone stage, export per-segment GIF/MP4 previews, carry measured per-character root positions into later segments, and join MP4s with FFmpeg. Each segment uses the same stage artboard and stable character placement based on the full story cast.
 
-**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Root-motion rebasing currently recognizes hip/pelvis/root bone names and skips the occurrence-copy pass if a matched source animation contains audio keys that cannot yet be copied losslessly. It preserves source clips by creating a separate animation for each beat. It does not yet maintain camera/scene continuity; long-form segments are still planning manifests rather than independently rendered clips joined into one film. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Characters are spaced horizontally in stable cast order and their beats are still sequenced one after another; simultaneous acting, dialogue-aware blocking and interaction choreography are not implemented. Each OpenBone render is limited to 20 seconds; longer stories are split and joined by the new segmented renderer. Cross-segment continuity currently carries measured hip/pelvis/root translation and holds the same fixed stage artboard/camera framing. Full-body pose handoffs across segment boundaries, camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Unmatched dialogue is not silently replaced with idle.
 
-### Long-form planning (new first pass)
+### Long-form rendering
 
-Stories can now be split into render-sized segments without cutting an action or dialogue beat in half:
+Stories can be rendered as real OpenBone segments and joined into one MP4 without cutting an action or dialogue beat in half:
 
 ```bash
-node src/cli.js segment story.txt --max-seconds 20 --max-beats 12 --ollama
+node src/cli.js render-segments story.txt \
+  --project path/to/clean-stage.obone \
+  --character sara=path/to/sara.obone \
+  --character ali=path/to/ali.obone \
+  --max-seconds 18 --max-beats 10 \
+  --out-dir rendered-story --ollama
 ```
 
-This writes a `.segments.json` manifest with stable source scene/beat IDs, global source timestamps, segment-local timestamps, participating character IDs and previous/next segment links. If a single beat exceeds the requested segment limit, the planner stops with a clear error rather than silently cutting dialogue or motion.
+The command creates a separate stage-project copy for each segment, renders a GIF preview and MP4 for every segment, carries measured root positions forward per character, then joins the MP4 files with FFmpeg. It writes `render-manifest.json` with source time ranges, actual render durations, file sizes and cross-segment root-continuity checks. The fixed stage artboard is copied unchanged, and multi-character spacing uses the full story cast order so a character does not jump horizontally just because another character is absent from one segment.
 
-This is a **planning milestone only**: it does not yet render each segment or guarantee pose/camera continuity. The manifest explicitly avoids inventing screen positions or poses. The current build now measures adjacent same-character clip boundaries with OpenBone's `inspect_pose` and reports world-space pose differences. This is diagnostic only: it does not yet apply a measured end pose to the next segment or join multi-segment video. The next implementation step is engine-side segment rendering, measured end-pose handoff and a continuity check before joining outputs.
+The existing `segment` command still writes a planning-only `.segments.json` manifest without touching OpenBone. If a beat exceeds the segment limit, rendering stops rather than silently cutting dialogue or motion. Use a clean stage project as the `--project` input; the renderer copies it for each segment. Multi-character stories need one `--character id=rig.obone` argument per declared character. FFmpeg is required for MP4 joining. Segment renders currently carry root translation and fixed camera framing; full-body pose handoffs across segment boundaries, camera moves, scene transitions and audio mixing remain future work.
 
 ## Requirements
 
