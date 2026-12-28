@@ -1,4 +1,4 @@
-const ROOT_MOTION_NAMES = /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]\\d+)?$/iu;
+const ROOT_MOTION_NAMES = /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]\d+)?$/iu;
 
 export function findRootMotionBone(bones, preferredNames = [], allowedIds = null) {
   if (!Array.isArray(bones)) return null;
@@ -8,8 +8,8 @@ export function findRootMotionBone(bones, preferredNames = [], allowedIds = null
   const rank = bone => {
     const name = bone.name.normalize("NFKC").toLocaleLowerCase();
     if (!ROOT_MOTION_NAMES.test(bone.name)) return 99;
-    if (/^(?:hip|hips|pelvis)(?:[ _-]\\d+)?$/u.test(name)) return preferred.has(bone.name) ? -1 : 0;
-    if (/^root(?:[-_ ]?motion)?(?:[ _-]\\d+)?$/u.test(name)) return preferred.has(bone.name) ? 1 : 2;
+    if (/^(?:hip|hips|pelvis)(?:[ _-]\d+)?$/u.test(name)) return preferred.has(bone.name) ? -1 : 0;
+    if (/^root(?:[-_ ]?motion)?(?:[ _-]\d+)?$/u.test(name)) return preferred.has(bone.name) ? 1 : 2;
     return 99;
   };
   return candidates
