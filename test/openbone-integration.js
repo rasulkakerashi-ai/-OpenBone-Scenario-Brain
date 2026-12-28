@@ -140,7 +140,9 @@ try {
     "Action: ci_friend | waves hello | 1 | 0",
     "Dialogue: ci_actor | Hello from the concurrent scene | 1 | 1",
     "Dialogue: ci_friend | Hello back from the other side | 1 | 1",
-    "Action: ci_friend | nods to show agreement | 1 | 2"
+    "Action: ci_friend | nods to show agreement | 1 | 2",
+    "Action: ci_actor | offers the book to ci_friend | 1 | 3",
+    "Action: ci_friend | receives the book from ci_actor | 1 | 3"
   ].join("\n"));
   const overlapPlan = compileScenario(overlapScenario, { fps: 24 });
   assert.equal(overlapPlan.hasOverlaps, true, "the fixture must contain simultaneous actions");
@@ -151,15 +153,17 @@ try {
   });
   assert.equal(overlapResult.status, "preview-rendered");
   assert.equal(overlapResult.concurrent, true);
-  assert.equal(overlapResult.duration, 3, "concurrent tracks must preserve the shared three-second timeline including the listener reaction");
-  assert.equal(overlapResult.beatsCreated, 5);
+  assert.equal(overlapResult.duration, 4, "concurrent tracks must preserve the shared four-second timeline including the offer/receive exchange");
+  assert.equal(overlapResult.beatsCreated, 7);
   assert.equal(overlapResult.characterLayers.length, 2);
   assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   assert.equal(overlapResult.characterRigs.ci_actor.gazeDirection, 1, "the left speaker should look toward the right-hand dialogue partner");
   assert.equal(overlapResult.characterRigs.ci_friend.gazeDirection, -1, "the right speaker should look toward the left-hand dialogue partner");
   assert.deepEqual(new Set(overlapResult.generatedMotions.filter(item => item.type === "talk").map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   assert.ok(overlapResult.generatedMotions.some(item => item.type === "nod" && item.characterId === "ci_friend"), "the listener should receive a generated nod reaction after hearing the reply");
-  assert.equal(overlapResult.poseContinuity.checkedTransitions, 3, "pose continuity must compare consecutive beats within each interleaved character track");
+  assert.ok(overlapResult.generatedMotions.some(item => item.type === "offer" && item.characterId === "ci_actor"), "the first character should generate an offer gesture");
+  assert.ok(overlapResult.generatedMotions.some(item => item.type === "receive" && item.characterId === "ci_friend"), "the second character should generate a receiving gesture");
+  assert.equal(overlapResult.poseContinuity.checkedTransitions, 5, "pose continuity must compare consecutive beats within each interleaved character track");
   assert.deepEqual(new Set(overlapResult.poseContinuity.checks.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   const concurrentMachines = JSON.parse(toolText(await client.callTool({
     name: "get_document",
@@ -168,7 +172,7 @@ try {
   const concurrentMachine = concurrentMachines.find(item => item.name === overlapResult.stateMachine);
   assert.ok(concurrentMachine, "OpenBone should persist the concurrent state machine");
   assert.equal(concurrentMachine.layers.length, 2, "each character must have an independent state-machine layer");
-  assert.deepEqual(concurrentMachine.layers.map(layer => layer.states.length).sort(), [2, 3], "the listener layer should include its reaction after the dialogue exchange");
+  assert.deepEqual(concurrentMachine.layers.map(layer => layer.states.length).sort(), [3, 4], "each character layer should include its offer/receive action after the dialogue exchange");
   const overlapPreview = await stat(overlapPreviewPath);
   assert.ok(overlapPreview.size > 100, "OpenBone should render a combined GIF with both character layers");
   if (process.env.GITHUB_WORKSPACE) {
