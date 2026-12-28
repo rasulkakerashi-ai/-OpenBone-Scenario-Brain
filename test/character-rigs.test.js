@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { importCharacterRigs, matchPlanByCharacter } from "../src/character-rigs.js";
+import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "../src/character-rigs.js";
 
 test("imports separate character rigs and preserves character-specific clip ownership", async () => {
   const directory = await mkdtemp(join(tmpdir(), "scenario-character-rigs-"));
@@ -150,4 +150,19 @@ test("preserves an explicit stable cast order while still reporting the dialogue
   assert.deepEqual(blocking.order, ["guard", "sara", "ali"]);
   assert.deepEqual(blocking.focusPair, ["ali", "sara"]);
   assert.deepEqual(blocking.positions, { guard: -140, sara: 0, ali: 140 });
+});
+
+test("directs approach and retreat toward the named or nearest staged partner", () => {
+  const plan = {
+    characters: [{ id: "sara", name: "Sara" }, { id: "ali", name: "Ali" }, { id: "guard", name: "Guard" }]
+  };
+  const rigs = {
+    sara: { x: -140, gazeDirection: 1 },
+    ali: { x: 0, gazeDirection: -1 },
+    guard: { x: 140, gazeDirection: -1 }
+  };
+  assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "approaches Guard" }, plan, rigs), 1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "moves closer" }, plan, rigs), 1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs), -1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "ali", content: "approaches Sara" }, plan, rigs), -1);
 });
