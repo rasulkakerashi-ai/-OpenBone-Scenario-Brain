@@ -5,7 +5,9 @@ const ACTIONS = [
   ["wave", ["wave", "waving", "waves", "دست تکان"]],
   ["talk", ["talk", "talks", "speaks", "says", "گفت", "می‌گوید", "میگوید", "صحبت می‌کند", "صحبت میکند"]],
   ["look", ["look", "looks", "looking", "نگاه می‌کند", "نگاه میکند", "اطراف را نگاه"]],
-  ["turn", ["turn", "turns", "turning", "می‌چرخد", "میچرخد", "برمی‌گردد", "برمیگردد"]]
+  ["turn", ["turn", "turns", "turning", "می‌چرخد", "میچرخد", "برمی‌گردد", "برمیگردد"]],
+  ["nod", ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"]],
+  ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]]
 ];
 
 function normalize(value) {
@@ -130,6 +132,16 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
     add(g.head, "rotation", () => [[0, 0], [0.22, gaze || 18], [0.48, gaze || -18], [0.74, gaze || 12], [1, gaze || 8]]);
     add(g.torso, "rotation", () => [[0, 0], [0.22, 3 + gaze * 0.12], [0.48, -3 + gaze * 0.12], [0.74, 2 + gaze * 0.12], [1, 2 + gaze * 0.12]]);
+  } else if (type === "nod") {
+    requireBones([...g.head, ...g.torso], "Nod requires a recognizable head or torso bone.");
+    duration = 0.9;
+    add(g.head, "rotation", () => [[0, 0], [0.2, 9], [0.42, -3], [0.64, 8], [0.82, 0], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5], [0.5, -0.8], [0.75, 1], [1, 0]]);
+  } else if (type === "listen") {
+    requireBones([...g.head, ...g.torso], "Listening reaction requires a recognizable head or torso bone.");
+    duration = 1.1;
+    add(g.head, "rotation", () => [[0, 0], [0.28, -5], [0.58, -7], [0.82, -4], [1, -3]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.35, 1.2], [0.7, 0.6], [1, 0.8]]);
   } else if (type === "turn") {
     requireBones([...g.torso, ...g.head], "Turn requires a recognizable torso or head bone.");
     duration = 1;
