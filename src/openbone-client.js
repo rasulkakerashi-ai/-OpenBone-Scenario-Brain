@@ -21,10 +21,21 @@ function parseJsonOrText(value) {
   }
 }
 
+export function openBoneLaunchConfig(platform = process.platform, environment = process.env) {
+  if (platform === "win32") {
+    return {
+      command: environment.ComSpec || "cmd.exe",
+      args: ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp --no-bridge"]
+    };
+  }
+  return { command: "npx", args: ["--yes", "@openbone/mcp", "--no-bridge"] };
+}
+
 export async function connectOpenBone(options = {}) {
+  const defaults = openBoneLaunchConfig();
   const transport = new StdioClientTransport({
-    command: options.command ?? "npx",
-    args: options.args ?? ["--yes", "@openbone/mcp", "--no-bridge"],
+    command: options.command ?? defaults.command,
+    args: options.args ?? defaults.args,
     stderr: "inherit"
   });
   const client = new Client(

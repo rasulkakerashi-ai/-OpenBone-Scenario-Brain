@@ -16,3 +16,17 @@ test("surfaces MCP tool errors", () => {
 test("handles a result without text content", () => {
   assert.equal(toolText({ content: [{ type: "image", data: "x" }] }), "");
 });
+
+import { openBoneLaunchConfig } from "../src/openbone-client.js";
+
+test("uses cmd.exe to launch the MCP server on Windows", () => {
+  const config = openBoneLaunchConfig("win32", { ComSpec: "C:\\Windows\\System32\\cmd.exe" });
+  assert.equal(config.command, "C:\\Windows\\System32\\cmd.exe");
+  assert.deepEqual(config.args, ["/d", "/s", "/c", "npx.cmd --yes @openbone/mcp --no-bridge"]);
+});
+
+test("uses npx directly on Linux", () => {
+  const config = openBoneLaunchConfig("linux", {});
+  assert.equal(config.command, "npx");
+  assert.deepEqual(config.args, ["--yes", "@openbone/mcp", "--no-bridge"]);
+});
