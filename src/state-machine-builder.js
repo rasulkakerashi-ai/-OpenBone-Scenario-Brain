@@ -169,6 +169,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     previousEndByCharacter.set(beat.characterId, { x: actualEnd.local.x, y: actualEnd.local.y });
     verified.push({
       beatId: beat.id,
+      characterId: beat.characterId,
       sourceAnimation: source.name,
       occurrenceAnimation: occurrenceName,
       rootBone: rootBone.name,
