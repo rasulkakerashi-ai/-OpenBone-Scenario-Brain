@@ -202,7 +202,7 @@ test("matches Bandit02 native sprite-sequence actions by their real OpenBone cli
     const parsed = parseScenario([
       "Character: bandit | Bandit 02",
       `Action: bandit | ${content}`
-    ].join("\\n"));
+    ].join("\n"));
     const result = matchPlanToAnimations(compileScenario(parsed), banditClips);
     assert.equal(result.readyForExecution, true, content);
     assert.equal(result.matches[0].animationName, expected, content);
