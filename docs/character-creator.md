@@ -1,0 +1,24 @@
+# Procedural Character Creator
+
+Scenario Brain can now ask the native OpenBone MCP server to create an editable cartoon humanoid from native vector shapes. It does not create a parallel animation format or renderer.
+
+## Create a character
+
+```bash
+node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
+```
+
+The first built-in template creates separate bones and slots for the torso, neck, head, upper arms, forearms, hands, thighs, shins and feet. Face details are separate vector attachments. It creates native `Idle` and `Walk` animations, validates the project and exports a PNG preview.
+
+Optional palette flags:
+- `--skin #e8aa78`
+- `--hair #493329`
+- `--shirt #3978a8`
+- `--trousers #34445e`
+- `--shoes #292a32`
+- `--accent #e6b84d`
+- `--background #f4f1e8`
+
+This is a functional geometric starter character, not yet a high-detail illustrated character. The design is modular so a later art-generation stage can replace individual vector parts while preserving the rig and animation names. The current template has front-facing art only; side/back views, outfit variants, facial-expression sets, and a visual editor are follow-up phases.
+
+The implementation uses only native OpenBone operations: `new_project`, `add_bone`, `add_slot`, `add_shape`, `create_animation`, `set_keys`, `validate`, and `export_file`.
