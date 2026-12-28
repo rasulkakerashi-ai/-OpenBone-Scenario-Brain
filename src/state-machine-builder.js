@@ -209,6 +209,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         exportResult = await call(client, "export_file", {
           format: options.exportFormat,
           stateMachine: machineName,
+          steps,
           duration: plan.duration,
           fps,
           scale: 1,

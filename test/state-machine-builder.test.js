@@ -126,6 +126,8 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   assert.equal(exportCall.args.format, "mp4");
   assert.equal(exportCall.args.out.endsWith("final.mp4"), true);
   assert.equal(exportCall.args.audio, false);
+  assert.equal(exportCall.args.steps.length, Math.ceil(plan.duration * 24));
+  assert.equal(exportCall.args.steps[0].advance, 1 / 24);
   assert.equal(result.exportPath.endsWith("final.mp4"), true);
   assert.match(result.exportResult, /Saved/);
 });
