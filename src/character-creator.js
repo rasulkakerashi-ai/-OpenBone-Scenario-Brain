@@ -5,7 +5,12 @@ import { toolText } from "./openbone-client.js";
 function parseToolJson(result, label) {
   const text = toolText(result);
   try { return JSON.parse(text); }
-  catch { throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 240)}`); }
+  catch {
+    // OpenBone's validate tool returns plain text on a clean project.
+    if (/^no issues found\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    if (/^validation (passed|successful)\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 240)}`);
+  }
 }
 
 async function invoke(client, name, args, label = name) {
