@@ -48,6 +48,25 @@ test("matches surprise reactions before generic look actions", () => {
   }
 });
 
+test("matches generated offer and receive clips in English and Persian", () => {
+  for (const [content, clipName] of [
+    ["Sara offers the book to Ali", "offer"],
+    ["سارا کتاب را به علی تعارف می‌کند", "offer"],
+    ["Ali receives the book from Sara", "receive"],
+    ["علی کتاب را از سارا می‌گیرد", "receive"]
+  ]) {
+    const parsed = parseScenario([
+      "Character: sara | Sara",
+      `Action: sara | ${content}`
+    ].join("\\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), [
+      { id: `anim-${clipName}`, name: `sara_auto_${clipName}`, duration: 1.2 }
+    ]);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, `sara_auto_${clipName}`, content);
+  }
+});
+
 test("does not substitute idle for missing dialogue animation", () => {
   const parsed = parseScenario([
     "Character: sara | Sara",
