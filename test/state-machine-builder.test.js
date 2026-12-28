@@ -79,6 +79,13 @@ class FakeClient {
   async close() {}
 }
 
+test("refuses overlapping timelines before opening or modifying an OpenBone project", async () => {
+  const client = new FakeClient();
+  const overlapping = { ...plan, hasOverlaps: true };
+  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", overlapping), /simultaneous beats/i);
+  assert.equal(client.calls.length, 0);
+});
+
 test("creates a sequential state machine in reverse dependency order", async () => {
   const client = new FakeClient();
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
