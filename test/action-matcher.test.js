@@ -102,3 +102,22 @@ test("matches generated nod and listening reaction clips", () => {
     assert.equal(result.matches[0].animationName, clipName, content);
   }
 });
+
+test("matches generated offer and receive clips in English and Persian", () => {
+  for (const [content, clipName] of [
+    ["offers the book to Ali", "offer"],
+    ["receives the book from Sara", "receive"],
+    ["به او کتاب می‌دهد", "offer"],
+    ["کتاب را از او می‌گیرد", "receive"]
+  ]) {
+    const parsed = parseScenario([
+      "Character: sara | Sara",
+      `Action: sara | ${content}`
+    ].join("\n"));
+    const result = matchPlanToAnimations(compileScenario(parsed), [
+      { id: `anim-${clipName}`, name: clipName, duration: 1.1 }
+    ]);
+    assert.equal(result.readyForExecution, true, content);
+    assert.equal(result.matches[0].animationName, clipName, content);
+  }
+});
