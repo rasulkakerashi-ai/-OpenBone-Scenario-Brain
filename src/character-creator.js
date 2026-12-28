@@ -7,8 +7,8 @@ function parseToolJson(result, label) {
   try { return JSON.parse(text); }
   catch {
     // OpenBone's validate tool returns plain text on a clean project.
-    if (/^no issues found\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
-    if (/^validation (passed|successful)\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    if (/^no issues found\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    if (/^validation (passed|successful)\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
     throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 240)}`);
   }
 }
