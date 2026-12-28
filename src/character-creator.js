@@ -94,6 +94,17 @@ export async function createProceduralCharacter(client, options = {}) {
   const torso = await bone("torso", root, 0, 0, 74);
   await part("shirt-body", torso, "rect", { x: 0, y: 34, width: 53, height: 72, radius: 13 }, palette.shirt);
   await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
+  await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
+  await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
+  await part("shirt-pocket-flap", torso, "polygon", { points: [9, 43, 21, 43, 15, 37] }, palette.accent, palette.outline, 1);
+  await part("belt", torso, "rect", { x: 0, y: 1, width: 39, height: 7, radius: 2 }, "#5b4034", palette.outline, 1.5);
+  await part("belt-buckle", torso, "rect", { x: 0, y: 1, width: 8, height: 8, radius: 1 }, palette.accent, palette.outline, 1);
+  await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+  await part("right-ear", head, "ellipse", { x: 28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+  await part("left-eyebrow", head, "rect", { x: -12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
+  await part("right-eyebrow", head, "rect", { x: 12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
+  await part("left-eye-glint", head, "ellipse", { x: -13, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
+  await part("right-eye-glint", head, "ellipse", { x: 11, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
 
   const neck = await bone("neck", torso, 0, 72, 12);
   await part("neck-skin", neck, "rect", { x: 0, y: 1, width: 17, height: 22, radius: 5 }, palette.skin);
@@ -130,33 +141,58 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `adding dialogue mouth shape ${shapeName}`);
   }
 
-  // A small native acting set: idle breath and a looping walk cycle.
-  await invoke(client, "create_animation", { name: "Idle", duration: 2 }, "creating Idle animation");
-  await invoke(client, "set_keys", {
-    animation: "Idle", target: "bone", id: torso, property: "y",
-    keys: [{ time: 0, value: 0 }, { time: 1, value: 2, curve: "easeInOut" }, { time: 2, value: 0 }]
-  }, "keying idle breathing");
-  await invoke(client, "create_animation", { name: "Walk", duration: 1 }, "creating Walk animation");
-  for (const [id, phase] of [[bones["left-thigh"], 0], [bones["right-thigh"], 0.5]]) {
-    await invoke(client, "set_keys", {
-      animation: "Walk", target: "bone", id, property: "rotation",
-      keys: [
-        { time: 0, value: phase ? 22 : -22, curve: "easeInOut" },
-        { time: 0.5, value: phase ? -22 : 22, curve: "easeInOut" },
-        { time: 1, value: phase ? 22 : -22 }
-      ]
-    }, "keying walk legs");
+  // Native reusable acting clips. The scenario compiler can still generate
+  // beat-specific motion, while these named clips provide clean editable bases.
+  async function animation(name, duration, tracks) {
+    await invoke(client, "create_animation", { name, duration }, `creating ${name} animation`);
+    for (const [id, property, keys] of tracks) {
+      await invoke(client, "set_keys", {
+        animation: name, target: "bone", id, property,
+        keys: keys.map(([time, value]) => ({ time: time * duration, value, curve: "easeInOut" }))
+      }, `keying ${name} motion`);
+    }
   }
-  for (const [id, phase] of [[bones["left-upper-arm"], 0], [bones["right-upper-arm"], 0.5]]) {
-    await invoke(client, "set_keys", {
-      animation: "Walk", target: "bone", id, property: "rotation",
-      keys: [
-        { time: 0, value: phase ? -16 : 16, curve: "easeInOut" },
-        { time: 0.5, value: phase ? 16 : -16, curve: "easeInOut" },
-        { time: 1, value: phase ? -16 : 16 }
-      ]
-    }, "keying walk arms");
-  }
+  await animation("Idle", 2, [
+    [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
+    [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
+  ]);
+  await animation("Walk", 1, [
+    [bones["left-thigh"], "rotation", [[0, -22], [0.5, 22], [1, -22]]],
+    [bones["right-thigh"], "rotation", [[0, 22], [0.5, -22], [1, 22]]],
+    [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
+    [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
+    [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
+  ]);
+  await animation("Run", 0.72, [
+    [bones["left-thigh"], "rotation", [[0, -34], [0.5, 34], [1, -34]]],
+    [bones["right-thigh"], "rotation", [[0, 34], [0.5, -34], [1, 34]]],
+    [bones["left-upper-arm"], "rotation", [[0, 27], [0.5, -27], [1, 27]]],
+    [bones["right-upper-arm"], "rotation", [[0, -27], [0.5, 27], [1, -27]]],
+    [torso, "rotation", [[0, -4], [0.5, 4], [1, -4]]]
+  ]);
+  await animation("Talk", 1.2, [
+    [bones.jaw, "rotation", [[0, 0], [0.2, 9], [0.4, 1], [0.6, 11], [0.8, 0], [1, 8]]],
+    [head, "rotation", [[0, 0], [0.5, 2], [1, 0]]],
+    [torso, "rotation", [[0, 0], [0.5, 1.5], [1, 0]]]
+  ]);
+  await animation("Wave", 1.4, [
+    [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, -38], [0.5, -48], [0.8, -42], [1, 0]]],
+    [bones["right-forearm"], "rotation", [[0, 0], [0.2, -28], [0.5, -8], [0.8, -28], [1, 0]]],
+    [bones["right-hand"], "rotation", [[0, 0], [0.3, 18], [0.5, -18], [0.7, 18], [1, 0]]]
+  ]);
+  await animation("Jump", 1.15, [
+    [bones["left-thigh"], "rotation", [[0, 0], [0.2, 24], [0.45, -12], [0.8, 20], [1, 0]]],
+    [bones["right-thigh"], "rotation", [[0, 0], [0.2, -24], [0.45, 12], [0.8, -20], [1, 0]]],
+    [bones["left-upper-arm"], "rotation", [[0, 0], [0.2, -15], [0.5, 42], [0.8, -8], [1, 0]]],
+    [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, 15], [0.5, -42], [0.8, 8], [1, 0]]],
+    [torso, "y", [[0, 0], [0.2, -5], [0.5, 25], [0.8, -4], [1, 0]]]
+  ]);
+  await animation("Point", 0.95, [
+    [bones["right-upper-arm"], "rotation", [[0, 0], [0.25, -24], [0.6, -30], [1, -28]]],
+    [bones["right-forearm"], "rotation", [[0, 0], [0.25, -18], [0.6, -12], [1, -14]]],
+    [bones["right-hand"], "rotation", [[0, 0], [0.25, 8], [0.6, 12], [1, 10]]],
+    [head, "rotation", [[0, 0], [0.4, 7], [1, 7]]]
+  ]);
 
   const validation = await invoke(client, "validate", { hints: true }, "validating the generated character");
   const render = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
@@ -167,7 +203,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "exporting the character preview");
   return {
     name, project: output, preview: exported.path ?? previewPath,
-    bones: Object.keys(bones).length, animations: ["Idle", "Walk"],
+    bones: Object.keys(bones).length, animations: ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, exported
   };
 }
