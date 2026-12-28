@@ -9,6 +9,10 @@ function parseToolJson(result, label) {
     // OpenBone's validate tool returns plain text on a clean project.
     if (/^no issues found\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
     if (/^validation (passed|successful)\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    // OpenBone export_file reports successful writes as human-readable text, e.g.:
+    // "Saved /path/to/preview.png (10.7 KB)" rather than JSON.
+    const saved = text.trim().match(/^Saved\\s+(.+?)\\s+\\(([\\d.]+)\\s*(B|KB|MB)\\)$/iu);
+    if (saved) return { path: saved[1], size: Number(saved[2]), unit: saved[3], message: text.trim() };
     throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 240)}`);
   }
 }
