@@ -1,5 +1,8 @@
 name: Scenario Brain CI
 
+permissions:
+  contents: write
+
 concurrency:
   group: scenario-brain-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -58,6 +61,16 @@ jobs:
         run: npm run openbone:catalog
       - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
+      - name: Commit the live OpenBone tool catalog to the project
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/openbone-tool-catalog.md docs/openbone-tool-catalog.json
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: refresh complete OpenBone MCP tool catalog"
+            git push
+          fi
       - name: Upload complete OpenBone tool catalog (164 live tools)
         uses: actions/upload-artifact@v4
         with:
