@@ -161,3 +161,15 @@ test("matches approach and retreat actions to direction-specific clips", () => {
     assert.equal(result.matches[0].animationName, clipName, content);
   }
 });
+
+test("does not mistake a target-directed approach for a generic walk clip", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Action: sara | walks toward Ali"
+  ].join("\n"));
+  const result = matchPlanToAnimations(compileScenario(parsed), [
+    { id: "walk", name: "walk", duration: 1.2 }
+  ]);
+  assert.equal(result.readyForExecution, false);
+  assert.match(result.unmatched[0].reason, /No matching animation clip/);
+});
