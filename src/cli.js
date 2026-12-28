@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
 import { inspectOpenBoneProject } from "./openbone-client.js";
@@ -131,9 +132,11 @@ async function main(argv) {
   return 0;
 }
 
-main(process.argv.slice(2)).then(code => {
-  process.exitCode = code;
-}).catch(error => {
-  console.error(`Scenario error: ${error.message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(code => {
+    process.exitCode = code;
+  }).catch(error => {
+    console.error(`Scenario error: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
