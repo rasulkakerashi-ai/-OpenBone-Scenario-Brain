@@ -22,6 +22,9 @@ export function inferMotionType(beat) {
   if (!beat || typeof beat.content !== "string") return null;
   if (beat.kind === "dialogue") return "talk";
   const content = normalize(beat.content);
+  // Emotion/reaction phrases take precedence over generic verbs such as "looks".
+  const surpriseWords = ACTIONS.find(([type]) => type === "surprise")[1];
+  if (surpriseWords.some(word => content.includes(normalize(word)))) return "surprise";
   return ACTIONS.find(([, words]) => words.some(word => content.includes(normalize(word))))?.[0] ?? null;
 }
 
