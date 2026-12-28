@@ -16,7 +16,7 @@ function makePlan() {
     "Action: sara | opens the gate | 5",
     "Dialogue: sara | We made it | 4",
     "Action: ali | waves | 3"
-  ].join("\n")));
+  ].join("\n")), { autoDialogueReactions: false });
 }
 
 test("segments long stories at beat boundaries and preserves global time and scene identity", () => {
