@@ -12,7 +12,7 @@ Implemented:
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
-- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip.\n- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.\n- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
 - A real OpenBone MCP integration test that creates a temporary vector rig, adds walk/talk clips, builds a scenario state machine and renders a GIF.

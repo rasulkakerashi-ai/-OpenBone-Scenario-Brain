@@ -131,7 +131,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
     }
 
-    const clipByName = new Map(animations.map(animation => [animation.name, animation]));
     for (const match of matching.matches) {
       if (!(match.animationDuration > 0)) {
         throw new Error(`Animation "${match.animationName}" has no measurable duration; cannot safely time this beat.`);
