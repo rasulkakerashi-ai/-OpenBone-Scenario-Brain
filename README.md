@@ -4,7 +4,7 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 0.4 — scenario-to-sequence preview
+## Current milestone: 0.5 — tested scenario-to-GIF pipeline
 
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
@@ -12,8 +12,9 @@ Implemented:
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
-- Rollback of newly added state-machine edits if execution or preview fails.
+- Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
+- A real OpenBone MCP integration test that creates a temporary vector rig, adds walk/talk clips, builds a scenario state machine and renders a GIF.
 
 **Current limits:** the first executor accepts one character rig and complete previews up to 20 seconds. Multi-character staging, long-form segmentation and MP4 export are subsequent milestones. It refuses unmatched dialogue instead of replacing it with idle.
 
@@ -37,6 +38,8 @@ node src/cli.js build examples/short-scene.txt --project path/to/character.obone
 ```
 
 The `build` command modifies the selected OpenBone project by adding a new state machine. It first validates the existing document, only uses existing clips, simulates the sequence and renders a uniquely named GIF preview. If a later step fails, it attempts to undo the new edits.
+
+Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
 ## Project principles
 

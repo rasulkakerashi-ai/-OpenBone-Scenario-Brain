@@ -59,17 +59,23 @@ OpenBone's MCP server exposes project operations, rigging, animation keys, state
 - Validate and simulate before rendering a preview.
 - Roll back newly added state-machine data if execution fails.
 
-### 0.5 — visual quality gate
+### 0.5 — real OpenBone integration test (implemented)
+- Create a disposable vector rig through OpenBone MCP.
+- Add walk and talk animation clips.
+- Compile a scenario, build its state machine and render a real GIF.
+- Run this integration test in Linux CI after the cross-platform unit-test matrix.
+
+### 0.6 — visual quality gate
 - Inspect rendered preview frames and GIFs.
 - Catch invalid, empty or visibly incorrect output.
 - Export video only after validation and preview checks pass.
 
-### 0.6 — multi-character scenes
+### 0.7 — multi-character and long-form scenes
 - Support multiple rigs in one scene and coordinate their timelines and staging.
+- Segment long scenarios into shots and render without the current 20-second preview limit.
 - Preserve each character's own dialogue and actions.
 
-### 0.7 — long-form scenes and Windows acceptance
-- Segment long scenarios into shots and render without the current 20-second preview limit.
+### 0.8 — Windows acceptance
 - Package a simple launcher and setup checks.
 - Test on the user's actual Windows PC only after Linux/Windows CI and automated checks pass.
 
