@@ -40,7 +40,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
   }
 
   const result = {};
-  const characterOrder = options.characterOrder ?? plan.characters.map(character => character.id);\n  const count = characterOrder.length;
+  const characterOrder = options.characterOrder ?? plan.characters.map(character => character.id);
+  const count = characterOrder.length;
   for (let index = 0; index < count; index += 1) {
     const character = plan.characters[index];
     const projectPath = characterProjects[character.id];
@@ -72,7 +73,9 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       throw new Error(`OpenBone imported "${character.id}" but its rig root could not be identified unambiguously (found ${roots.length}).`);
     }
     const root = roots[0];
-    const stageIndex = characterOrder.indexOf(character.id);\n    if (stageIndex < 0) throw new Error('Character "' + character.id + '" is missing from the stable stage order.');\n    const x = Math.round((stageIndex - (count - 1) / 2) * 140);
+    const stageIndex = characterOrder.indexOf(character.id);
+    if (stageIndex < 0) throw new Error('Character "' + character.id + '" is missing from the stable stage order.');
+    const x = Math.round((stageIndex - (count - 1) / 2) * 140);
     await call(client, "update_bone", { bone: root.id, x });
     onMutation();
 
