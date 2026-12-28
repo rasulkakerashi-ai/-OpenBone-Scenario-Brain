@@ -34,6 +34,9 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
     throw new Error("FFmpeg is required to join rendered segments. Install FFmpeg or set FFMPEG_PATH.");
   }
 
+  if (plan.characters.length > 1 && !options.characterProjects) {
+    throw new Error("Segmented multi-character rendering needs one --character id=rig.obone path for every declared character so stage positions remain stable.");
+  }
   const baseProject = resolve(projectPath);
   const outputDir = resolve(options.outputDir ?? join(process.cwd(), safeName(plan.title) + "-rendered"));
   await mkdir(outputDir, { recursive: true });
