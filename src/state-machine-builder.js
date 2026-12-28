@@ -489,7 +489,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         const match = matchesByBeat.get(beat.id);
         if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
         entries.push({
-          name: `beat_${safeName(track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`,
+          name: concurrent
+            ? `beat_${safeName(track.characterId)}_${String(index + 1).padStart(3, "0")}`
+            : `beat_${String(index + 1).padStart(3, "0")}`,
           animation: match.animationName,
           animationDuration: match.animationDuration,
           duration: beat.duration,
