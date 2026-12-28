@@ -102,7 +102,7 @@ test("CLI creates a nested output directory and writes a JSON plan", async () =>
     assert.equal(run.status, 0, run.stderr);
     const plan = JSON.parse(await readFile(output, "utf8"));
     assert.equal(plan.title, "کلید گمشده");
-    assert.equal(plan.scenes[0].beats.length, 4);
+    assert.equal(plan.scenes[0].beats.length, 6);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -132,4 +132,51 @@ test("CLI writes a long-form segmented plan without modifying an OpenBone projec
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("adds a simultaneous listener reaction for two-character dialogue", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara | curious",
+    "Character: ali | Ali | careful",
+    "Scene: Conversation",
+    "Dialogue: sara | I found it | 2",
+    "Dialogue: ali | Let me see | 1"
+  ].join("\\n"));
+  const plan = compileScenario(parsed);
+  const reactions = plan.scenes[0].beats.filter(beat => beat.generated === true);
+  assert.equal(reactions.length, 2);
+  assert.equal(reactions[0].characterId, "ali");
+  assert.equal(reactions[0].content, "listens attentively");
+  assert.equal(reactions[0].reactionForBeatId, "scene-1-beat-1");
+  assert.equal(reactions[0].start, 0);
+  assert.equal(reactions[0].duration, 2);
+  assert.equal(reactions[1].characterId, "sara");
+  assert.equal(reactions[1].reactionForBeatId, "scene-1-beat-2");
+  assert.equal(plan.hasOverlaps, true);
+  assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "ali").beats.length, 2);
+});
+
+test("does not overlap a listener's existing action and supports opting out", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Conversation",
+    "Dialogue: sara | Look at this | 3",
+    "Action: ali | walks away | 2 | 1"
+  ].join("\\n"));
+  assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
+  assert.equal(compileScenario(parsed, { autoDialogueReactions: false }).scenes[0].beats.length, 2);
+});
+
+test("does not guess listeners in a cast larger than two", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Character: reza | Reza",
+    "Scene: Group",
+    "Dialogue: sara | Hello everyone | 2",
+    "Action: ali | waits | 1",
+    "Action: reza | waits | 1"
+  ].join("\\n"));
+  assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
 });
