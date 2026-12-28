@@ -92,8 +92,8 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
       client.callTool({ name: "inspect_pose", arguments: { animation: previous.animationName, time: previous.animationDuration, ...(options.bonesByCharacter?.[previousBeat.characterId] ? { bones: options.bonesByCharacter[previousBeat.characterId] } : {}) } }),
       client.callTool({ name: "inspect_pose", arguments: { animation: next.animationName, time: 0, ...(options.bonesByCharacter?.[nextBeat.characterId] ? { bones: options.bonesByCharacter[nextBeat.characterId] } : {}) } })
     ]);
-    const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\\n") ?? "");
-    const to = normalizePoseSnapshot(toText.content?.filter(item => item.type === "text").map(item => item.text).join("\\n") ?? "");
+    const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
+    const to = normalizePoseSnapshot(toText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
     const handoff = buildPoseHandoff(from, to, options.handoffDuration ?? 0.16);
     checks.push({
       characterId: previousBeat.characterId,
