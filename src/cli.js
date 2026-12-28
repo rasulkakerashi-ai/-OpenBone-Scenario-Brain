@@ -14,7 +14,7 @@ function usage() {
   console.log("  node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b] [--ollama-url http://127.0.0.1:11434]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json] [--preview preview.gif]");
+  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
 }
 
 function parseOptions(argv, startIndex) {
@@ -24,6 +24,8 @@ function parseOptions(argv, startIndex) {
     else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
     else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
     else if (argv[i] === "--preview" && argv[i + 1]) options.previewPath = argv[++i];
+    else if (argv[i] === "--export" && argv[i + 1]) options.exportFormat = argv[++i];
+    else if (argv[i] === "--export-path" && argv[i + 1]) options.exportPath = argv[++i];
     else if (argv[i] === "--name" && argv[i + 1]) options.name = argv[++i];
     else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
     else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];

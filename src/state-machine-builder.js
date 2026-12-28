@@ -36,7 +36,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo"
+    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo",
+    ...(options.exportFormat ? ["export_file"] : [])
   ];
   for (const name of required) {
     if (!available.has(name)) throw new Error(`OpenBone MCP is missing required tool: ${name}`);
@@ -63,6 +64,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     machineName = `${baseName}_${suffix++}`;
   }
   const layerName = "Scenario";
+  const outputToken = randomUUID();
+  const allowedVideoFormats = new Set(["mp4", "webm", "avi", "mov"]);
+  if (options.exportFormat && !allowedVideoFormats.has(options.exportFormat)) {
+    throw new Error("Video export format must be one of: mp4, webm, avi or mov.");
+  }
   let mutationCount = 0;
   const generatedMotions = [];
   const generationFailures = [];
@@ -182,7 +188,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
     const previewPath = options.previewPath
       ? resolve(options.previewPath)
-      : `${absolutePath}.scenario-${randomUUID()}.gif`;
+      : `${absolutePath}.scenario-${outputToken}.gif`;
     const preview = await call(client, "render_gif", {
       stateMachine: machineName,
       duration: plan.duration,
@@ -191,6 +197,28 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       showBones: false,
       out: previewPath
     });
+
+    let exportPath;
+    let exportResult;
+    let exportError;
+    if (options.exportFormat) {
+      exportPath = options.exportPath
+        ? resolve(options.exportPath)
+        : `${absolutePath}.scenario-${outputToken}.${options.exportFormat}`;
+      try {
+        exportResult = await call(client, "export_file", {
+          format: options.exportFormat,
+          stateMachine: machineName,
+          duration: plan.duration,
+          fps,
+          scale: 1,
+          audio: false,
+          out: exportPath
+        });
+      } catch (error) {
+        exportError = error.message;
+      }
+    }
 
     return {
       status: "preview-rendered",
@@ -202,6 +230,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       fps,
       previewPath,
       previewResult: preview,
+      ...(exportPath ? { exportPath } : {}),
+      ...(exportResult ? { exportResult } : {}),
+      ...(exportError ? { exportError } : {}),
       simulationLog,
       matching,
       generatedMotions

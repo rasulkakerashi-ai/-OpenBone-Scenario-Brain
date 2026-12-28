@@ -18,10 +18,10 @@ For inspection and execution, it:
 ```bash
 node src/cli.js inspect path/to/character.obone
 node src/cli.js prepare story.txt --project path/to/character.obone --ollama
-node src/cli.js build story.txt --project path/to/character.obone --ollama
+node src/cli.js build story.txt --project path/to/character.obone --ollama --export mp4
 ```
 
-The `inspect` command is read-only. `prepare` also makes no edits. `build` intentionally edits the selected OpenBone project by adding helper animations and a new state machine; it does not overwrite the project file with a different document.
+The `inspect` command is read-only. `prepare` also makes no edits. `build` intentionally edits the selected OpenBone project by adding helper animations and a new state machine; it does not overwrite the project file with a different document. Add `--export mp4` to request an MP4 alongside the GIF preview. MP4/WebM export requires FFmpeg on PATH; if export fails, the valid state machine and GIF preview are kept and the error is reported in the build result.
 
 ## Safety and compatibility
 

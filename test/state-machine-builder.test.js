@@ -24,7 +24,7 @@ class FakeClient {
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo"
+      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "export_file", "undo"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -58,6 +58,9 @@ class FakeClient {
     }
     if (name === "render_gif") {
       return { content: [{ type: "text", text: "Saved preview.gif" }] };
+    }
+    if (name === "export_file") {
+      return { content: [{ type: "text", text: `Saved ${args.out}` }] };
     }
     return { content: [{ type: "text", text: "{}" }] };
   }
@@ -110,4 +113,19 @@ test("rolls back created edits when simulation fails", async () => {
   const client = new FakeClient({ failOn: "simulate_state_machine" });
   await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /rolled back/i);
   assert.equal(client.calls.filter(call => call.name === "undo").length, 3);
+});
+
+test("optionally exports an MP4 while preserving the rendered GIF preview", async () => {
+  const client = new FakeClient();
+  const result = await buildSequenceWithClient(client, "character.obone", plan, {
+    previewPath: "preview.gif",
+    exportFormat: "mp4",
+    exportPath: "final.mp4"
+  });
+  const exportCall = client.calls.find(call => call.name === "export_file");
+  assert.equal(exportCall.args.format, "mp4");
+  assert.equal(exportCall.args.out.endsWith("final.mp4"), true);
+  assert.equal(exportCall.args.audio, false);
+  assert.equal(result.exportPath.endsWith("final.mp4"), true);
+  assert.match(result.exportResult, /Saved/);
 });
