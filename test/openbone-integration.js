@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectOpenBone, toolText } from "../src/openbone-client.js";
@@ -66,13 +66,18 @@ try {
   assert.ok(result.matching.readyForExecution);
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
+  const artifactPath = process.env.GITHUB_WORKSPACE
+    ? join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.gif")
+    : null;
+  if (artifactPath) await copyFile(previewPath, artifactPath);
 
   console.log(JSON.stringify({
     integration: "passed",
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
     statesCreated: result.statesCreated,
-    previewBytes: preview.size
+    previewBytes: preview.size,
+    artifactPath
   }));
 } finally {
   if (client) await client.close().catch(() => {});

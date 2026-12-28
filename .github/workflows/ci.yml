@@ -42,6 +42,20 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Create a temporary rig, build a sequence and render a GIF
         run: node test/openbone-integration.js
+      - name: Upload generated preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openbone-preview-windows
+          path: openbone-generated-preview.gif
+          if-no-files-found: ignore
+      - name: Upload generated preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openbone-preview-linux
+          path: openbone-generated-preview.gif
+          if-no-files-found: ignore
 
   openbone-integration-windows:
     name: Real OpenBone MCP integration / Windows
