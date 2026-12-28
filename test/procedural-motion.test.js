@@ -52,3 +52,9 @@ test("creates a speaking gesture from a jaw/head rig", () => {
   assert.ok(motion.timelines.some(item => item.boneId === "jaw"));
   assert.ok(motion.timelines.some(item => item.boneId === "head"));
 });
+
+test("leaves a subtle held gaze at the end of a look action", () => {
+  const motion = buildProceduralMotion({ kind: "action", content: "looks around" }, bones, "Garden");
+  const head = motion.timelines.find(item => item.boneId === "head" && item.property === "rotation");
+  assert.equal(head.keys.at(-1).value, 8);
+});
