@@ -6,4 +6,4 @@ Action: bandit | jumps over the fallen log | 1
 Action: bandit | attacks the wooden target | 1
 Action: bandit | gets hurt by a trap | 1
 Action: bandit | falls down | 1
-Action: bandit | gets back up and waits quietly | 2
+Action: bandit | waits quietly | 2
