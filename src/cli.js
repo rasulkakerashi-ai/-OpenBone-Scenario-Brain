@@ -15,7 +15,7 @@ function usage() {
   console.log("  node src/cli.js interpret <free-form-story.txt> [--model qwen2.5:3b] [--ollama-url http://127.0.0.1:11434]");
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--character id2=rig2.obone] [--ollama] [--map mapping.json] [--preview preview.gif] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
@@ -31,6 +31,18 @@ export function parseOptions(argv, startIndex) {
     else if (argv[i] === "--fps" && argv[i + 1]) options.fps = Number(argv[++i]);
     else if (argv[i] === "--model" && argv[i + 1]) options.model = argv[++i];
     else if (argv[i] === "--ollama-url" && argv[i + 1]) options.ollamaUrl = argv[++i];
+    else if (argv[i] === "--character" && argv[i + 1]) {
+      const entry = argv[++i];
+      const separator = entry.indexOf("=");
+      if (separator < 1 || separator === entry.length - 1) {
+        throw new Error("--character format is character_id=path/to/rig.obone.");
+      }
+      const id = entry.slice(0, separator);
+      const path = entry.slice(separator + 1);
+      options.characterProjects ??= {};
+      if (options.characterProjects[id]) throw new Error(`Character rig "${id}" was supplied more than once.`);
+      options.characterProjects[id] = path;
+    }
     else if (argv[i] === "--ollama") options.ollama = true;
     else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
   }
@@ -110,7 +122,8 @@ async function main(argv) {
       name: options.name,
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
-      exportPath: options.exportPath
+      exportPath: options.exportPath,
+      characterProjects: options.characterProjects
     });
     console.log(JSON.stringify(result, null, 2));
     return 0;
