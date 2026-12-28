@@ -238,7 +238,7 @@ try {
       "Action: ci_friend | waves goodbye | 1"
     ])
   ];
-  const longStoryPlan = compileScenario(parseScenario(longStoryLines.join("\\n")), {
+  const longStoryPlan = compileScenario(parseScenario(longStoryLines.join("\n")), {
     fps: 24, autoDialogueReactions: false
   });
   assert.equal(longStoryPlan.duration, 60, "the story source must be exactly 60 seconds");
