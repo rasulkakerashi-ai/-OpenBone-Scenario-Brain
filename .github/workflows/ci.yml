@@ -58,6 +58,14 @@ jobs:
         run: npm run openbone:catalog
       - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
+      - name: Upload complete OpenBone tool catalog (164 live tools)
+        uses: actions/upload-artifact@v4
+        with:
+          name: openbone-tool-catalog
+          path: |
+            docs/openbone-tool-catalog.md
+            docs/openbone-tool-catalog.json
+          if-no-files-found: error
       - name: Upload generated preview and live tool catalog
         if: always()
         uses: actions/upload-artifact@v4
