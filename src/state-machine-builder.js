@@ -35,10 +35,10 @@ async function call(client, name, args = {}) {
 }
 
 
-async function inspectRootPose(client, animation, time, boneName) {
+async function inspectRootPose(client, animation, time, boneId, boneName) {
   const result = await client.callTool({
     name: "inspect_pose",
-    arguments: { animation, time, bones: [boneName] }
+    arguments: { animation, time, bones: [boneId] }
   });
   const pose = normalizePoseSnapshot(toolText(result)).get(boneName);
   if (!pose) throw new Error('OpenBone could not measure root-motion bone "' + boneName + '" in "' + animation + '".');
@@ -50,7 +50,7 @@ async function inspectRootPose(client, animation, time, boneName) {
  * against the previous occurrence's measured end pose; source clips are never
  * edited, so reusing a walk/run clip cannot accumulate offsets in its source.
  */
-async function rebaseRootMotionOccurrences(client, plan, matching, animations, bones, characterRigs, onMutation) {
+async function rebaseRootMotionOccurrences(client, plan, matching, animations, bones, characterRigs, onMutation, initialRootPositions = {}) {
   const tools = await client.listTools();
   if (!tools.tools.some(tool => tool.name === "paste_keys")) {
     return { matching, status: "skipped", reason: "OpenBone MCP does not expose paste_keys." };
@@ -63,7 +63,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
       ? [rig.rootName, ...rig.bones.map(bone => bone.name)].filter(name =>
           typeof name === "string" && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]\\d+)?$/iu.test(name))
       : [];
-    rootByCharacter[character.id] = findRootMotionBone(bones, preferred);
+    const allowedIds = rig ? [rig.rootId, ...rig.bones.map(bone => bone.id)] : null;
+    rootByCharacter[character.id] = findRootMotionBone(bones, preferred, allowedIds);
   }
   if (!Object.values(rootByCharacter).some(Boolean)) {
     return { matching, status: "skipped", reason: "No recognizable hip, pelvis or root-motion bone was found." };
@@ -77,7 +78,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
 
   const beats = plan.scenes.flatMap(scene => scene.beats);
   const matchByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
-  const previousEndByCharacter = new Map();
+  const previousEndByCharacter = new Map(Object.entries(initialRootPositions).map(([id, point]) => [id, { x: point.x, y: point.y }]));
+  const missingRootCharacters = plan.characters.filter(character => !rootByCharacter[character.id]).map(character => character.id);
   const clonedNames = new Set(animations.map(animation => animation.name));
   const occurrenceMatches = [];
   const verified = [];
@@ -95,8 +97,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     const duration = originalMatch.animationDuration;
     const endTime = Math.max(0, duration - 0.0001);
     const [sourceStart, sourceEnd] = await Promise.all([
-      inspectRootPose(client, source.name, 0, rootBone.name),
-      inspectRootPose(client, source.name, endTime, rootBone.name)
+      inspectRootPose(client, source.name, 0, rootBone.id, rootBone.name),
+      inspectRootPose(client, source.name, endTime, rootBone.id, rootBone.name)
     ]);
     const previousEnd = previousEndByCharacter.get(beat.characterId);
     const offset = rootMotionOffset(previousEnd, sourceStart.local);
@@ -155,8 +157,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
     }
 
     const [actualStart, actualEnd] = await Promise.all([
-      inspectRootPose(client, occurrenceName, 0, rootBone.name),
-      inspectRootPose(client, occurrenceName, endTime, rootBone.name)
+      inspectRootPose(client, occurrenceName, 0, rootBone.id, rootBone.name),
+      inspectRootPose(client, occurrenceName, endTime, rootBone.id, rootBone.name)
     ]);
     const startError = previousEnd
       ? Math.max(Math.abs(actualStart.local.x - previousEnd.x), Math.abs(actualStart.local.y - previousEnd.y))
@@ -170,7 +172,11 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
       sourceAnimation: source.name,
       occurrenceAnimation: occurrenceName,
       rootBone: rootBone.name,
+      rootBoneId: rootBone.id,
       offset,
+      startPosition: { x: actualStart.local.x, y: actualStart.local.y },
+      endPosition: { x: actualEnd.local.x, y: actualEnd.local.y },
+      carriedFromPreviousSegment: Boolean(previousEnd),
       startError: Number(startError.toFixed(4))
     });
     occurrenceMatches.push({ ...originalMatch, animationName: occurrenceName });
@@ -179,7 +185,9 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
   return {
     matching: { ...matching, matches: occurrenceMatches },
     status: verified.length ? "applied" : "skipped",
-    ...(verified.length ? { rootBones: [...new Set(verified.map(item => item.rootBone))], clonedOccurrences: verified.length, verified } : {}),
+    missingRootCharacters,
+    finalRootPositions: Object.fromEntries(previousEndByCharacter),
+    ...(verified.length ? { rootBones: [...new Set(verified.map(item => item.rootBone))], rootBoneIds: [...new Set(verified.map(item => item.rootBoneId))], clonedOccurrences: verified.length, verified } : {}),
     ...(!verified.length ? { reason: "No matched beat had a measurable root-motion bone." } : {})
   };
 }
@@ -310,11 +318,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
     }
     const rootMotionRebase = await rebaseRootMotionOccurrences(
-      client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }
+      client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
     );
     matching = rootMotionRebase.matching;
     const bonesByCharacter = characterRigs
-      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootName, ...rig.bones.map(bone => bone.name)]]))
+      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
     const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter });
 
