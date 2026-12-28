@@ -16,6 +16,12 @@ Action: sara | looks under the wooden steps | 2.0
 Dialogue: sara | I think I saw it here. | 3.0
 Action: ali | kneels and points to a small key | 2.5
 Dialogue: ali | There it is, beside the stone! | 3.0
+
+# Timed overlap example
+# The fourth field is the scene-local start time in seconds.
+# Sara walks while Ali begins speaking at second 1.
+Action: sara | walks toward Ali | 4 | 0
+Dialogue: ali | Wait for me! | 2 | 1
 ```
 
 Persian labels are also accepted:
@@ -38,6 +44,8 @@ Persian labels are also accepted:
 - Character IDs use letters, numbers, underscores or hyphens.
 - A scene starts with `Scene:` / `صحنه:`. If omitted, one default scene is created.
 - An action or dialogue duration is optional and is measured in seconds.
+- A fourth optional field sets an explicit scene-local start time in seconds: `character_id | content | duration | start_time`.
+- Explicit start times may overlap, allowing actions and dialogue to be planned concurrently. A later beat without an explicit start time begins after the furthest scheduled end so far.
 - Default action duration: 2 seconds.
 - Default dialogue duration: 3 seconds.
 - Dialogue belongs to the named character. There is no implicit narrator.
@@ -46,4 +54,4 @@ Persian labels are also accepted:
 
 ## Output
 
-The compiler emits a versioned JSON plan. Each beat includes its scene-local `localStart` and global `start` / `end` times, duration, character ID, role, content and kind (`action` or `dialogue`). Scenes are placed sequentially on one continuous timeline. The plan is an intermediate representation, not an OpenBone project or rendered video.
+The compiler emits a versioned JSON plan (v2). Each beat includes its scene-local `localStart` and global `start` / `end` times, duration, character ID, role, content and kind (`action` or `dialogue`). Scenes are placed sequentially on one continuous timeline; beats inside a scene may overlap when explicit start times are supplied. The plan flags overlap with `hasOverlaps`. The current OpenBone executor remains sequential and deliberately refuses overlapping plans until multi-layer scene execution is implemented. The plan is an intermediate representation, not an OpenBone project or rendered video.
