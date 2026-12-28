@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { comparePoseSnapshots, normalizePoseSnapshot } from "../src/pose-continuity.js";
+
+const pose = (overrides = {}) => [
+  { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, ...overrides.root },
+  { bone: "head", worldX: 0, worldY: 10, worldRotation: 350, ...overrides.head }
+];
+
+test("measures matching world-space bones within tolerance", () => {
+  const result = comparePoseSnapshots(pose(), pose({
+    root: { worldX: 1, worldY: 0, worldRotation: 2 },
+    head: { worldX: 0, worldY: 11, worldRotation: 4 }
+  }));
+  assert.equal(result.continuous, true);
+  assert.equal(result.comparedBones, 2);
+  assert.equal(result.maxPositionDelta, 1);
+  assert.equal(result.maxRotationDelta, 14);
+});
+
+test("uses shortest angular distance across the 360-degree boundary", () => {
+  const result = comparePoseSnapshots(
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 359 }],
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 1 }]
+  );
+  assert.equal(result.maxRotationDelta, 2);
+  assert.equal(result.continuous, true);
+});
+
+test("reports missing bones and outliers as discontinuities", () => {
+  const result = comparePoseSnapshots(
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 0 }, { bone: "arm", worldX: 1, worldY: 0, worldRotation: 0 }],
+    [{ bone: "root", worldX: 20, worldY: 0, worldRotation: 40 }, { bone: "leg", worldX: 0, worldY: 0, worldRotation: 0 }]
+  );
+  assert.equal(result.continuous, false);
+  assert.deepEqual(result.missingFrom, ["leg"]);
+  assert.deepEqual(result.missingTo, ["arm"]);
+  assert.equal(result.outliers.length, 1);
+});
+
+test("validates malformed pose payloads and tolerances", () => {
+  assert.throws(() => normalizePoseSnapshot("not-json"), /invalid JSON/);
+  assert.throws(() => normalizePoseSnapshot([]), /no measurable bones/);
+  assert.throws(() => comparePoseSnapshots(pose(), pose(), { maxPositionDelta: -1 }), /tolerances/);
+});
