@@ -14,13 +14,13 @@ function splitFields(value) {
   return value.split("|").map(part => part.trim());
 }
 
-function parseDuration(raw, lineNumber) {
+function parseNumber(raw, lineNumber, label, allowZero = false) {
   if (raw === undefined || raw === "") return undefined;
-  const duration = Number(raw);
-  if (!Number.isFinite(duration) || duration <= 0 || duration > 3600) {
-    throw new Error(`Line ${lineNumber}: duration must be a number greater than 0 and no more than 3600 seconds.`);
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 3600 || (!allowZero && value === 0)) {
+    throw new Error(`Line ${lineNumber}: ${label} must be a ${allowZero ? "non-negative" : "positive"} number no greater than 3600 seconds.`);
   }
-  return duration;
+  return value;
 }
 
 export function validateScenarioObject(value) {
@@ -66,10 +66,14 @@ export function validateScenarioObject(value) {
       }
       if (!content) throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has empty content.`);
       const duration = beat.duration;
+      const at = beat.at;
       if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0 || duration > 3600)) {
         throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has an invalid duration.`);
       }
-      return { kind: beat.kind, characterId, content, ...(duration === undefined ? {} : { duration }) };
+      if (at !== undefined && (!Number.isFinite(at) || at < 0 || at > 3600)) {
+        throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has an invalid start time (at).`);
+      }
+      return { kind: beat.kind, characterId, content, ...(duration === undefined ? {} : { duration }), ...(at === undefined ? {} : { at }) };
     });
     return { id: `scene-${sceneIndex + 1}`, title: sceneTitle, beats };
   });
@@ -140,9 +144,10 @@ export function parseScenario(source) {
     const fields = splitFields(value);
     const characterId = fields[0];
     const content = fields[1];
-    const duration = parseDuration(fields[2], index + 1);
-    if (fields.length < 2 || !characterId || !content || fields.length > 3) {
-      throw new Error(`Line ${index + 1}: ${kind} format is "character_id | content | optional_duration".`);
+    const duration = parseNumber(fields[2], index + 1, "duration");
+    const at = parseNumber(fields[3], index + 1, "start time (at)", true);
+    if (fields.length < 2 || !characterId || !content || fields.length > 4) {
+      throw new Error(`Line ${index + 1}: ${kind} format is "character_id | content | optional_duration | optional_start_time".`);
     }
     if (!characterIds.has(characterId)) {
       throw new Error(`Line ${index + 1}: character "${characterId}" must be declared before use.`);
@@ -152,7 +157,8 @@ export function parseScenario(source) {
       kind,
       characterId,
       content,
-      ...(duration === undefined ? {} : { duration })
+      ...(duration === undefined ? {} : { duration }),
+      ...(at === undefined ? {} : { at })
     });
   }
 
