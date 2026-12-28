@@ -14,7 +14,8 @@ Implemented:
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
-- Measured pose-boundary diagnostics: query OpenBone's evaluated world-space bone positions/rotations at adjacent same-character clip boundaries and report missing bones, positional jumps and angular jumps against configurable tolerances.
+- Measured pose-boundary diagnostics: query OpenBone's evaluated world-space bone positions/rotations and local transforms at adjacent same-character clip boundaries.
+- Automatic short pose-handoff clips: when adjacent beats have different measured poses, create a transition animation using local bone x/y/rotation keyframes and insert it between the story states. Handoff duration is included in simulation, GIF and video export.
 - Optional MP4/WebM export through OpenBone when FFmpeg is installed.
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
@@ -22,7 +23,7 @@ Implemented:
 - Optional multi-character builds: import one existing `.obone` rig per scenario character into a stage project, keep imported clips scoped to their owner, space the rigs across the stage, and generate missing motions against that character's own bones.
 - Long-form segmentation planner: divide stories into bounded segments at beat boundaries while preserving global time, source scene/beat identity and character continuity references.
 
-**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Pose-boundary diagnostics identify discontinuities but do not yet auto-correct them. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
+**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. The current staging pass spaces characters horizontally and sequences their beats one at a time; it does not yet provide dialogue-aware blocking, simultaneous acting, camera shots or automatic scene transitions. Complete previews remain limited to 20 seconds. Pose handoffs interpolate shared bones from the outgoing clip's measured end pose to the incoming clip's measured start pose. They do not yet rebase per-occurrence root motion, preserve cumulative travel across reused clips, or maintain camera/scene continuity; long-form segments are still planning manifests rather than independently rendered clips joined into one film. Procedural motion is a conservative first pass driven by bone names; it is not full-body motion capture or high-quality acting. Dialogue gestures are not phoneme-accurate lip sync. It refuses unmatched dialogue instead of replacing it with idle.
 
 ### Long-form planning (new first pass)
 
