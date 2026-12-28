@@ -309,7 +309,10 @@ try {
   const longStoryText = await readFile(new URL("../examples/one-minute-story.txt", import.meta.url), "utf8");
   const longStoryPlan = compileScenario(parseScenario(longStoryText), { fps: 24 });
   assert.equal(longStoryPlan.duration, 60, "the story source must be exactly 60 seconds");
-  assert.equal(longStoryPlan.scenes.reduce((sum, scene) => sum + scene.beats.length, 0), 60);
+  const longStoryBeats = longStoryPlan.scenes.flatMap(scene => scene.beats);
+  assert.equal(longStoryBeats.filter(beat => !beat.generated).length, 60, "the story source must contain 60 authored beats");
+  assert.equal(longStoryBeats.filter(beat => beat.generated).length, 12, "each dialogue line should add a simultaneous listener reaction");
+  assert.equal(longStoryPlan.hasOverlaps, true, "the long story must retain simultaneous listener acting");
   const longStoryResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, longStoryPlan, {
     characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
     characterOrder: longStoryPlan.characters.map(character => character.id),
