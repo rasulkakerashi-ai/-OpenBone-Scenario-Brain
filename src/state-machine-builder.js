@@ -332,6 +332,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         }
         generatedByType.set(motionKey, motion.name);
         generatedMotions.push({
+          characterId: beat.characterId,
           type: motion.type,
           animation: motion.name,
           duration: motion.duration,
