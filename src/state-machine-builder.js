@@ -79,6 +79,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
   const beats = plan.scenes.flatMap(scene => scene.beats);
   const matchByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
   const previousEndByCharacter = new Map(Object.entries(initialRootPositions).map(([id, point]) => [id, { x: point.x, y: point.y }]));
+  const seededCharacterIds = new Set(Object.keys(initialRootPositions));
+  const seenCharacterIds = new Set();
   const missingRootCharacters = plan.characters.filter(character => !rootByCharacter[character.id]).map(character => character.id);
   const clonedNames = new Set(animations.map(animation => animation.name));
   const occurrenceMatches = [];
@@ -167,6 +169,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
       throw new Error("Root-motion rebase for " + beat.id + " failed measured start-pose verification (error " + startError.toFixed(3) + ").");
     }
     previousEndByCharacter.set(beat.characterId, { x: actualEnd.local.x, y: actualEnd.local.y });
+    seenCharacterIds.add(beat.characterId);
     verified.push({
       beatId: beat.id,
       characterId: beat.characterId,
@@ -177,7 +180,7 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
       offset,
       startPosition: { x: actualStart.local.x, y: actualStart.local.y },
       endPosition: { x: actualEnd.local.x, y: actualEnd.local.y },
-      carriedFromPreviousSegment: Boolean(previousEnd),
+      carriedFromPreviousSegment: seededCharacterIds.has(beat.characterId) && !seenCharacterIds.has(beat.characterId),
       startError: Number(startError.toFixed(4))
     });
     occurrenceMatches.push({ ...originalMatch, animationName: occurrenceName });
