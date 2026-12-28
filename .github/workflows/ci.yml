@@ -99,6 +99,9 @@ jobs:
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
             openbone-segment-001.gif
+            openbone-60s-story.mp4
+            openbone-60s-story-manifest.json
+            openbone-60s-story-segment-001.gif
             docs/openbone-tool-catalog.md
             docs/openbone-tool-catalog.json
           if-no-files-found: ignore
@@ -125,4 +128,7 @@ jobs:
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
+            openbone-60s-story.mp4
+            openbone-60s-story-manifest.json
+            openbone-60s-story-segment-001.gif
           if-no-files-found: ignore
