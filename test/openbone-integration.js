@@ -233,6 +233,10 @@ try {
   assert.ok(result.matching.readyForExecution);
   assert.equal(result.poseContinuity.status, "measured");
   assert.ok(result.poseContinuity.checkedTransitions >= 1, "OpenBone should measure same-character clip boundaries");
+  assert.equal(result.poseContinuity.continuousAfterHandoffs + result.poseContinuity.unresolvedTransitions,
+    result.poseContinuity.checkedTransitions, "every measured transition must be continuous, bridged by a verified handoff, or explicitly unresolved");
+  assert.equal(result.poseContinuity.bridgedTransitions, result.poseHandoffs.filter(item => item.verified).length,
+    "only measured and verified handoffs count as continuity bridges");
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
   const artifactPath = process.env.GITHUB_WORKSPACE
@@ -442,7 +446,7 @@ try {
     poseHandoffsCreated: result.poseHandoffsCreated,
     poseHandoffsVerified: result.poseHandoffs.filter(item => item.verified).length,
     rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0, distinctRigRoots: new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size },
-    poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
+    poseContinuity: { checked: result.poseContinuity.checkedTransitions, rawContinuous: result.poseContinuity.continuousTransitions, bridged: result.poseContinuity.bridgedTransitions, unresolved: result.poseContinuity.unresolvedTransitions, continuousAfterHandoffs: result.poseContinuity.continuousAfterHandoffs },
     previewBytes: preview.size,
     nativeDialogueAudio: { status: audioTrack.status, lipSync: audioTrack.lipSync, audioStreamVerified },
     concurrentRender: {
