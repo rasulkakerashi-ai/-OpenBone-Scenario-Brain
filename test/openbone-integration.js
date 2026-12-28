@@ -14,6 +14,8 @@ const projectPath = join(directory, "ci-character.obone");
 const friendPath = join(directory, "ci-friend.obone");
 const stagePath = join(directory, "ci-stage.obone");
 const previewPath = join(directory, "ci-preview.gif");
+const overlapStagePath = join(directory, "ci-overlap-stage.obone");
+const overlapPreviewPath = join(directory, "ci-overlap-preview.gif");
 const segmentStagePath = join(directory, "ci-segment-stage.obone");
 const segmentOutputDir = join(directory, "segmented-story");
 let client;
@@ -121,6 +123,49 @@ try {
     : null;
   if (mp4ArtifactPath) await copyFile(videoPath, mp4ArtifactPath);
 
+  // Two independent character tracks start together, then continue with their
+  // own second beat. This proves native OpenBone layer playback, not just plan data.
+  const overlapStage = JSON.parse(toolText(await client.callTool({
+    name: "new_project",
+    arguments: { name: "Scenario Brain Concurrent Stage", path: overlapStagePath, width: 480, height: 240 }
+  })));
+  assert.ok(overlapStage.rootBone, "OpenBone should create the stage for concurrent character tracks");
+  const overlapScenario = parseScenario([
+    "Character: ci_actor | Test actor | integration fixture",
+    "Character: ci_friend | Test friend | integration fixture",
+    "Scene: Concurrent character tracks",
+    "Action: ci_actor | walks across the stage | 1 | 0",
+    "Action: ci_friend | waves hello | 1 | 0",
+    "Dialogue: ci_actor | Hello from the concurrent scene | 1 | 1",
+    "Action: ci_friend | jumps over a puddle | 1 | 1"
+  ].join("\n"));
+  const overlapPlan = compileScenario(overlapScenario, { fps: 24 });
+  assert.equal(overlapPlan.hasOverlaps, true, "the fixture must contain simultaneous actions");
+  const overlapResult = await buildSequenceWithClient(client, overlapStagePath, overlapPlan, {
+    characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+    characterOrder: ["ci_actor", "ci_friend"],
+    previewPath: overlapPreviewPath
+  });
+  assert.equal(overlapResult.status, "preview-rendered");
+  assert.equal(overlapResult.concurrent, true);
+  assert.equal(overlapResult.duration, 2, "concurrent tracks must preserve the shared two-second timeline");
+  assert.equal(overlapResult.beatsCreated, 4);
+  assert.equal(overlapResult.characterLayers.length, 2);
+  assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
+  const concurrentMachines = JSON.parse(toolText(await client.callTool({
+    name: "get_document",
+    arguments: { section: "stateMachines" }
+  })));
+  const concurrentMachine = concurrentMachines.find(item => item.name === overlapResult.stateMachine);
+  assert.ok(concurrentMachine, "OpenBone should persist the concurrent state machine");
+  assert.equal(concurrentMachine.layers.length, 2, "each character must have an independent state-machine layer");
+  assert.ok(concurrentMachine.layers.every(layer => layer.states.length === 2), "each character layer should contain its two scheduled beats");
+  const overlapPreview = await stat(overlapPreviewPath);
+  assert.ok(overlapPreview.size > 100, "OpenBone should render a combined GIF with both character layers");
+  if (process.env.GITHUB_WORKSPACE) {
+    await copyFile(overlapPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-overlap-preview.gif"));
+  }
+
   let segmentedResult = null;
   let segmentedVideoBytes = 0;
   if (canExportMp4) {
@@ -162,6 +207,12 @@ try {
     rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0, distinctRigRoots: new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size },
     poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
     previewBytes: preview.size,
+    concurrentRender: {
+      status: overlapResult.concurrent ? "passed" : "failed",
+      characterLayers: overlapResult.characterLayers.length,
+      duration: overlapResult.duration,
+      previewBytes: overlapPreview.size
+    },
     mp4Exported: Boolean(result.exportResult),
     mp4Error: result.exportError ?? null,
     segmentedRender: segmentedResult ? { status: segmentedResult.status, segments: segmentedResult.segmentCount, crossSegmentRootChecks: segmentedResult.rootContinuity.checks.length, joinedVideoBytes: segmentedVideoBytes } : { status: "skipped", reason: "FFmpeg unavailable on this runner" },
