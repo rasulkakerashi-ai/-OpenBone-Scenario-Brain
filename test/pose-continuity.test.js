@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { comparePoseSnapshots, normalizePoseSnapshot } from "../src/pose-continuity.js";
 
 const pose = (overrides = {}) => [
-  { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, ...overrides.root },
-  { bone: "head", worldX: 0, worldY: 10, worldRotation: 350, ...overrides.head }
+  { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 }, ...overrides.root },
+  { bone: "head", worldX: 0, worldY: 10, worldRotation: 350, local: { x: 0, y: 10, rotation: 350 }, ...overrides.head }
 ];
 
 test("measures matching world-space bones within tolerance", () => {
@@ -20,8 +20,8 @@ test("measures matching world-space bones within tolerance", () => {
 
 test("uses shortest angular distance across the 360-degree boundary", () => {
   const result = comparePoseSnapshots(
-    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 359 }],
-    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 1 }]
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 359, local: { x: 0, y: 0, rotation: 359 } }],
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 1, local: { x: 0, y: 0, rotation: 1 } }]
   );
   assert.equal(result.maxRotationDelta, 2);
   assert.equal(result.continuous, true);
@@ -29,8 +29,8 @@ test("uses shortest angular distance across the 360-degree boundary", () => {
 
 test("reports missing bones and outliers as discontinuities", () => {
   const result = comparePoseSnapshots(
-    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 0 }, { bone: "arm", worldX: 1, worldY: 0, worldRotation: 0 }],
-    [{ bone: "root", worldX: 20, worldY: 0, worldRotation: 40 }, { bone: "leg", worldX: 0, worldY: 0, worldRotation: 0 }]
+    [{ bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 } }, { bone: "arm", worldX: 1, worldY: 0, worldRotation: 0, local: { x: 1, y: 0, rotation: 0 } }],
+    [{ bone: "root", worldX: 20, worldY: 0, worldRotation: 40, local: { x: 20, y: 0, rotation: 40 } }, { bone: "leg", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 } }]
   );
   assert.equal(result.continuous, false);
   assert.deepEqual(result.missingFrom, ["leg"]);
