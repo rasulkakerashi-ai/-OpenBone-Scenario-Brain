@@ -141,7 +141,7 @@ try {
     "Dialogue: ci_actor | Hello from the concurrent scene | 1 | 1",
     "Dialogue: ci_friend | Hello back from the other side | 1 | 1",
     "Action: ci_friend | nods to show agreement | 1 | 2",
-    "Action: ci_actor | offers the book to ci_friend | 1 | 3",
+    "Action: ci_actor | offers the book to ci_friend | 1 | 2",
     "Action: ci_friend | receives the book from ci_actor | 1 | 3"
   ].join("\n"));
   const overlapPlan = compileScenario(overlapScenario, { fps: 24 });
