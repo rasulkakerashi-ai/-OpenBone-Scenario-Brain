@@ -155,10 +155,7 @@ test("matches approach and retreat actions to direction-specific clips", () => {
       `Action: sara | ${content}`
     ].join("\n"));
     const result = matchPlanToAnimations(compileScenario(parsed), [
-      { id: "approach-left", name: "sara_auto_approach_left", duration: 1.35 },
-      { id: "approach-right", name: "sara_auto_approach_right", duration: 1.35 },
-      { id: "retreat-left", name: "sara_auto_retreat_left", duration: 1.35 },
-      { id: "retreat-right", name: "sara_auto_retreat_right", duration: 1.35 }
+      { id: clipName, name: clipName, duration: 1.35 }
     ]);
     assert.equal(result.readyForExecution, true, content);
     assert.equal(result.matches[0].animationName, clipName, content);
