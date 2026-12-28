@@ -24,7 +24,7 @@ class FakeClient {
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "export_file", "undo"
+      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -56,7 +56,7 @@ class FakeClient {
     if (name === "create_state_machine") {
       return { content: [{ type: "text", text: JSON.stringify({ id: "sm1", layer: "sm1_layer1" }) }] };
     }
-    if (name === "render_gif") {
+    if (name === "inspect_pose") {\n      return { content: [{ type: "text", text: JSON.stringify([{ bone: "root", worldX: args.time ?? 0, worldY: 0, worldRotation: 0 }]) }] };\n    }\n    if (name === "render_gif") {
       return { content: [{ type: "text", text: "Saved preview.gif" }] };
     }
     if (name === "export_file") {
