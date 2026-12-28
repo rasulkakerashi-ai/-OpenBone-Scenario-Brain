@@ -118,8 +118,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         while (existingNames.has(motionName)) motionName = `${baseMotionName}_${motionSuffix++}`;
         motion.name = motionName;
 
-        await call(client, "create_animation", { name: motion.name, duration: motion.duration });
+        const createdMotion = parseJson(await call(client, "create_animation", { name: motion.name, duration: motion.duration }), "create_animation");
         mutationCount += 1;
+        if (characterRigs?.[beat.characterId] && createdMotion.id) {
+          characterRigs[beat.characterId].animationIds.push(createdMotion.id);
+        }
         for (const item of motion.timelines) {
           await call(client, "set_keys", {
             animation: motion.name,
