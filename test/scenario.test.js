@@ -76,3 +76,29 @@ test("CLI creates a nested output directory and writes a JSON plan", async () =>
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("CLI writes a long-form segmented plan without modifying an OpenBone project", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scenario-segments-"));
+  try {
+    const input = join(directory, "story.txt");
+    const output = join(directory, "nested", "story.segments.json");
+    await (await import("node:fs/promises")).writeFile(input, [
+      "Title: Long story",
+      "Character: sara | Sara",
+      "Scene: Arrival",
+      "Action: sara | walks to the gate | 4",
+      "Dialogue: sara | I am here | 3",
+      "Scene: Departure",
+      "Action: sara | walks away | 4"
+    ].join("\\n"));
+    const cli = fileURLToPath(new URL("../src/cli.js", import.meta.url));
+    const run = spawnSync(process.execPath, [cli, "segment", input, "--max-seconds", "5", "--out", output], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const segmented = JSON.parse(await readFile(output, "utf8"));
+    assert.equal(segmented.segmentCount, 3);
+    assert.ok(segmented.segments.every(segment => segment.duration <= 5));
+    assert.match(run.stdout, /Planning only/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
