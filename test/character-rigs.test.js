@@ -115,3 +115,39 @@ test("keeps a character's stage x-position when earlier characters are absent fr
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("places the most frequent dialogue partners beside one another near stage center", async () => {
+  const { planDialogueBlocking } = await import("../src/character-rigs.js");
+  const plan = {
+    characters: ["narrator", "sara", "ali", "guard"].map(id => ({ id })),
+    scenes: [{ beats: [
+      { id: "d1", kind: "dialogue", characterId: "sara", start: 0, duration: 1 },
+      { id: "d2", kind: "dialogue", characterId: "ali", start: 2, duration: 1 },
+      { id: "d3", kind: "dialogue", characterId: "sara", start: 4, duration: 1 },
+      { id: "d4", kind: "dialogue", characterId: "ali", start: 6, duration: 1 },
+      { id: "d5", kind: "dialogue", characterId: "guard", start: 20, duration: 1 }
+    ] }]
+  };
+  const blocking = planDialogueBlocking(plan);
+  assert.deepEqual(blocking.focusPair, ["sara", "ali"]);
+  assert.equal(blocking.exchangeCount, 2);
+  assert.deepEqual(blocking.order, ["narrator", "sara", "ali", "guard"]);
+  assert.equal(blocking.positions.sara, -70);
+  assert.equal(blocking.positions.ali, 70);
+});
+
+test("preserves an explicit stable cast order while still reporting the dialogue focus pair", async () => {
+  const { planDialogueBlocking } = await import("../src/character-rigs.js");
+  const plan = {
+    characters: [{ id: "sara" }, { id: "ali" }, { id: "guard" }],
+    scenes: [{ beats: [
+      { id: "d1", kind: "dialogue", characterId: "ali", start: 0, duration: 1 },
+      { id: "d2", kind: "dialogue", characterId: "sara", start: 1, duration: 1 }
+    ] }]
+  };
+  const blocking = planDialogueBlocking(plan, ["guard", "sara", "ali"]);
+  assert.deepEqual(blocking.order, ["guard", "sara", "ali"]);
+  assert.deepEqual(blocking.focusPair, ["ali", "sara"]);
+  assert.deepEqual(blocking.positions, { guard: -140, sara: 0, ali: 140 });
+});
