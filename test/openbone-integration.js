@@ -342,12 +342,12 @@ try {
     characterOrder: longStoryPlan.characters.map(character => character.id),
     outputDir: longStoryOutputDir,
     maxSegmentDuration: 10,
-    maxSegmentBeats: 10
+    maxSegmentBeats: 20
   });
   assert.equal(longStoryResult.status, "segmented-video-rendered");
   assert.equal(longStoryResult.totalDuration, 60);
   assert.equal(longStoryResult.segmentCount, 6);
-  assert.ok(longStoryResult.renderedDuration >= 60 && longStoryResult.renderedDuration < 72,
+  assert.ok(longStoryResult.renderedDuration >= 60 && longStoryResult.renderedDuration < 61,
     "one-minute source story should render to approximately one minute including measured pose handoffs");
   assert.ok(longStoryResult.rootContinuity.checks.length >= 10,
     "both characters must carry measured root positions across the two segment boundaries");
