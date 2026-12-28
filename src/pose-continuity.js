@@ -100,6 +100,10 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
     const to = normalizePoseSnapshot(toText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
     const handoff = buildPoseHandoff(from, to, options.handoffDuration ?? 0.16);
+    if (handoff && options.boneIdsByCharacter?.[previousBeat.characterId]) {
+      const ids = options.boneIdsByCharacter[previousBeat.characterId];
+      handoff.bones = handoff.bones.map(item => ({ ...item, id: ids[item.bone] ?? item.bone }));
+    }
     checks.push({
       characterId: previousBeat.characterId,
       fromBeatId: previousBeat.id,
