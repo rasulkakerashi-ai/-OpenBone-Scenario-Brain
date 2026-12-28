@@ -7,10 +7,9 @@ export function findRootMotionBone(bones, preferredNames = []) {
   const rank = bone => {
     const name = bone.name.normalize("NFKC").toLocaleLowerCase();
     if (!ROOT_MOTION_NAMES.test(bone.name)) return 99;
-    if (preferred.has(bone.name)) return -1;
-    if (/^(?:hip|hips|pelvis)(?:[ _-]\\d+)?$/u.test(name)) return 0;
-    if (/^root(?:[-_ ]?motion)?$/u.test(name)) return 1;
-    return ROOT_MOTION_NAMES.test(bone.name) ? 2 : 99;
+    if (/^(?:hip|hips|pelvis)(?:[ _-]\\d+)?$/u.test(name)) return preferred.has(bone.name) ? -1 : 0;
+    if (/^root(?:[-_ ]?motion)?(?:[ _-]\\d+)?$/u.test(name)) return preferred.has(bone.name) ? 1 : 2;
+    return 99;
   };
   return candidates
     .map(bone => ({ bone, rank: rank(bone) }))
