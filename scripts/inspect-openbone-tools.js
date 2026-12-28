@@ -19,7 +19,7 @@ export function renderCatalog(tools, version = "@openbone/mcp (installed)") {
   ];
   for (const tool of sorted) {
     const description = String(tool.description ?? "No description supplied by this server.").replace(/\s+/g, " ").replace(/\|/g, "\\|");
-    const schema = JSON.stringify(tool.inputSchema ?? {});
+    const schema = JSON.stringify(tool.inputSchema ?? {}).replace(/\\|/g, "\\\\|");
     lines.push("| `" + tool.name + "` | " + description + " | `" + schema + "` |");
   }
   lines.push("", "## Operating rule", "", "Before implementing a capability, search this catalog for an existing OpenBone tool and inspect its input schema. Prefer the native tool. Add Scenario Brain code only for orchestration, missing behavior, validation, or a documented limitation. Never infer that a tool exists from a category name; confirm it in the live catalog.", "");
@@ -31,6 +31,10 @@ try {
   const result = await client.listTools();
   const tools = result.tools ?? [];
   if (!tools.length) throw new Error("OpenBone returned an empty tools/list response.");
+  const names = tools.map(tool => tool.name);
+  if (new Set(names).size !== names.length) throw new Error("OpenBone returned duplicate tool names.");
+  const missingSchemas = tools.filter(tool => !tool.inputSchema || typeof tool.inputSchema !== "object");
+  if (missingSchemas.length) throw new Error("Tools missing input schemas: " + missingSchemas.map(tool => tool.name).join(", "));
   const version = "@openbone/mcp 0.6.2 (project-pinned)";
   const markdown = renderCatalog(tools, version);
   const json = JSON.stringify({ package: version, discoveredAt: new Date().toISOString(), count: tools.length, tools }, null, 2) + "\n";
