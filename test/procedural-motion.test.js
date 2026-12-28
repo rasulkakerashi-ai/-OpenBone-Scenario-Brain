@@ -84,3 +84,24 @@ test("keeps the neutral speaking pose when no dialogue gaze target is known", as
   const head = motion.timelines.find(track => track.boneId === "head");
   assert.equal(head.keys.at(-1).value, 0);
 });
+
+test("recognizes and builds a compact listener nod reaction", () => {
+  const beat = { kind: "action", content: "nods to show agreement" };
+  assert.equal(inferMotionType(beat), "nod");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "nod");
+  const head = motion.timelines.find(item => item.boneId === "head" && item.property === "rotation");
+  assert.deepEqual(head.keys.map(key => key.time), [0, 0.18, 0.378, 0.576, 0.738, 0.9]);
+  assert.equal(head.keys.at(-1).value, 0);
+  assert.throws(() => buildProceduralMotion(beat, [{ id: "root", name: "root" }]), /Nod requires a recognizable head or torso/);
+});
+
+test("builds a restrained listening reaction without inventing arm movement", () => {
+  const beat = { kind: "action", content: "listens carefully" };
+  assert.equal(inferMotionType(beat), "listen");
+  const motion = buildProceduralMotion(beat, bones, "Conversation");
+  assert.equal(motion.type, "listen");
+  assert.ok(motion.timelines.some(item => item.boneId === "head"));
+  assert.ok(motion.timelines.some(item => item.boneId === "torso"));
+  assert.equal(motion.timelines.some(item => item.boneId.startsWith("arm-")), false);
+});
