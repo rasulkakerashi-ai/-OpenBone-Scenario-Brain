@@ -4,6 +4,7 @@ import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
 import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
+import { measureAdjacentPoseContinuity } from "./pose-continuity.js";
 
 function parseJson(value, label) {
   try {
@@ -37,7 +38,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "undo",
+    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
   ];
@@ -157,6 +158,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
       throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
     }
+    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching);
+
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
     }
@@ -260,6 +263,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       ...(exportError ? { exportError } : {}),
       simulationLog,
       matching,
+      poseContinuity,
       generatedMotions,
       ...(characterRigs ? {
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
