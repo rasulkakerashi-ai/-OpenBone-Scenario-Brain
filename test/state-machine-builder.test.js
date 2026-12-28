@@ -57,7 +57,16 @@ class FakeClient {
       return { content: [{ type: "text", text: JSON.stringify({ id: "sm1", layer: "sm1_layer1" }) }] };
     }
     if (name === "inspect_pose") {
-      return { content: [{ type: "text", text: JSON.stringify([{ bone: "root", worldX: args.time ?? 0, worldY: 0, worldRotation: 0, local: { x: args.time ?? 0, y: 0, rotation: 0 } }]) }] };
+      const animation = this.animations.find(item => item.name === args.animation);
+      const sample = property => {
+        const timeline = animation?.timelines?.find(item => item.id === "root" && item.property === property);
+        if (!timeline?.keys?.length) return args.time ?? 0;
+        const first = timeline.keys[0], last = timeline.keys.at(-1);
+        const fraction = Math.max(0, Math.min(1, (args.time ?? 0) / (animation.duration || 1)));
+        return first.value + (last.value - first.value) * fraction;
+      };
+      const x = sample("x"), y = sample("y"), rotation = sample("rotation");
+      return { content: [{ type: "text", text: JSON.stringify([{ bone: "root", worldX: x, worldY: y, worldRotation: rotation, local: { x, y, rotation } }]) }] };
     }
     if (name === "render_gif") {
       return { content: [{ type: "text", text: "Saved preview.gif" }] };
