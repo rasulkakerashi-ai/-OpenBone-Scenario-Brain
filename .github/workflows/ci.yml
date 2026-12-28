@@ -54,9 +54,11 @@ jobs:
           sudo apt-get install -y ffmpeg
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Discover every live OpenBone MCP tool and schema
+        run: npm run openbone:catalog
       - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
-      - name: Upload generated preview
+      - name: Upload generated preview and live tool catalog
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -67,6 +69,8 @@ jobs:
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
             openbone-segment-001.gif
+            docs/openbone-tool-catalog.md
+            docs/openbone-tool-catalog.json
           if-no-files-found: ignore
 
   openbone-integration-windows:
