@@ -4,30 +4,34 @@
 
 The integration launches the official `@openbone/mcp` server as a child process using the Model Context Protocol SDK. It does not modify OpenBone files directly.
 
-For the read-only inspection command, it:
-1. Connects to the local MCP server over stdio.
-2. Discovers the server's tools and verifies the required tool names exist.
-3. Opens the requested `.obone` project.
-4. Reads the project summary, skeleton and animations.
-5. Runs OpenBone's document validator.
-6. Closes the MCP client.
+For inspection and execution, it:
+1. Connects to the local MCP server over stdio and discovers the available tools.
+2. Opens the requested `.obone` project and checks its baseline validation.
+3. Reads the existing skeleton, animations and state machines.
+4. Prefers existing clips; when a supported action has no matching clip, creates editable keyframes with `create_animation` and `set_keys`.
+5. Builds a sequential state machine using the matched or generated clips.
+6. Validates, simulates and renders a GIF preview.
+7. Attempts to undo every edit made by the builder if a later step fails.
 
-## Command
+## Commands
 
 ```bash
 node src/cli.js inspect path/to/character.obone
+node src/cli.js prepare story.txt --project path/to/character.obone --ollama
+node src/cli.js build story.txt --project path/to/character.obone --ollama
 ```
 
-The report is printed as JSON. Inspection does not intentionally edit or save the project.
+The `inspect` command is read-only. `prepare` also makes no edits. `build` intentionally edits the selected OpenBone project by adding helper animations and a new state machine; it does not overwrite the project file with a different document.
 
 ## Safety and compatibility
 
 - The project path is resolved to an absolute path before it is sent to OpenBone.
 - The client checks tool availability at runtime instead of assuming every server version has identical capabilities.
-- The current command is read-only after opening the project. Future write operations must be explicit and must not overwrite an existing project.
+- The builder validates the project before making edits and again before rendering.
+- It uses only OpenBone's public MCP editing operations; it does not write undocumented fields into the `.obone` file.
 - OpenBone MCP tools can read and write files with the permissions of the current user. Only inspect trusted project files and keep the MCP server local.
-- The OpenBone package is installed on demand by `npx`; first use requires internet access. A later offline-friendly installation path can be added once the runtime packaging is selected.
+- The OpenBone package is installed on demand by `npx`; first use requires internet access. A later offline-friendly installation path can be added once runtime packaging is selected.
 
 ## Verified upstream tool contract
 
-The upstream MCP server registers `open_project`, `get_summary`, `get_document` and `validate`. The latter returns document issues or a clean validation message. The executor relies only on these public tools for inspection.
+The upstream MCP server registers `open_project`, `get_summary`, `get_document`, `validate`, `create_animation`, `set_keys`, `create_state_machine`, `add_state`, `simulate_state_machine`, `render_gif` and `undo`. The builder discovers tools at runtime and calls only the operations required for the selected workflow.

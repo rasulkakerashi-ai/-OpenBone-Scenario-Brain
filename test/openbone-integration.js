@@ -22,7 +22,8 @@ try {
   assert.ok(project.rootBone, "OpenBone should return the new project's root bone id");
 
   const operations = [
-    ["add_bone", { name: "torso", parent: project.rootBone, length: 60, x: 0, y: 0 }],
+    ["add_bone", { name: "hip", parent: project.rootBone, length: 0, x: 0, y: 0 }],
+    ["add_bone", { name: "torso", parent: "hip", length: 60, x: 0, y: 0 }],
     ["add_slot", { name: "torso", bone: "torso" }],
     ["add_shape", { slot: "torso", shape: "rect", width: 36, height: 72, fill: "#55aadd" }],
     ["add_bone", { name: "head", parent: "torso", length: 24, x: 0, y: 42 }],
@@ -30,9 +31,17 @@ try {
     ["add_shape", { slot: "head", shape: "ellipse", width: 26, height: 26, fill: "#f0c090" }],
     ["add_bone", { name: "jaw", parent: "head", length: 8, x: 0, y: -8 }],
     ["add_bone", { name: "front-thigh", parent: "torso", length: 32, x: -10, y: -34, rotation: -90 }],
+    ["add_slot", { name: "front-thigh", bone: "front-thigh" }],
+    ["add_shape", { slot: "front-thigh", shape: "rect", width: 10, height: 32, fill: "#334455" }],
     ["add_bone", { name: "back-thigh", parent: "torso", length: 32, x: 10, y: -34, rotation: -90 }],
+    ["add_slot", { name: "back-thigh", bone: "back-thigh" }],
+    ["add_shape", { slot: "back-thigh", shape: "rect", width: 10, height: 32, fill: "#667788" }],
     ["add_bone", { name: "front-arm", parent: "torso", length: 28, x: -18, y: 24, rotation: 180 }],
-    ["add_bone", { name: "back-arm", parent: "torso", length: 28, x: 18, y: 24, rotation: 180 }]
+    ["add_slot", { name: "front-arm", bone: "front-arm" }],
+    ["add_shape", { slot: "front-arm", shape: "rect", width: 10, height: 28, fill: "#f0c090" }],
+    ["add_bone", { name: "back-arm", parent: "torso", length: 28, x: 18, y: 24, rotation: 180 }],
+    ["add_slot", { name: "back-arm", bone: "back-arm" }],
+    ["add_shape", { slot: "back-arm", shape: "rect", width: 10, height: 28, fill: "#d0a070" }]
   ];
 
   for (const [name, args] of operations) {
@@ -43,14 +52,17 @@ try {
     "Character: ci_actor | Test actor | integration fixture",
     "Scene: MCP procedural motion integration",
     "Action: ci_actor | walks across the stage | 1",
-    "Dialogue: ci_actor | Hello from the integration test | 1"
+    "Dialogue: ci_actor | Hello from the integration test | 1",
+    "Action: ci_actor | jumps over a puddle | 1",
+    "Action: ci_actor | waves hello | 1",
+    "Action: ci_actor | looks around | 1"
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
   const result = await buildSequenceWithClient(client, projectPath, plan, { previewPath });
   assert.equal(result.status, "preview-rendered");
-  assert.equal(result.statesCreated, 2);
-  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["talk", "walk"]);
+  assert.equal(result.statesCreated, 5);
+  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["jump", "look", "talk", "walk", "wave"]);
   assert.ok(result.matching.readyForExecution);
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
