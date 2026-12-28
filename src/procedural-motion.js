@@ -92,6 +92,12 @@ export function buildProceduralMotion(beat, bones, title = "scenario") {
     add(g.forearms, "rotation", (bone, i) => cycle(8, sideSign(bone, i) > 0 ? Math.PI : 0));
     add(g.torso, "rotation", () => cycle(type === "run" ? 6 : 3));
     add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 4 : 2], [0.5, 0], [0.75, type === "run" ? 4 : 2], [1, 0]]);
+    const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
+    if (g.hips.length && !inPlace) {
+      const direction = /left|چپ/u.test(normalize(beat.content)) ? -1 : 1;
+      const travel = (type === "run" ? 140 : 85) * direction;
+      add(g.hips, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
+    }
     add(g.head, "rotation", () => cycle(-2));
   } else if (type === "jump") {
     requireBones([...g.thighs, ...g.hips], "Jump requires a recognizable thigh or hip bone.");

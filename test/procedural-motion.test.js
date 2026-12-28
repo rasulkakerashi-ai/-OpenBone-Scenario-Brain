@@ -27,6 +27,10 @@ test("builds walk keyframes from named leg and arm bones using absolute values",
   assert.equal(front.keys[0].value, -90);
   assert.notEqual(front.keys[1].value, -90);
   assert.equal(front.keys.at(-1).value, -90);
+  const hipTravel = motion.timelines.find(item => item.boneId === "hip" && item.property === "x");
+  assert.equal(hipTravel.keys.at(-1).value, 85);
+  const stationary = buildProceduralMotion({ kind: "action", content: "walks in place" }, bones, "Garden");
+  assert.equal(stationary.timelines.some(item => item.boneId === "hip" && item.property === "x"), false);
 });
 
 test("builds a wave only when an arm bone is identifiable", () => {
