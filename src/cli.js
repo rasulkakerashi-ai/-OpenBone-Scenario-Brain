@@ -11,7 +11,7 @@ import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 import { connectOpenBone } from "./openbone-client.js";
-import { createProceduralCharacter, autoRigCharacter } from "./character-creator.js";
+import { createProceduralCharacter, autoRigCharacter, applyPoseTrack } from "./character-creator.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
@@ -24,6 +24,7 @@ function usage() {
   console.log("  node src/cli.js character create --prompt \"A tall old man with a white beard and cane\" --out characters/old-man.obone [--model qwen2.5:3b]");
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
+  console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
@@ -178,7 +179,42 @@ function parseCharacterRigOptions(argv) {
   return options;
 }
 
+async function runCharacterMotion(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    if (flag === "--mirror") options.mirror = true;
+    else if (["--project", "--track", "--out", "--preview", "--animation", "--mapping", "--at", "--fps", "--smoothing", "--mode", "--root-motion", "--front-side"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+      const value = argv[++i];
+      if (flag === "--project") options.project = value;
+      else if (flag === "--track") options.track = value;
+      else if (flag === "--out") options.output = value;
+      else if (flag === "--preview") options.preview = value;
+      else if (flag === "--animation") options.animation = value;
+      else if (flag === "--mapping") options.mappingPath = value;
+      else if (flag === "--at") options.at = Number(value);
+      else if (flag === "--fps") options.fps = Number(value);
+      else if (flag === "--smoothing") options.smoothing = Number(value);
+      else if (flag === "--mode") options.mode = value;
+      else if (flag === "--root-motion") options.rootMotion = value;
+      else if (flag === "--front-side") options.frontSide = value;
+    } else throw new Error(`Unknown or incomplete character motion option: ${flag}`);
+  }
+  if (!options.project) throw new Error("character motion requires --project <character.obone>.");
+  if (!options.track) throw new Error("character motion requires --track <body.pose.json>.");
+  if (options.mappingPath) options.mapping = JSON.parse(await readFile(options.mappingPath, "utf8"));
+  const client = await connectOpenBone();
+  try {
+    const result = await applyPoseTrack(client, options);
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "rig") {
     const options = parseCharacterRigOptions(argv.slice(2));
     const client = await connectOpenBone();
