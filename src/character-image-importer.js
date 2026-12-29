@@ -97,15 +97,17 @@ export async function importLayeredCharacter(client, options={}) {
   }
   const plan=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:true},"planning native AutoRig");
   if(!Array.isArray(plan.parts)||!plan.parts.length) throw new Error("OpenBone AutoRig found no riggable image parts. Check visible artwork and recognised anatomical part names.");
-  const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
   const skinNames={front:"Front",profile:"Profile",back:"Back"};
   const meshReports=[];
+  // Trace front regions after AutoRig planning but before applying the rig: AutoRig
+  // may reorganise the slots, while trace_mesh requires the original region attachment.
   if(options.deformMeshes) {
     for(const part of prepared.front) {
       const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,maxHull:48,interior:3,tolerance:1.5},`tracing front ${part.name} into a bendable mesh`);
       meshReports.push({view:"front",part:part.name,result:mesh});
     }
   }
+  const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
   for(const viewName of ["front","profile","back"]) {
     await call(client,"add_skin",{name:skinNames[viewName]},`creating ${viewName} view skin`);
     for(const part of prepared[viewName]) {

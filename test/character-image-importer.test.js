@@ -79,6 +79,7 @@ test("opt-in native mesh tracing runs on every imported view without changing th
   const traces=calls.filter(c=>c.name==="trace_mesh");
   assert.equal(result.deformMeshes,true);
   assert.equal(traces.length,6,"each of the two parts in all three views must be traced by native OpenBone");
+  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") < calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"front regions must be traced before AutoRig changes slot attachments");
   assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default","Profile","Profile","Back","Back"]);
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
   assert.equal(result.meshReports.length,6);
