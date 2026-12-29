@@ -124,7 +124,13 @@ async function handleApi(req,res,url) {
     if(prompt)args.push("--prompt",prompt,"--model",String(input.model||"qwen2.5:3b"));
     else args.push("--name",name);
     const result=await runCli(args);
-    return json(res,200,{ok:true,output:output.slice(WORK.length+1).split(sep).join("/"),log:result.stdout});
+    let report;
+    try { report=JSON.parse(result.stdout); }
+    catch { throw new Error("Character creation returned an unreadable OpenBone report: "+String(result.stdout||"").slice(0,500)); }
+    const workspaceFile=absolute=>absolute?absolute.slice(WORK.length+1).split(sep).join("/"):null;
+    const files=[report.project,report.preview,report.walkPreview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})]
+      .filter(Boolean).map(path=>({path:workspaceFile(path),name:basename(path),size:existsSync(path)?statSync(path).size:0}));
+    return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),walkPreview:workspaceFile(report.walkPreview),files,report,log:result.stdout});
   }
   if(req.method==="POST" && url.pathname==="/api/plan") {
     const scenario=await saveScenario(input.scenario);
