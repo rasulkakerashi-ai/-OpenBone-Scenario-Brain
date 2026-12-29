@@ -159,7 +159,7 @@ Create a complete, editable starter character directly with OpenBone's native ve
 node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
 ```
 
-The native template now builds an 18-bone humanoid rig, two-leg IK, six dialogue mouth attachments, seven editable acting clips, Adventure/Formal outfit skins, three outfit PNG previews and a Walk GIF. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character.
+The native template now builds an 18-bone humanoid rig, two-leg IK, six dialogue mouth attachments, seven editable acting clips, Adventure/Formal outfit skins, three outfit PNG previews and a Walk GIF. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character. A saved OpenBone/MediaPipe `.pose.json` track can also be retargeted onto a copied rig with `node src/cli.js character motion --project hero.obone --track walk.pose.json --animation Walk`; this uses OpenBone's native `animate_from_pose_track`, validates the result and renders a GIF preview. The initial video tracking pass still requires the connected OpenBone editor; reusing a saved track does not.
 
 ## Character construction and outfit consistency
 
