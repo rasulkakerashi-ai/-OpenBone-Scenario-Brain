@@ -144,7 +144,7 @@ test("uses sparse native additive upper-body dialogue motion over a concurrent w
     "Scene: Garden",
     "Action: sara | walks to the gate | 2 | 0",
     "Dialogue: sara | Hello there | 2 | 1"
-  ].join("\\n")));
+  ].join("\n")));
   const client = new FakeClient({
     bones: [
       { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
