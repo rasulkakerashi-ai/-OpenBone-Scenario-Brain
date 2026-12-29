@@ -98,3 +98,28 @@ test("measures and targets handoffs with character-specific bone IDs", async () 
   assert.equal(result.checks[0].handoff.bones[0].id, "actor-arm-id");
   assert.deepEqual(calls.map(call => call.bones), [["actor-arm-id"], ["actor-arm-id"]]);
 });
+
+
+test("skips overlapping same-character beats instead of measuring a false sequential handoff", async () => {
+  const calls = [];
+  const client = {
+    async listTools() { return { tools: [{ name: "inspect_pose" }] }; },
+    async callTool({ arguments: args }) {
+      calls.push(args);
+      return { content: [{ type: "text", text: JSON.stringify(pose()) }] };
+    }
+  };
+  const plan = { scenes: [{ beats: [
+    { id: "walk", characterId: "actor", start: 0, end: 2 },
+    { id: "talk", characterId: "actor", start: 1, end: 2.5 }
+  ] }] };
+  const matching = { matches: [
+    { beatId: "walk", animationName: "walk_clip", animationDuration: 2 },
+    { beatId: "talk", animationName: "talk_clip", animationDuration: 1.5 }
+  ] };
+  const result = await measureAdjacentPoseContinuity(client, plan, matching);
+  assert.equal(result.checkedTransitions, 0);
+  assert.equal(result.overlappingPairsSkipped, 1);
+  assert.deepEqual(result.skippedOverlaps, [{ characterId: "actor", fromBeatId: "walk", toBeatId: "talk" }]);
+  assert.equal(calls.length, 0, "overlapping layers must not trigger sequential pose inspection");
+});
