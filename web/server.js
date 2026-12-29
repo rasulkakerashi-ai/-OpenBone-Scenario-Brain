@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, stat, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat, readdir, realpath } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -74,10 +74,13 @@ async function saveScenario(text) {
   await writeFile(path,text,"utf8");
   return path;
 }
-async function ensureFile(path) {
-  const info=await stat(path);
+async function ensureWorkspaceFile(path) {
+  const workspaceRoot=await realpath(WORK);
+  const actualPath=await realpath(path);
+  if(actualPath!==workspaceRoot && !actualPath.startsWith(workspaceRoot+sep)) throw new Error("Workspace symlinks cannot access files outside the Scenario Brain workspace.");
+  const info=await stat(actualPath);
   if(!info.isFile()) throw new Error("Selected workspace item is not a file.");
-  return path;
+  return actualPath;
 }
 async function handleApi(req,res,url) {
   if(req.method==="GET" && url.pathname==="/api/logs") return json(res,200,{logs:logs.list(Number(url.searchParams.get("since")||0))});
@@ -132,7 +135,7 @@ async function handleApi(req,res,url) {
     return json(res,200,{ok:true,plan,output:out.slice(WORK.length+1).split(sep).join("/"),log:result.stdout});
   }
   if(req.method==="POST" && url.pathname==="/api/inspect") {
-    const project=await ensureFile(safeWorkspacePath(input.project));
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
     const result=await runCli(["inspect",project]);
     return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
   }
@@ -153,7 +156,7 @@ async function handleApi(req,res,url) {
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
     if(input.character && mode==="build") {
-      const character=await ensureFile(safeWorkspacePath(input.character));
+      const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
       args.push("--character",safeId(input.characterId||"hero")+"="+character);
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
@@ -181,7 +184,7 @@ const server=createServer(async(req,res)=>{
     }
     if(url.pathname.startsWith("/workspace/") && (req.method==="GET" || req.method==="HEAD")) {
       const relative=decodeURIComponent(url.pathname.slice("/workspace/".length));
-      const target=safeWorkspacePath(relative);
+      const target=await ensureWorkspaceFile(safeWorkspacePath(relative));
       const data=await readFile(target);
       res.writeHead(200,{"content-type":MIME[extname(target).toLowerCase()]||"application/octet-stream","cache-control":"no-store"});
       return req.method==="HEAD"?res.end():res.end(data);
