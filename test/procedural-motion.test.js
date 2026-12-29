@@ -303,3 +303,24 @@ test("uses the actual root bone for stage travel when a rig has no separate pelv
   );
   assert.equal(inPlace.timelines.some(track => track.boneId === "root" && track.property === "x"), false);
 });
+
+
+test("varies dialogue mouth rhythm and head acting for questions, emphasis and trailing pauses", () => {
+  const rig = [
+    { id: "jaw", name: "jaw", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 }
+  ];
+  const normal = buildProceduralMotion({ kind: "dialogue", content: "We should go now." }, rig, "Prosody");
+  const question = buildProceduralMotion({ kind: "dialogue", content: "Should we go now?" }, rig, "Prosody");
+  const emphatic = buildProceduralMotion({ kind: "dialogue", content: "Stop!" }, rig, "Prosody");
+  const pause = buildProceduralMotion({ kind: "dialogue", content: "I thought..." }, rig, "Prosody");
+  const jaw = motion => motion.timelines.find(track => track.boneId === "jaw");
+  const head = motion => motion.timelines.find(track => track.boneId === "head");
+  assert.equal(jaw(normal).keys[1].value, 12);
+  assert.equal(jaw(question).keys[1].value, 11);
+  assert.equal(jaw(emphatic).keys[1].value, 15);
+  assert.ok(jaw(pause).keys.some(key => key.time >= 0.9 && key.value === 0), "trailing punctuation should create a readable closed-mouth pause");
+  assert.equal(head(question).keys.at(-1).value, -2.5, "questions should finish with a slight inquisitive head tilt");
+  assert.equal(head(emphatic).keys[2].value, 2, "emphatic speech should include a restrained head accent");
+});
