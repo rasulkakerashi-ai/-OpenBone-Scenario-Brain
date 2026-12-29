@@ -163,7 +163,8 @@ test("directs approach and retreat toward the named or nearest staged partner", 
   };
   assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "approaches Guard" }, plan, rigs), 1);
   assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "moves closer" }, plan, rigs), 1);
-  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs), -1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs, "retreat"), 1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "approaches Sara" }, plan, rigs, "approach"), -1);
   assert.equal(inferCharacterTravelDirection({ characterId: "ali", content: "approaches Sara" }, plan, rigs), -1);
 });
 
