@@ -71,6 +71,13 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.equal(rightWalkX.args.keys[1].value, 15, "right foot should counter-swing during the first half stride");
   assert.equal(leftWalkX.args.keys[3].value, -35, "left foot should counter-swing during the second half stride");
   assert.equal(rightWalkX.args.keys[3].value, 35, "right foot should swing forward during the second half stride");
+  const footLock = calls.find(call => call.name === "lock_feet" && call.args.animation === "Walk");
+  assert.deepEqual(footLock.args.bones, ["left-foot-target", "right-foot-target"], "native foot locking must target both leg IK controls");
+  assert.equal(footLock.args.fps, 30);
+  const loopAnalysis = calls.find(call => call.name === "find_loop" && call.args.animation === "Walk");
+  assert.equal(loopAnalysis.args.crop, true, "native loop analysis should close and crop the walk cycle");
+  assert.ok(result.walkFootLocks && result.walkLoop, "the native contact and loop reports should be returned");
+
 
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Run" && call.args.id === "left-foot-target" && call.args.property === "y"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && call.args.id === "right-foot-target" && call.args.property === "y"));
