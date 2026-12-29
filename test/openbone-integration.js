@@ -390,7 +390,9 @@ try {
 
   // Exercise the real OpenBone WAV analyser and animation audio track on a
   // temporary mouth rig. Offline synthesized speech exercises phonemes and phrasing.
-  const spokenFixture = createSpokenDialogueWav(audioWavPath);\n  const spokenWavInfo = await stat(audioWavPath);\n  assert.ok(spokenWavInfo.size > 12000, "real synthesized speech must be present, not a short tone fixture");
+  const spokenFixture = createSpokenDialogueWav(audioWavPath);
+  const spokenWavInfo = await stat(audioWavPath);
+  assert.ok(spokenWavInfo.size > 12000, "real synthesized speech must be present, not a short tone fixture");
   const audioStage = JSON.parse(toolText(await client.callTool({
     name: "new_project",
     arguments: { name: "Scenario Brain Dialogue Audio Stage", path: audioStagePath, width: 480, height: 240 }
