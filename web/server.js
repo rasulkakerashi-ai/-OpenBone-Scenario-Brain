@@ -41,22 +41,28 @@ async function bodyJson(req) {
 function runCli(args, timeout=15*60*1000, allowFailure=false) {
   return new Promise((resolvePromise,reject)=>{
     const child=spawn(process.execPath,["src/cli.js",...args],{cwd:ROOT,windowsHide:true,env:process.env});
-    let stdout="",stderr="",settled=false;
+    let stdout="",stderr="",stderrPending="",settled=false;
     const timer=setTimeout(()=>{child.kill("SIGTERM");finish(new Error("The operation timed out. Check OpenBone and Ollama, then try again."));},timeout);
     const finish=(error,result)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolvePromise(result);};
+    const consumeTraceLine=line=>{
+      const marker="SCENARIO_BRAIN_MCP_TRACE ";
+      const index=line.indexOf(marker);
+      if(index<0) return;
+      try {
+        const trace=JSON.parse(line.slice(index+marker.length));
+        log(trace.ok?"success":"error","OpenBone MCP tool "+trace.tool,{tool:trace.tool,durationMs:trace.durationMs,ok:trace.ok,error:trace.error});
+      } catch {}
+    };
     child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>2_000_000)stdout=stdout.slice(-2_000_000);});
-    child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);});
+    child.stderr.on("data",chunk=>{
+      const text=chunk.toString();stderr+=text;if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);
+      stderrPending+=text;
+      const lines=stderrPending.split(/\r?\n/);stderrPending=lines.pop()||"";
+      for(const line of lines)consumeTraceLine(line);
+    });
     child.on("error",error=>finish(error));
     child.on("close",code=>{
-      for (const line of stderr.split(/\r?\n/)) {
-        const marker="SCENARIO_BRAIN_MCP_TRACE ";
-        const index=line.indexOf(marker);
-        if(index<0) continue;
-        try {
-          const trace=JSON.parse(line.slice(index+marker.length));
-          log(trace.ok?"success":"error","OpenBone MCP tool "+trace.tool,{tool:trace.tool,durationMs:trace.durationMs,ok:trace.ok,error:trace.error});
-        } catch {}
-      }
+      if(stderrPending)consumeTraceLine(stderrPending);
       finish(code===0||allowFailure?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code});
     });
   });
