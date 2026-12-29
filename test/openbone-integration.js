@@ -197,19 +197,25 @@ try {
       previewBytes: (await stat(customCharacterPreviewPath)).size
     };
 
-    const importTorsoPath = join(directory, "import-torso.png");
-    const importHeadPath = join(directory, "import-head.png");
     const importedCharacterPath = join(directory, "native-imported-layered-hero.obone");
-    await Promise.all([
-      writeFile(importTorsoPath, makeLayerPng(128, 128, { x: 43, y: 48, width: 42, height: 66 }, [65, 135, 190])),
-      writeFile(importHeadPath, makeLayerPng(128, 128, { x: 46, y: 14, width: 36, height: 38 }, [225, 170, 125]))
-    ]);
+    const importedViews = {};
+    for (const [view, shift] of [["front", 0], ["profile", 5], ["back", -4]]) {
+      const torsoPath = join(directory, `import-${view}-torso.png`);
+      const headPath = join(directory, `import-${view}-head.png`);
+      await Promise.all([
+        writeFile(torsoPath, makeLayerPng(128, 128, { x: 43 + shift, y: 48, width: 42, height: 66 }, [65, 135, 190])),
+        writeFile(headPath, makeLayerPng(128, 128, { x: 46 + shift, y: 14, width: 36, height: 38 }, [225, 170, 125]))
+      ]);
+      importedViews[view] = [{ name: "torso", path: torsoPath }, { name: "head", path: headPath }];
+    }
     const imported = await importLayeredCharacter(creatorClient, {
       name: "Native Imported Layered Hero",
       output: importedCharacterPath,
-      parts: [{ name: "torso", path: importTorsoPath }, { name: "head", path: importHeadPath }]
+      views: importedViews
     });
     assert.equal(imported.parts.length, 2, "native importer should preserve both named image layers");
+    assert.deepEqual(imported.views, ["front", "profile", "back"], "native importer should create all three view skins");
+    assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
     assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
     const importedProjectFile = await stat(importedCharacterPath);
