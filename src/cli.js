@@ -12,6 +12,7 @@ import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 import { connectOpenBone } from "./openbone-client.js";
 import { createProceduralCharacter, autoRigCharacter, applyPoseTrack } from "./character-creator.js";
+import { refineCharacterMeshes } from "./character-mesh.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
@@ -25,6 +26,7 @@ function usage() {
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
+  console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
@@ -179,6 +181,46 @@ function parseCharacterRigOptions(argv) {
   return options;
 }
 
+
+async function runCharacterMesh(argv) {
+  const options = { meshes: [] };
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i], value = argv[i + 1];
+    if (["--mesh", "--bones", "--skin"].includes(flag) && value && !value.startsWith("--")) {
+      i += 1;
+      const split = value.indexOf("=");
+      if (split < 1 || split === value.length - 1) throw new Error(flag + " format is slot=value.");
+      const slot = value.slice(0, split), part = value.slice(split + 1);
+      if (flag === "--mesh") options.meshes.push({ slot, attachment: part });
+      else {
+        const mesh = options.meshes.find(item => item.slot === slot);
+        if (!mesh) throw new Error(flag + " must follow --mesh for that slot.");
+        if (flag === "--bones") mesh.bones = part.split(",").map(x => x.trim()).filter(Boolean);
+        else mesh.skin = part;
+      }
+    } else if (["--project", "--out", "--preview"].includes(flag) && value && !value.startsWith("--")) {
+      i += 1;
+      if (flag === "--project") options.project = value;
+      else if (flag === "--out") options.output = value;
+      else options.preview = value;
+    } else if (["--max-hull", "--interior", "--max-influences", "--smoothing", "--threshold"].includes(flag) && value && !value.startsWith("--")) {
+      i += 1; const number = Number(value);
+      if (flag === "--max-hull") options.maxHull = number;
+      else if (flag === "--interior") options.interior = number;
+      else if (flag === "--max-influences") options.maxInfluences = number;
+      else if (flag === "--smoothing") options.smoothing = number;
+      else options.threshold = number;
+    } else throw new Error("Unknown or incomplete character mesh option: " + flag);
+  }
+  if (!options.project) throw new Error("character mesh requires --project <layered.obone>.");
+  const client = await connectOpenBone();
+  try {
+    const result = await refineCharacterMeshes(client, options);
+    console.log(JSON.stringify(result, null, 2));
+    return result.validation?.issues?.length ? 1 : 0;
+  } finally { await client.close().catch(() => {}); }
+}
+
 async function runCharacterMotion(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -215,6 +257,7 @@ async function runCharacterMotion(argv) {
 
 async function main(argv) {
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
+  if (argv[0] === "character" && argv[1] === "mesh") return runCharacterMesh(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "rig") {
     const options = parseCharacterRigOptions(argv.slice(2));
     const client = await connectOpenBone();
