@@ -193,8 +193,23 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
     const questionTilt = question ? -2.5 : 0;
     const emphasisNod = emphatic ? 2 : 0;
-    add(g.head, "rotation", () => [[0, 0], [0.2, gaze * 0.55], [0.45, gaze + emphasisNod], [0.7, gaze * 0.8 + questionTilt], [1, gaze + questionTilt]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5 + gaze * 0.12], [0.5, -1 + gaze * 0.12 + emphasisNod * 0.2], [0.75, 1.5 + gaze * 0.12], [1, gaze * 0.12]]);
+    // A speaker keeps their attention on the listener, with small head-led
+    // phrasing accents rather than a metronomic head bob.
+    add(g.head, "rotation", () => [[0, 0], [0.16, gaze * 0.35], [0.38, gaze * 0.75 + emphasisNod], [0.62, gaze * 0.55 + questionTilt], [0.82, gaze * 0.85 + questionTilt], [1, gaze + questionTilt]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.18, 0.7 + gaze * 0.1], [0.4, -0.8 + gaze * 0.1], [0.66, 1.1 + gaze * 0.1], [0.86, 0.2], [1, 0]]);
+    // One restrained, asymmetric hand beat makes speech feel conversational.
+    // It is intentionally optional for minimal rigs and never forces both arms.
+    if (g.arms.length) {
+      const preferred = Math.sign(options.gestureDirection ?? options.gazeDirection ?? 1) || 1;
+      const candidates = g.arms.filter((bone, index) => sideSign(bone, index) === preferred);
+      const arm = candidates[0] ?? g.arms[0];
+      const side = sideSign(arm, g.arms.indexOf(arm));
+      const related = items => items.filter((bone, index) => sideSign(bone, index) === side);
+      const accent = emphatic ? 8 : question ? 5 : 4;
+      add([arm], "rotation", () => [[0, 0], [0.2, -accent * 0.35], [0.42, accent], [0.66, accent * 0.55], [0.84, -accent * 0.15], [1, 0]]);
+      add(related(g.forearms), "rotation", () => [[0, 0], [0.2, -2], [0.42, -accent * 0.7], [0.66, -accent * 0.35], [0.84, 1], [1, 0]]);
+      add(related(g.hands), "rotation", () => [[0, 0], [0.2, 1], [0.42, 3], [0.66, 2], [0.84, -1], [1, 0]]);
+    }
   } else if (type === "look") {
     requireBones([...g.head, ...g.torso], "Look-around requires a recognizable head or torso bone.");
     duration = 1.25;
@@ -214,8 +229,11 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
   } else if (type === "listen") {
     requireBones([...g.head, ...g.torso], "Listening reaction requires a recognizable head or torso bone.");
     duration = 1.1;
-    add(g.head, "rotation", () => [[0, 0], [0.28, -5], [0.58, -7], [0.82, -4], [1, -3]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.35, 1.2], [0.7, 0.6], [1, 0.8]]);
+    const gaze = Math.sign(options.gazeDirection ?? 0) * 7;
+    // Listening is mostly still: a small head tilt, a delayed acknowledgement,
+    // and a soft breath in the torso. Avoid busy arm motion while the partner speaks.
+    add(g.head, "rotation", () => [[0, 0], [0.22, gaze - 2], [0.48, gaze - 4], [0.7, gaze - 1], [0.86, gaze + 2], [1, gaze]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.24, 0.5], [0.52, 1.1], [0.72, 0.6], [0.9, 0.2], [1, 0]]);
   } else if (type === "point") {
     const candidates = [...g.arms, ...g.forearms, ...g.hands];
     requireBones(candidates, "Pointing requires a recognizable arm, forearm or hand bone.");

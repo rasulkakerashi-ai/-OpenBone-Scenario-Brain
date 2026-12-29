@@ -324,3 +324,40 @@ test("varies dialogue mouth rhythm and head acting for questions, emphasis and t
   assert.equal(head(question).keys.at(-1).value, -2.5, "questions should finish with a slight inquisitive head tilt");
   assert.equal(head(emphatic).keys[2].value, 2, "emphatic speech should include a restrained head accent");
 });
+
+
+test("adds a restrained one-sided conversational hand gesture while speaking", () => {
+  const rig = [
+    { id: "jaw", name: "jaw", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "left-arm", name: "left-arm", rotation: 0 },
+    { id: "right-arm", name: "right-arm", rotation: 0 },
+    { id: "left-forearm", name: "left-forearm", rotation: 0 },
+    { id: "right-forearm", name: "right-forearm", rotation: 0 },
+    { id: "left-hand", name: "left-hand", rotation: 0 },
+    { id: "right-hand", name: "right-hand", rotation: 0 }
+  ];
+  const motion = buildProceduralMotion(
+    { kind: "dialogue", content: "I think this is the right way." },
+    rig, "Natural Conversation", { gazeDirection: 1, gestureDirection: 1 }
+  );
+  const ids = motion.timelines.map(track => track.boneId);
+  assert.ok(ids.includes("left-arm"), "speaker should make a small hand-led conversational accent");
+  assert.ok(ids.includes("left-forearm"));
+  assert.ok(ids.includes("left-hand"));
+  assert.equal(ids.includes("right-arm"), false, "the listener-side arm should not mirror the same gesture");
+  assert.equal(motion.timelines.filter(track => track.boneId === "left-arm").length, 1);
+  assert.ok(motion.timelines.find(track => track.boneId === "left-arm").keys.some(key => Math.abs(key.value) >= 4));
+});
+
+test("keeps speaking motion usable on a minimal face-and-body rig", () => {
+  const rig = [
+    { id: "jaw", name: "jaw", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 }
+  ];
+  const motion = buildProceduralMotion({ kind: "dialogue", content: "Hello." }, rig, "Minimal Dialogue");
+  assert.equal(motion.timelines.some(track => track.boneId === "jaw"), true);
+  assert.equal(motion.timelines.some(track => track.boneId.includes("arm")), false);
+});
