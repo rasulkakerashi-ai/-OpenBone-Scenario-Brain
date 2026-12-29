@@ -45,6 +45,8 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-shoe" && call.args.x < 0));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.x <= -25));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-thigh" && call.args.x >= 25));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-shin" && call.args.x === 43 && call.args.y === 0));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-foot" && call.args.x === 39 && call.args.y === 0));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Happy" && call.args.name === "mouth_rest"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Surprised" && call.args.name === "right-eyebrow"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Blink" && call.args.target === "slot" && call.args.property === "attachment"));
