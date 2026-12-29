@@ -13,7 +13,12 @@ test("creates a complete native OpenBone character with editable body parts and 
       if (name === "new_project") return { content: [{ type: "text", text: "{}" }] };
       if (name === "add_bone" || name === "add_slot") return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
       if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
-      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+      if (name === "export_file") {
+        const response = args.format === "gif"
+          ? `Saved ${args.out} (74.6 KB) · 12 frames at 12 fps, 480×480`
+          : JSON.stringify({ path: args.out, size: 1234 });
+        return { content: [{ type: "text", text: response }] };
+      }
       return { content: [{ type: "text", text: "{}" }] };
     }
   };
