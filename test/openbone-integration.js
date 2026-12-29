@@ -167,18 +167,21 @@ try {
     } });
     assert.equal(baseState?.isError, false, "OpenBone must attach Walk as the base state");
     const overlayPlan = planSparseAdditiveOverlay({
-      duration: 1.4,
+      motion: {
+        type: "wave-and-look",
+        duration: 1.4,
+        timelines: [
+          { boneId: customCreated.boneIds["right-upper-arm"], property: "rotation", keys: [
+            { time: 0, value: 0 }, { time: 0.35, value: -34 }, { time: 0.7, value: -48 }, { time: 1.05, value: -30 }, { time: 1.4, value: 0 }
+          ] },
+          { boneId: customCreated.boneIds.head, property: "rotation", keys: [
+            { time: 0, value: 0 }, { time: 0.7, value: 8 }, { time: 1.4, value: 0 }
+          ] }
+        ]
+      },
       bones: [
-        { id: customCreated.boneIds["right-upper-arm"], group: "arms", rotation: 0 },
-        { id: customCreated.boneIds.head, group: "head", rotation: 0 }
-      ],
-      timelines: [
-        { boneId: customCreated.boneIds["right-upper-arm"], property: "rotation", keys: [
-          { time: 0, value: 0 }, { time: 0.35, value: -34 }, { time: 0.7, value: -48 }, { time: 1.05, value: -30 }, { time: 1.4, value: 0 }
-        ] },
-        { boneId: customCreated.boneIds.head, property: "rotation", keys: [
-          { time: 0, value: 0 }, { time: 0.7, value: 8 }, { time: 1.4, value: 0 }
-        ] }
+        { id: customCreated.boneIds["right-upper-arm"], name: "right-upper-arm", rotation: 0 },
+        { id: customCreated.boneIds.head, name: "head", rotation: 0 }
       ]
     });
     assert.equal(overlayPlan.status, "planned", "sparse gesture planner must produce a valid overlay");
