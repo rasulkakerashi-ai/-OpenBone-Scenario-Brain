@@ -213,3 +213,25 @@ test("does not guess listeners in a cast larger than two", () => {
   ].join("\n"));
   assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
 });
+
+test("compiles English and Persian disagreement cues into native head-shake reactions", () => {
+  const english = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Disagreement",
+    "Dialogue: sara | No, that is not right. | 2",
+    "Dialogue: ali | I understand. | 2"
+  ].join("\n"));
+  const englishReactions = compileScenario(english).scenes[0].beats.filter(beat => beat.generated);
+  assert.equal(englishReactions[0].content, "shakes head in disagreement");
+
+  const persian = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "صحنه: مخالفت",
+    "گفتگو: sara | نه، اینطور نیست. | 2",
+    "گفتگو: ali | متوجه شدم. | 2"
+  ].join("\n"));
+  const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
+  assert.equal(persianReactions[0].content, "shakes head in disagreement");
+});
