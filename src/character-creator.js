@@ -334,8 +334,6 @@ export async function createProceduralCharacter(client, options = {}) {
     [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
   ]);
   await animation("Walk", 1, [
-    [bones["left-thigh"], "rotation", [[0, -22], [0.5, 22], [1, -22]]],
-    [bones["right-thigh"], "rotation", [[0, 22], [0.5, -22], [1, 22]]],
     [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 9 * buildScale], [1, -hipWidth]]],
     [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -73 * heightScale], [1, -82 * heightScale]]],
     [bones["right-foot-target"], "x", [[0, hipWidth], [0.5, hipWidth + 9 * buildScale], [1, hipWidth]]],
@@ -345,8 +343,6 @@ export async function createProceduralCharacter(client, options = {}) {
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
   await animation("Run", 0.72, [
-    [bones["left-thigh"], "rotation", [[0, -34], [0.5, 34], [1, -34]]],
-    [bones["right-thigh"], "rotation", [[0, 34], [0.5, -34], [1, 34]]],
     [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 13], [1, -hipWidth]]],
     [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -58 * heightScale], [1, -82 * heightScale]]],
     [bones["right-foot-target"], "x", [[0, hipWidth], [0.5, hipWidth + 13], [1, hipWidth]]],
