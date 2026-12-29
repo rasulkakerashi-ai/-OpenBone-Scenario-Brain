@@ -156,6 +156,39 @@ test("adds a simultaneous listener reaction for two-character dialogue", () => {
   assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "ali").beats.length, 2);
 });
 
+test("compiles dialogue cues into distinct surprise and agreement reactions", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Emotional conversation",
+    "Dialogue: sara | What? Really? | 2",
+    "Dialogue: ali | Yes, exactly! | 2"
+  ].join("\n"));
+  const plan = compileScenario(parsed);
+  const reactions = plan.scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(reactions.map(beat => beat.content), [
+    "looks surprised and gasps",
+    "nods in agreement"
+  ]);
+  assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "ali").beats[0].content, "looks surprised and gasps");
+  assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "sara").beats[1].content, "nods in agreement");
+});
+
+test("recognizes Persian surprise and agreement dialogue cues", () => {
+  const parsed = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "صحنه: گفتگوی احساسی",
+    "گفتگو: sara | واقعاً؟ باورم نمی‌شه! | 2",
+    "گفتگو: ali | بله، درسته. | 2"
+  ].join("\n"));
+  const reactions = compileScenario(parsed).scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(reactions.map(beat => beat.content), [
+    "looks surprised and gasps",
+    "nods in agreement"
+  ]);
+});
+
 test("does not overlap a listener's existing action and supports opting out", () => {
   const parsed = parseScenario([
     "Character: sara | Sara",
