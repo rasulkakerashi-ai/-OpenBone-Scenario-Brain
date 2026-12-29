@@ -33,8 +33,14 @@ export async function autoRigCharacter(client, options = {}) {
   if (input === output) throw new Error("Auto-rig output must differ from the source project; the source is preserved.");
   await mkdir(dirname(output), { recursive: true });
   await copyFile(input, output, constants.COPYFILE_EXCL);
-  await invoke(client, "open_project", { path: output }, "opening the copied character-parts project");
-  const before = await invoke(client, "get_summary", {}, "inspecting imported character parts");
+  const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
+  if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
+  const summaryResponse = await client.callTool({ name: "get_summary", arguments: {} });
+  if (summaryResponse?.isError) throw new Error("OpenBone could not inspect the copied project: " + toolText(summaryResponse));
+  const summaryText = toolText(summaryResponse);
+  let before;
+  try { before = JSON.parse(summaryText); }
+  catch { before = { summary: summaryText }; }
   const rigged = await invoke(client, "auto_rig", {
     ...(Array.isArray(options.slots) && options.slots.length ? { slots: options.slots } : {}),
     ik: options.ik !== false,
@@ -47,7 +53,8 @@ export async function autoRigCharacter(client, options = {}) {
   if (Array.isArray(validation.issues) && validation.issues.length) {
     throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
   }
-  await invoke(client, "save_project", { path: output }, "saving the auto-rigged character copy");
+  const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
+  if (saved?.isError) throw new Error("OpenBone could not save the auto-rigged project: " + toolText(saved));
   const previewPath = resolve(options.preview ?? output.replace(/\\.obone$/iu, "-preview.png"));
   const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
   if (rendered?.isError) throw new Error(toolText(rendered));
