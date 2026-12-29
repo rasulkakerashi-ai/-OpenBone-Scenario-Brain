@@ -121,7 +121,7 @@ export async function createProceduralCharacter(client, options = {}) {
     return slotId;
   }
 
-  const legLength = 39 * heightScale, shinLength = 35 * heightScale;
+  const legLength = 43 * heightScale, shinLength = 39 * heightScale;
   const hipWidth = 18 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
   const headWidth = 59 * headScale, headHeight = 69 * headScale;
 
@@ -131,7 +131,7 @@ export async function createProceduralCharacter(client, options = {}) {
     const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
     const shin = await bone(`${side}-shin`, thigh, 0, -39 * heightScale, shinLength, 0);
     const foot = await bone(`${side}-foot`, shin, 0, -shinLength, 18 * heightScale, 0);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -78 * heightScale, 0, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -72 * heightScale, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "right", softness: 4, stretch: false
@@ -322,9 +322,9 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["left-thigh"], "rotation", [[0, -22], [0.5, 22], [1, -22]]],
     [bones["right-thigh"], "rotation", [[0, 22], [0.5, -22], [1, 22]]],
     [bones["left-foot-target"], "x", [[0, -18 * buildScale], [0.5, -8 * buildScale], [1, -18 * buildScale]]],
-    [bones["left-foot-target"], "y", [[0, -78 * heightScale], [0.5, -65 * heightScale], [1, -78 * heightScale]]],
+    [bones["left-foot-target"], "y", [[0, -72 * heightScale], [0.5, -60 * heightScale], [1, -72 * heightScale]]],
     [bones["right-foot-target"], "x", [[0, 18 * buildScale], [0.5, 8 * buildScale], [1, 18 * buildScale]]],
-    [bones["right-foot-target"], "y", [[0, -65 * heightScale], [0.5, -78 * heightScale], [1, -65 * heightScale]]],
+    [bones["right-foot-target"], "y", [[0, -60 * heightScale], [0.5, -72 * heightScale], [1, -60 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
@@ -333,9 +333,9 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["left-thigh"], "rotation", [[0, -34], [0.5, 34], [1, -34]]],
     [bones["right-thigh"], "rotation", [[0, 34], [0.5, -34], [1, 34]]],
     [bones["left-foot-target"], "x", [[0, -24], [0.5, -5], [1, -24]]],
-    [bones["left-foot-target"], "y", [[0, -78 * heightScale], [0.5, -53 * heightScale], [1, -78 * heightScale]]],
+    [bones["left-foot-target"], "y", [[0, -72 * heightScale], [0.5, -48 * heightScale], [1, -72 * heightScale]]],
     [bones["right-foot-target"], "x", [[0, 24], [0.5, 5], [1, 24]]],
-    [bones["right-foot-target"], "y", [[0, -53 * heightScale], [0.5, -78 * heightScale], [1, -53 * heightScale]]],
+    [bones["right-foot-target"], "y", [[0, -48 * heightScale], [0.5, -72 * heightScale], [1, -48 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 27], [0.5, -27], [1, 27]]],
     [bones["right-upper-arm"], "rotation", [[0, -27], [0.5, 27], [1, -27]]],
     [torso, "rotation", [[0, -4], [0.5, 4], [1, -4]]]
@@ -353,8 +353,8 @@ export async function createProceduralCharacter(client, options = {}) {
   await animation("Jump", 1.15, [
     [bones["left-thigh"], "rotation", [[0, 0], [0.2, 24], [0.45, -12], [0.8, 20], [1, 0]]],
     [bones["right-thigh"], "rotation", [[0, 0], [0.2, -24], [0.45, 12], [0.8, -20], [1, 0]]],
-    [bones["left-foot-target"], "y", [[0, -78 * heightScale], [0.2, -62 * heightScale], [0.5, -48 * heightScale], [0.8, -62 * heightScale], [1, -78 * heightScale]]],
-    [bones["right-foot-target"], "y", [[0, -78], [0.2, -62], [0.5, -48], [0.8, -62], [1, -78]]],
+    [bones["left-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
+    [bones["right-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 0], [0.2, -15], [0.5, 42], [0.8, -8], [1, 0]]],
     [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, 15], [0.5, -42], [0.8, 8], [1, 0]]],
     [torso, "y", [[0, 0], [0.2, -5], [0.5, 25], [0.8, -4], [1, 0]]]
