@@ -32,7 +32,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.equal(result.skinSets.length, 8);
   assert.deepEqual(Object.keys(result.expressionPreviews), ["Happy", "Sad", "Surprised", "Angry"]);
   assert.deepEqual(result.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
-  assert.equal(calls.filter(call => call.name === "add_shape").length, 79);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 87);
   assert.equal(calls.filter(call => call.name === "add_ik_constraint").length, 2);
   assert.equal(calls.filter(call => call.name === "add_skin").length, 6);
   assert.equal(calls.filter(call => call.name === "add_skin_set").length, 8);
@@ -60,6 +60,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-hand" && call.args.x === 28 && call.args.y === 0 && call.args.rotation === 90), "hand orientation must compensate for the downward arm chain");
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Happy" && call.args.name === "mouth_rest"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Surprised" && call.args.name === "right-eyebrow"));
+  for (const expression of ["Happy", "Sad", "Surprised", "Angry"]) for (const side of ["left", "right"]) assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === expression && call.args.name === side + "-cheek-expression"), `missing ${expression} cheek layer for ${side}`);
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Blink" && call.args.target === "slot" && call.args.property === "attachment"));
   assert.ok(calls.some(call => call.name === "add_skin_set" && call.args.name === "Adventure-Happy"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x"));
