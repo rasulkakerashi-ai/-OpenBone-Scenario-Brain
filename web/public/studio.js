@@ -36,12 +36,57 @@ document.querySelectorAll(".nav").forEach(btn=>btn.addEventListener("click",()=>
 document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>navigate(btn.dataset.go)));
 async function refreshStatus(){try{const r=await fetch("/api/status").then(r=>r.json());$("status-dot").className="dot good";$("status-text").textContent="رابط محلی آماده است · "+r.node;$("engine-state").textContent="هنگام اجرای عملیات متصل می‌شود";$("ollama-state").textContent=r.ollama?"متصل":"خاموش";$("ffmpeg-state").textContent=r.ffmpeg?"آماده":"یافت نشد";const list=await fetch("/api/files").then(r=>r.json());list.files.forEach(addFile);}catch{$("status-dot").className="dot bad";$("status-text").textContent="سرور محلی در دسترس نیست";}}
 $("create-character").addEventListener("click",async()=>{const button=$("create-character");try{const prompt=$("character-prompt").value.trim(),name=$("character-name").value.trim();if(!prompt&&!name)throw new Error("توصیف یا نام کاراکتر را وارد کن.");setBusy(button,true,"در حال ساخت کاراکتر...");const data=await api("/api/character",{prompt,name,model:$("character-model").value.trim()});const file={path:data.output,name:data.output.split("/").pop(),size:0};addFile(file);showResult("character-result","کاراکتر ساخته شد",data.log+"\nفایل: "+data.output);notify("ساخت کاراکتر تمام شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
-$("plan-scenario").addEventListener("click",async()=>{const button=$("plan-scenario");try{setBusy(button,true,"در حال تحلیل سناریو...");const data=await api("/api/plan",{scenario:$("scenario-text").value,ai:$("scenario-ai").checked,model:$("scenario-model").value});$("plan-result").classList.remove("hidden");const characterCount=Array.isArray(data.plan?.characters)?data.plan.characters.length:0;const duration=Number.isFinite(Number(data.plan?.duration))?Number(data.plan.duration):null;$("plan-meta").textContent=characterCount+" شخصیت"+(duration===null?"":" · "+duration+" ثانیه");$("plan-json").textContent=JSON.stringify(data.plan,null,2);notify("طرح سناریو آماده شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
+$("plan-scenario").addEventListener("click",async()=>{const button=$("plan-scenario");try{setBusy(button,true,"در حال تحلیل سناریو...");const data=await api("/api/plan",{scenario:$("scenario-text").value,ai:$("scenario-ai").checked,model:$("scenario-model").value});$("plan-result").classList.remove("hidden");const characterCount=Array.isArray(data.plan?.characters)?data.plan.characters.length:0;const duration=Number.isFinite(Number(data.plan?.duration))?Number(data.plan.duration):null;$("plan-meta").textContent=characterCount+" شخصیت"+(duration===null?"":" · "+duration+" ثانیه");$("plan-json").textContent=JSON.stringify(data.plan,null,2);renderStoryboard(data.plan);notify("طرح سناریو آماده شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
 $("clear-scenario").addEventListener("click",()=>{$("scenario-text").value="";$("plan-result").classList.add("hidden");});
 $("upload-project").addEventListener("click",async()=>{const button=$("upload-project");try{setBusy(button,true,"در حال بارگذاری...");const data=await upload($("project-upload").files[0]);$("selected-project").value=data.path;$("stage-project").value=data.path;}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
 $("upload-general").addEventListener("click",async()=>{const button=$("upload-general");try{setBusy(button,true,"در حال بارگذاری...");await upload($("general-upload").files[0]);$("general-upload").value="";}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
 $("inspect-project").addEventListener("click",async()=>{const button=$("inspect-project");try{setBusy(button,true,"در حال بررسی...");const data=await api("/api/inspect",{project:$("selected-project").value});renderOpenBoneOverview(data.report);showResult("project-result","گزارش خام بومی MCP",data.report);notify("گزارش واقعی OpenBone دریافت شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}});
 function countCollection(value,keys){if(!value||typeof value!=="object")return null;for(const key of keys){const item=value[key];if(Array.isArray(item))return item.length;if(Number.isFinite(item))return item;}return null;}
+function renderStoryboard(plan){
+ const host=$("plan-storyboard");host.innerHTML="";
+ const scenes=Array.isArray(plan?.scenes)?plan.scenes:[];
+ if(!scenes.length){host.textContent="هیچ صحنه‌ای در طرح وجود ندارد.";return;}
+ const total=Math.max(Number(plan.duration)||0,0.001);
+ const overview=document.createElement("div");overview.className="storyboard-overview";
+ const duration=document.createElement("strong");duration.textContent=(Number(plan.duration)||0).toFixed(2)+" ثانیه";
+ const fps=document.createElement("span");fps.textContent=(plan.fps||24)+" FPS";
+ const mode=document.createElement("span");mode.textContent=plan.hasOverlaps?"دارای کنش هم‌زمان":"زمان‌بندی پیوسته";
+ overview.append(duration,fps,mode);host.append(overview);
+ for(const scene of scenes){
+  const card=document.createElement("section");card.className="story-scene";
+  const head=document.createElement("div");head.className="story-scene-head";
+  const title=document.createElement("strong");title.textContent=scene.title||scene.id;
+  const meta=document.createElement("small");meta.textContent=Number(scene.start||0).toFixed(2)+"s – "+Number(scene.end||0).toFixed(2)+"s · "+Number(scene.duration||0).toFixed(2)+"s";
+  head.append(title,meta);card.append(head);
+  const beats=Array.isArray(scene.beats)?scene.beats:[];
+  const track=document.createElement("div");track.className="story-track";
+  const span=Math.max(Number(scene.duration)||0,0.001);
+  for(const beat of beats){
+   const lane=document.createElement("div");lane.className="story-beat "+(beat.kind==="dialogue"?"dialogue":"action");
+   const left=Math.max(0,Math.min(100,(Number(beat.localStart??(beat.start-scene.start))||0)/span*100));
+   const width=Math.max(1,Math.min(100-left,(Number(beat.duration)||0)/span*100));
+   lane.style.left=left+"%";lane.style.width=width+"%";
+   lane.title=(beat.characterName||beat.characterId)+" · "+(beat.content||"");
+   const label=document.createElement("span");label.textContent=(beat.characterName||beat.characterId)+" · "+(beat.content||"");
+   lane.append(label);track.append(lane);
+  }
+  card.append(track);
+  const list=document.createElement("div");list.className="story-beat-list";
+  for(const beat of beats){
+   const row=document.createElement("article");row.className="story-beat-row";
+   const top=document.createElement("div");top.className="story-beat-top";
+   const who=document.createElement("strong");who.textContent=(beat.characterName||beat.characterId)+" · "+(beat.kind==="dialogue"?"گفتگو":"کنش");
+   const time=document.createElement("small");time.textContent=Number(beat.start||0).toFixed(2)+"s · "+Number(beat.duration||0).toFixed(2)+"s";
+   top.append(who,time);
+   const body=document.createElement("p");body.textContent=beat.content||"";
+   const id=document.createElement("code");id.textContent=beat.id||"";
+   const copy=document.createElement("button");copy.className="ghost copy-beat-id";copy.type="button";copy.textContent="کپی شناسه";
+   copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(beat.id||"");notify("شناسهٔ بیت کپی شد.");}catch{notify("کپی در این مرورگر در دسترس نیست.",true);}});
+   row.append(top,body,id,copy);list.append(row);
+  }
+  card.append(list);host.append(card);
+ }
+}
 function renderNativeJson(id,value){$(id).textContent=typeof value==="string"?value:JSON.stringify(value??"داده‌ای از این بخش برنگشت",null,2);}
 function renderOpenBoneOverview(report){$("openbone-overview").classList.remove("hidden");$("openbone-project-path").textContent=report.projectPath||"پروژهٔ انتخاب‌شده";$("openbone-tool-count").textContent=(report.openBoneToolsDiscovered??"—")+" ابزار کشف‌شده در سرور MCP";const summary=report.summary??{},skeleton=report.skeleton??{},animations=report.animations??{},validation=report.validation??{};const bones=countCollection(skeleton,["bones","boneCount","bonesCount"])??countCollection(summary,["bones","boneCount","bonesCount"]);const slots=countCollection(skeleton,["slots","slotCount","slotsCount"])??countCollection(summary,["slots","slotCount","slotsCount"]);const clips=countCollection(animations,["animations","clips","animationCount","clipCount"])??countCollection(summary,["animations","clips","animationCount","clipCount"]);const issues=countCollection(validation,["issues","errors","problems"]);$("metric-bones").textContent=bones??"—";$("metric-slots").textContent=slots??"—";$("metric-clips").textContent=clips??"—";const valid=validation.valid??validation.ok??(issues===0?true:null);$("metric-validation").textContent=valid===true?"سالم":valid===false?"نیازمند بررسی":"گزارش";$("metric-issues").textContent=issues===null?"جزئیات در گزارش زیر":issues+" مورد گزارش‌شده";const structure=report.structure??{};$("metric-attachments").textContent=structure.counts?.attachments??(Array.isArray(structure.attachments)?structure.attachments.length:"—");renderNativeJson("native-structure",structure);renderNativeJson("native-summary",summary);renderNativeJson("native-skeleton",skeleton);renderNativeJson("native-animations",animations);renderNativeJson("native-validation",validation);}
 async function rig(dryRun,button){try{setBusy(button,true,dryRun?"در حال پیش‌نمایش ریگ...":"در حال اجرای AutoRig...");const data=await api("/api/rig",{project:$("selected-project").value,dryRun});showResult("project-result",dryRun?"نقشهٔ ریگ":"نتیجهٔ AutoRig",data.result);notify(dryRun?"نقشهٔ ریگ آماده شد.":"عملیات AutoRig تمام شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}}
