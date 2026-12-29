@@ -92,6 +92,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
 
     const before = parseJson(await call(client, "get_document", { section: "skeleton" }), "stage skeleton before character import");
     const beforeIds = new Set((before.bones ?? []).map(bone => bone.id));
+    const beforeSlotIds = new Set((before.slots ?? []).map(slot => slot.id));
     const animationNames = source.animations.map(animation => animation.name).filter(Boolean);
     const report = parseJson(await call(client, "import_data", {
       document: projectPath,
@@ -114,6 +115,18 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     onMutation();
 
     const rigBones = descendantsOf(after.bones ?? [], root.id);
+    const addedSlots = (after.slots ?? []).filter(slot => !beforeSlotIds.has(slot.id));
+    const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
+    const facialSlots = {};
+    for (const sourceSlot of source.skeleton.slots ?? []) {
+      const importedSlot = addedSlots.find(slot => slot.id === sourceSlot.id) ??
+        addedSlots.find(slot => slot.name === sourceSlot.name);
+      if (!importedSlot) continue;
+      const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
+      if (/mouth|دهان/u.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
+        if (attachments.length) facialSlots.mouth = { id: importedSlot.id, name: importedSlot.name, attachments };
+      }
+    }
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
     const gazeTargetId = stageBlocking.gazeTargets?.[character.id] ??
       stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
@@ -126,6 +139,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       x,
       gazeTargetId: gazeTargetId ?? null,
       gazeDirection,
+      facialSlots,
       bones: rigBones,
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []
