@@ -31,7 +31,7 @@ export async function prepareCharacterImage(client, options = {}) {
     if (error.code !== "ENOENT") throw error;
   }
   await mkdir(dirname(output), { recursive: true });
-  let outputCreated = false;
+  let outputCreated = true;
   try {
     const response = await client.callTool({
       name: "process_image",
