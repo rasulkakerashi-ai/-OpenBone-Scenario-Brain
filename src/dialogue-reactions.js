@@ -9,6 +9,9 @@ function reactionForDialogue(content) {
   if (/(?:\breally\b|\bwhat\b|\bwow\b|\bunbelievable\b|چی[؟?!]|واقعاً|باورم نمی‌شه|باورم نمیشه|عجب)/u.test(line)) {
     return "looks surprised and gasps";
   }
+  if (/(?:\bno\b|\bnot at all\b|\bnever\b|\bI disagree\b|\bthat is not right\b|نه|اصلاً|هرگز|موافق نیستم|اینطور نیست)/u.test(line)) {
+    return "shakes head in disagreement";
+  }
   if (/(?:\byes\b|\bright\b|\bexactly\b|\bagreed\b|\bof course\b|درسته|آره|بله|موافقم|حتماً)/u.test(line)) {
     return "nods in agreement";
   }
