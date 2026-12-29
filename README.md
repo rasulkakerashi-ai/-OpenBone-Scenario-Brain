@@ -1,5 +1,20 @@
 # OpenBone Scenario Brain
 
+## Browser Studio (local web interface)
+
+Start the browser workspace on the same computer that has Scenario Brain, OpenBone MCP and (optionally) Ollama installed:
+
+```bash
+npm install
+npm run studio
+```
+
+Then open `http://127.0.0.1:4173`. On Windows, `start-studio.bat` is also provided. The server binds to loopback only; it is not exposed to the LAN or public internet. Uploaded projects and generated files stay under the ignored `.scenario-brain-workspace/` directory.
+
+The first browser milestone exposes the main workflows: upload local `.obone` projects, inspect and validate a project, request a native AutoRig plan or run AutoRig on a safe copy, create a character from a prompt with local Ollama, compile a scenario, prepare it against a stage, and build/render it. The browser calls the existing Scenario Brain CLI, which in turn uses the real OpenBone MCP tools; it does not emulate the animation engine.
+
+This is the initial browser control surface, not yet a claim that every advanced CLI option has a visual editor. Fine-grained animation editing, per-character dialogue/audio mapping, camera controls, live timeline preview, job progress streaming and in-browser asset management are follow-on UI milestones. OpenBone remains a local desktop/MCP dependency; the browser is the control panel.
+
 A lightweight, cross-platform project focused on one job: **turn a written 2D animation scenario into a timed OpenBone animation using a character rig that already exists in the project**.
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
