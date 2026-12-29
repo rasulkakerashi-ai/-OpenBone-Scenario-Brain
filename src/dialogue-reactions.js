@@ -1,8 +1,7 @@
 /**
- * Generate conservative non-verbal listener beats for two-character dialogue.
- * Reactions are limited to an unoccupied listener who also speaks in the scene.
- * The spoken line can cue a measured nod or surprise; otherwise the listener
- * uses the native attentive-listening motion.
+ * Generate conservative non-verbal listener beats for dialogue.
+ * Dyads retain their implicit listener; larger casts require explicit recipients.
+ * Only unoccupied recipients who also speak in the scene may react.
  */
 function reactionForDialogue(content) {
   const line = String(content ?? "").normalize("NFKC").toLocaleLowerCase();
@@ -19,31 +18,42 @@ function reactionForDialogue(content) {
 }
 
 export function createDialogueReactions({ sceneId, characters, beats }) {
-  if (!Array.isArray(characters) || characters.length !== 2) return [];
+  if (!Array.isArray(characters) || characters.length < 2) return [];
   const reactions = [];
+  const byId = new Map(characters.map(character => [character.id, character]));
   for (const speakerBeat of beats.filter(beat => beat.kind === "dialogue")) {
-    const listener = characters.find(character => character.id !== speakerBeat.characterId);
-    if (!listener || !beats.some(beat => beat.kind === "dialogue" && beat.characterId === listener.id)) continue;
-    const occupied = [...beats, ...reactions].some(beat =>
-      beat.characterId === listener.id &&
-      speakerBeat.start < beat.end - 1e-9 &&
-      speakerBeat.end > beat.start + 1e-9
-    );
-    if (occupied) continue;
-    reactions.push({
-      id: `${sceneId}-reaction-${speakerBeat.id}`,
-      kind: "action",
-      characterId: listener.id,
-      characterName: listener.name,
-      characterRole: listener.role,
-      content: reactionForDialogue(speakerBeat.content),
-      localStart: speakerBeat.localStart,
-      start: speakerBeat.start,
-      duration: speakerBeat.duration,
-      end: speakerBeat.end,
-      generated: true,
-      reactionForBeatId: speakerBeat.id
-    });
+    const requested = Array.isArray(speakerBeat.targetCharacterIds) && speakerBeat.targetCharacterIds.length
+      ? speakerBeat.targetCharacterIds
+      : characters.length === 2
+        ? characters.filter(character => character.id !== speakerBeat.characterId).map(character => character.id)
+        : [];
+    const targets = [...new Set(requested)]
+      .filter(id => id !== speakerBeat.characterId)
+      .map(id => byId.get(id))
+      .filter(Boolean);
+    for (const listener of targets) {
+      if (!beats.some(beat => beat.kind === "dialogue" && beat.characterId === listener.id)) continue;
+      const occupied = [...beats, ...reactions].some(beat =>
+        beat.characterId === listener.id &&
+        speakerBeat.start < beat.end - 1e-9 &&
+        speakerBeat.end > beat.start + 1e-9
+      );
+      if (occupied) continue;
+      reactions.push({
+        id: `${sceneId}-reaction-${speakerBeat.id}-${listener.id}`,
+        kind: "action",
+        characterId: listener.id,
+        characterName: listener.name,
+        characterRole: listener.role,
+        content: reactionForDialogue(speakerBeat.content),
+        localStart: speakerBeat.localStart,
+        start: speakerBeat.start,
+        duration: speakerBeat.duration,
+        end: speakerBeat.end,
+        generated: true,
+        reactionForBeatId: speakerBeat.id
+      });
+    }
   }
   return reactions;
 }
