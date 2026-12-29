@@ -38,7 +38,12 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.deepEqual(calls.filter(call => call.name === "add_shape" && /^mouth_/.test(call.args.name)).map(call => call.args.name),
     ["mouth_rest", "mouth_closed", "mouth_small", "mouth_open", "mouth_wide", "mouth_round"]);
   assert.ok(calls.some(call => call.name === "validate"));
-  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png"));
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && !call.args.skin));
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && call.args.skin === "Adventure"));
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && call.args.skin === "Formal"));
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "gif" && call.args.animation === "Walk"));
+  assert.deepEqual(Object.keys(result.outfitPreviews), ["Adventure", "Formal"]);
+  assert.match(result.walkPreview, /-walk\\.gif$/u);
 });
 
 test("rejects an empty character name before opening OpenBone", async () => {
