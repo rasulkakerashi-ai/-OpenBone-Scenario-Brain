@@ -64,6 +64,42 @@ export async function connectOpenBone(options = {}) {
   return client;
 }
 
+export function summarizeOpenBoneStructure(document = {}) {
+  const skeleton = document?.skeleton ?? document ?? {};
+  const bones = Array.isArray(skeleton.bones) ? skeleton.bones : [];
+  const slots = Array.isArray(skeleton.slots) ? skeleton.slots : [];
+  const skins = Array.isArray(document?.skins) ? document.skins : [];
+  const names = values => values.map(item => ({
+    id: item?.id ?? null,
+    name: item?.name ?? null,
+    parent: item?.parent ?? null,
+    bone: item?.bone ?? null
+  }));
+  const attachmentNames = [];
+  for (const skin of skins) {
+    const slotAttachments = skin?.attachments;
+    if (!slotAttachments || typeof slotAttachments !== "object" || Array.isArray(slotAttachments)) continue;
+    for (const [slotName, attachments] of Object.entries(slotAttachments)) {
+      if (!attachments || typeof attachments !== "object" || Array.isArray(attachments)) continue;
+      for (const [attachmentName, attachment] of Object.entries(attachments)) {
+        attachmentNames.push({
+          skin: skin?.name ?? null,
+          slot: slotName,
+          name: attachmentName,
+          type: attachment?.type ?? null
+        });
+      }
+    }
+  }
+  return {
+    counts: { bones: bones.length, slots: slots.length, skins: skins.length, attachments: attachmentNames.length },
+    bones: names(bones),
+    slots: names(slots),
+    skins: skins.map(skin => skin?.name).filter(name => typeof name === "string"),
+    attachments: attachmentNames
+  };
+}
+
 export async function inspectOpenBoneProject(projectPath, options = {}) {
   if (!projectPath) throw new Error("An OpenBone .obone project path is required.");
   const absolutePath = resolve(projectPath);
@@ -84,7 +120,7 @@ export async function inspectOpenBoneProject(projectPath, options = {}) {
     });
     toolText(opened);
 
-    const [summary, skeleton, animations, validation] = await Promise.all([
+    const [summary, skeleton, animations, document, validation] = await Promise.all([
       client.callTool({ name: "get_summary", arguments: {} }),
       client.callTool({ name: "get_document", arguments: { section: "skeleton" } }),
       client.callTool({ name: "get_document", arguments: { section: "animations" } }),
