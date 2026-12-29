@@ -205,7 +205,9 @@ try {
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
         copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png")),
-        copyFile(friendCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira-preview.png"))
+        copyFile(friendCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira-preview.png")),
+        copyFile(creatorProjectPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-arin.obone")),
+        copyFile(friendCharacterPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira.obone"))
       ]);
     }
   } finally {
