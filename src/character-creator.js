@@ -131,7 +131,7 @@ export async function createProceduralCharacter(client, options = {}) {
     const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
     const shin = await bone(`${side}-shin`, thigh, 0, -39 * heightScale, shinLength, 0);
     const foot = await bone(`${side}-foot`, shin, 0, -shinLength, 18 * heightScale, 0);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * (hipWidth + 3), -72 * heightScale, 0, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -85 * heightScale, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "left", softness: 2, stretch: false
@@ -217,8 +217,8 @@ export async function createProceduralCharacter(client, options = {}) {
       : beardStyle === "stubble"
         ? { shape: "ellipse", x: 0, y: -8, width: 35, height: 17 }
         : beardStyle === "long"
-          ? { shape: "polygon", points: [-18, 2, -17, -10, -12, -24, 0, -39, 12, -24, 17, -10, 18, 2, 10, -5, 0, -9, -10, -5] }
-          : { shape: "polygon", points: [-18, 2, -17, -10, -11, -20, 0, -25, 11, -20, 17, -10, 18, 2, 9, -4, 0, -7, -9, -4] };
+          ? { shape: "polygon", points: [-15, -7, -17, -15, -13, -25, -8, -34, 0, -44, 8, -34, 13, -25, 17, -15, 15, -7, 9, -13, 0, -17, -9, -13] }
+          : { shape: "polygon", points: [-16, -7, -16, -15, -10, -24, 0, -30, 10, -24, 16, -15, 16, -7, 8, -13, 0, -16, -8, -13] };
     await invoke(client,"add_shape",{slot:beardSlot,name:"facial-hair",...beardShape,fill:palette.hair,stroke:palette.outline,strokeWidth:1},"drawing facial hair");
   }
   const accessory = String(appearance.accessory ?? "none").toLowerCase();
