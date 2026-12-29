@@ -96,6 +96,25 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
 });
 
+test("keeps bald characters free of hair attachments", async () => {
+  const calls = [];
+  const client = {
+    async callTool({ name, arguments: args }) {
+      calls.push({ name, args });
+      if (name === "new_project") return { content: [{ type: "text", text: "{}" }] };
+      if (name === "add_bone" || name === "add_slot") return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  await createProceduralCharacter(client, {
+    name: "Bald Character", output: "/tmp/bald-character.obone",
+    spec: { appearance: { hairStyle: "bald" } }
+  });
+  assert.ok(!calls.some(call => call.name === "add_shape" && /hair-(cap|fringe)/u.test(call.args.name)));
+});
+
 test("rejects an empty character name before opening OpenBone", async () => {
   let called = false;
   await assert.rejects(() => createProceduralCharacter({
