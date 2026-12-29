@@ -348,15 +348,25 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `exporting the ${outfit} outfit preview`);
     outfitPreviews[outfit] = outfitExport.path ?? outfitPath;
   }
+  const expressionPreviews = {};
+  for (const expression of expressions) {
+    const expressionPath = output.replace(/\.obone$/iu, `-${expression.name.toLowerCase()}-expression.png`);
+    const expressionExport = await invoke(client, "export_file", {
+      format: "png", out: expressionPath, skin: expression.name, transparent: false
+    }, `exporting the ${expression.name} expression preview`);
+    expressionPreviews[expression.name] = expressionExport.path ?? expressionPath;
+  }
   const walkPreviewPath = output.replace(/\.obone$/iu, "-walk.gif");
   const walkExport = await invoke(client, "export_file", {
     format: "gif", animation: "Walk", duration: 1, fps: 12,
     out: walkPreviewPath, transparent: false
   }, "exporting the native Walk animation preview");
   return {
-    name, project: output, preview: exported.path ?? previewPath, outfitPreviews,
+    name, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath,
-    bones: Object.keys(bones).length, constraints: 2, skins: ["default", ...outfitSkins],
+    bones: Object.keys(bones).length, constraints: 2,
+    skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
+    skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
     animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, stats, exported
   };
