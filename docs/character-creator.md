@@ -12,6 +12,11 @@ node src/cli.js character create --prompt "A tall, stocky elderly man with long 
 
 The interpreter validates all generated fields before OpenBone is modified. Supported variation includes body build (slim, average, athletic, stocky, heavy), height, head size, hair style (short, spiky, long, curly, bald), facial hair, palette colours and simple accessories (glasses, hat, backpack or cane). The generated body proportions affect bone lengths and torso/head geometry; facial hair, hair variants and accessories are separate native slots/shapes. The original description and structured spec are returned to the caller for traceability. If Ollama is unavailable or returns invalid data, creation stops instead of silently generating a default character.
 
+
+## One-click sample character in Browser Studio
+
+Open **آزمایشگاه کاراکتر** and choose **ساخت شخصیت آزمایشی آماده**. No uploaded `.obone`, image, prompt or running Ollama server is required. The studio calls the same native OpenBone character creator with its built-in starter design, then registers the `.obone` project, default PNG, outfit/expression PNGs and animated Walk GIF in the workspace file list. It opens the still preview and walk animation so the first-time user can inspect the result immediately. All generated assets remain inside `.scenario-brain-workspace/outputs/`.
+
 ## Inspect and map an imported character
 
 First inspect the exact names supplied by the imported OpenBone document, then request conservative mapping suggestions:
