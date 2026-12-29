@@ -328,6 +328,14 @@ export async function createProceduralCharacter(client, options = {}) {
   ];
   for (const expression of expressions) {
     await invoke(client, "add_skin", { name: expression.name }, `creating ${expression.name} expression skin`);
+    const cheekFill = expression.name === "Happy" ? "#e88e83" : expression.name === "Angry" ? "#d97870" : expression.name === "Sad" ? "#d99b91" : palette.skin;
+    for (const side of ["left", "right"]) {
+      await invoke(client, "add_shape", {
+        slot: slots[side + "-eye-white"], skin: expression.name, name: side + "-cheek-expression",
+        shape: "ellipse", x: side === "left" ? -21 : 21, y: 3,
+        width: 11, height: 5, fill: cheekFill, stroke: cheekFill, strokeWidth: 0
+      }, `adding ${side} cheek expression for ${expression.name}`);
+    }
     await invoke(client, "add_shape", {
       slot: slots["left-eyebrow"], skin: expression.name, name: "left-eyebrow",
       shape: "rect", x: expression.left.x, y: expression.left.y, width: 12, height: 3,
