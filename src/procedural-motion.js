@@ -148,7 +148,8 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const travelBones = g.hips.length ? g.hips : g.roots;
     if (travelBones.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
-      const direction = type === "retreat" ? -requestedDirection : (type === "approach" ? requestedDirection : /left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
+      // travelDirection is already the actor's world-space direction (including retreat inversion) when supplied by the character-aware planner. Do not invert retreat a second time.
+      const direction = (type === "approach" || type === "retreat") ? requestedDirection : (/left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
       const requestedDistance = Number(options.travelDistance);
       const distance = (type === "approach" || type === "retreat") && Number.isFinite(requestedDistance)
         ? Math.max(0, Math.min(type === "retreat" ? 140 : 105, requestedDistance))
