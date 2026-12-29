@@ -21,6 +21,7 @@ function usage() {
   console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
   console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--no-dialogue-reactions] [--export-path story.mp4]");
   console.log("  node src/cli.js inspect <project.obone>");
+  console.log("  node src/cli.js character create --prompt \"A tall old man with a white beard and cane\" --out characters/old-man.obone [--model qwen2.5:3b]");
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
@@ -150,7 +151,7 @@ function parseCharacterCreateOptions(argv) {
     }
     options[key] = argv[++i];
   }
-  if (!options.name) throw new Error('character create requires --name "Character Name".');
+  if (!options.name && !options.prompt) throw new Error('character create requires --name "Character Name" or --prompt "description".');
   return options;
 }
 
