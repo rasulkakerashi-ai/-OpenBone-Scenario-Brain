@@ -58,3 +58,16 @@ node src/cli.js build story.txt --project stage.obone --auto-characters --export
 By default, generated rigs are written to `characters/<character-id>.obone`. Change that folder with `--character-dir path/to/rigs`. Existing `--character id=path.obone` entries take priority, so a mixed cast can combine custom rigs with automatically generated characters. The same flags work with `render-segments`.
 
 Automatic creation requires the local OpenBone MCP server and writes new character project files before the scenario build begins. Review the generated rigs and keep backups of the stage project before rendering.
+
+
+## Import separated transparent PNG artwork
+
+Create one transparent PNG per body part (for example `head`, `torso`, `left-upper-arm`, `left-forearm`, `left-thigh`, `left-shin`). Import them into a fresh OpenBone project:
+
+```bash
+node src/cli.js character import --name "Story Hero" --out characters/story-hero.obone \\
+  --part torso=art/torso.png --part head=art/head.png \\
+  --part left-upper-arm=art/left-upper-arm.png --part left-forearm=art/left-forearm.png
+```
+
+The importer checks PNG headers and dimensions before connecting to OpenBone, copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks native `auto_rig` for a dry-run plan before applying it. It validates, measures and exports a preview. Original artwork files are not changed. Keep the generated assets folder beside the `.obone` project because image references are relative. Use clear anatomical slot names; AutoRig relies on names and pixel overlap. PNG import is the supported path in this first version; JPG/WebP and automatic cutting of a single flattened character image are not included.
