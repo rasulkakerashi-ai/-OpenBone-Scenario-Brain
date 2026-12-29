@@ -329,7 +329,7 @@ try {
     "Character: ci_friend | Test friend | integration fixture",
     "Scene: MCP multi-character procedural motion integration",
     "Action: ci_actor | walks across the stage | 1",
-    "Dialogue: ci_actor | Hello from the integration test | 1",
+    "Dialogue: ci_actor | Wow! Hello from the integration test! | 1",
     "Action: ci_actor | jumps over a puddle | 1",
     "Action: ci_actor | waves hello | 1",
     "Action: ci_friend | looks around | 1",
@@ -343,8 +343,17 @@ try {
   const ffmpegCheck = spawnSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], { stdio: "ignore" });
   const canExportMp4 = ffmpegCheck.status === 0;
   const videoPath = join(directory, "ci-preview.mp4");
+  const facialDialogueWavPath = join(directory, "ci-facial-dialogue.wav");
+  createSpokenDialogueWav(facialDialogueWavPath);
+  const dialogueBeat = plan.scenes.flatMap(scene => scene.beats).find(beat => beat.kind === "dialogue");
   const result = await buildSequenceWithClient(client, stagePath, plan, {
     characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+    dialogueAudio: { [dialogueBeat.id]: facialDialogueWavPath },
+    mouthSlots: { ci_actor: "Mouth" },
+    mouthMappings: { ci_actor: {
+      rest: "mouth_rest", closed: "mouth_closed", small: "mouth_small",
+      open: "mouth_open", wide: "mouth_wide", round: "mouth_round"
+    } },
     previewPath,
     ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath } : {})
   });
@@ -356,6 +365,14 @@ try {
     assert.ok(video.size > 1000, "OpenBone should write a non-empty MP4 video");
   }
   assert.equal(result.beatsCreated, 9);
+  const surpriseFace = result.facialActing.find(item => item.beatId === dialogueBeat.id && item.expression === "mouth_round");
+  const spokenLipSync = result.dialogueLipSync.find(item => item.beatId === dialogueBeat.id && item.status === "applied");
+  assert.ok(surpriseFace?.status === "applied", "spoken surprise dialogue must apply its native facial reaction");
+  assert.ok(spokenLipSync?.status === "applied", "the same spoken dialogue beat must also receive native audio lip sync");
+  assert.equal(surpriseFace.animation, spokenLipSync.animation,
+    "facial reaction and phoneme mouth keys must target the same occurrence animation");
+  assert.ok(result.dialogueAudioTracks.some(item => item.beatId === dialogueBeat.id && item.status === "applied" && item.lipSync),
+    "spoken dialogue audio must remain attached when facial reaction keys are present");
   assert.equal(result.statesCreated, result.beatsCreated + result.poseHandoffsCreated);
   assert.ok(result.poseHandoffsCreated >= 1, "real OpenBone should create a measured handoff after a non-neutral look pose");
   assert.ok(result.poseHandoffs.every(item => item.verified), "each generated handoff must be re-measured and verified in OpenBone");

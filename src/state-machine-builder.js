@@ -380,6 +380,14 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
     );
     matching = rootMotionRebase.matching;
+    // Facial keys are authored on reusable source clips, then copied with all
+    // timelines into each measured occurrence. Report the occurrence actually
+    // played by the state machine so downstream checks compare the same clip.
+    const occurrenceByBeat = new Map((matching.matches ?? []).map(item => [item.beatId, item.animationName]));
+    for (const item of facialActing) {
+      const occurrenceAnimation = occurrenceByBeat.get(item.beatId);
+      if (occurrenceAnimation) item.animation = occurrenceAnimation;
+    }
     // Use OpenBone's own foot-contact cleanup on per-beat copies only. Never
     // mutate a reusable source clip shared by another scene or character.
     const nativeQuality = [];
@@ -426,9 +434,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           await call(client, "lip_sync", { sound: soundName, slot: lipSync.slot, animation: lipSync.animation, start: 0, ...(lipSync.mapping ? { mapping: lipSync.mapping } : {}) });
           mutationCount += 1;
           audioScheduled = true;
-          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: task.animation, sound: soundName, slot: lipSync.slot, status: "applied" });
+          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: lipSync.animation, sound: soundName, slot: lipSync.slot, status: "applied" });
         } catch (error) {
-          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: task.animation, sound: soundName, slot: lipSync.slot, status: "skipped", reason: error.message });
+          dialogueLipSync.push({ beatId: task.beatId, characterId: task.characterId, animation: lipSync.animation, sound: soundName, slot: lipSync.slot, status: "skipped", reason: error.message });
         }
       }
       if (!audioScheduled && available.has("add_audio_key")) {
