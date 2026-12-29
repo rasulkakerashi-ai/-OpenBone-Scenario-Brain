@@ -86,10 +86,11 @@ test("does not guess eyebrow variants when neutral or emotional art is missing",
 });
 
 
-test("plans facial acting on matched imported dialogue occurrence clips", async () => {
+test("plans facial acting on matched imported dialogue and generated listener-reaction clips", async () => {
   const { planNativeFacialActingForMatches } = await import("../src/facial-acting.js");
   const plan = { scenes: [{ beats: [
     { id: "line-1", kind: "dialogue", characterId: "mira", content: "Wow!" },
+    { id: "reaction-1", kind: "action", characterId: "mira", content: "looks surprised and gasps", generated: true, reactionForBeatId: "line-other" },
     { id: "move-1", kind: "action", characterId: "mira", content: "walks" }
   ] }] };
   const characterRigs = { mira: { facialSlots: {
@@ -103,12 +104,15 @@ test("plans facial acting on matched imported dialogue occurrence clips", async 
     plan,
     matching: { matches: [
       { beatId: "line-1", animationName: "Imported_Dialogue_beat_1", animationDuration: 2.4 },
+      { beatId: "reaction-1", animationName: "Generated_Listener_Reaction", animationDuration: 1.1 },
       { beatId: "move-1", animationName: "Imported_Walk", animationDuration: 1.2 }
     ] },
     characterRigs
   });
   assert.ok(tasks.length > 0);
-  assert.ok(tasks.every(task => task.animation === "Imported_Dialogue_beat_1"));
+  assert.ok(tasks.some(task => task.animation === "Imported_Dialogue_beat_1"));
+  assert.ok(tasks.some(task => task.animation === "Generated_Listener_Reaction" && task.expression === "mouth_round"));
+  assert.ok(tasks.filter(task => task.animation === "Generated_Listener_Reaction").every(task => task.beatId === "reaction-1"));
   assert.ok(tasks.some(task => task.arguments.id === "mouth"));
   assert.equal(tasks.some(task => task.animation === "Imported_Walk"), false);
 });
