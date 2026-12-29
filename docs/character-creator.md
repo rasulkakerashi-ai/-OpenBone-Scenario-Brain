@@ -58,3 +58,27 @@ node src/cli.js build story.txt --project stage.obone --auto-characters --export
 By default, generated rigs are written to `characters/<character-id>.obone`. Change that folder with `--character-dir path/to/rigs`. Existing `--character id=path.obone` entries take priority, so a mixed cast can combine custom rigs with automatically generated characters. The same flags work with `render-segments`.
 
 Automatic creation requires the local OpenBone MCP server and writes new character project files before the scenario build begins. Review the generated rigs and keep backups of the stage project before rendering.
+
+
+## Retarget a saved body-motion track
+
+OpenBone can map a previously tracked body onto a character rig without requiring the editor to remain connected. A `.pose.json` track can be created by the native `animate_from_video` tool (use its `saveTrack` option while the OpenBone editor is connected), or by the editor's **Animate from video → Save tracking** workflow. Once the track exists, Scenario Brain uses native `animate_from_pose_track`:
+
+```bash
+node src/cli.js character motion --project characters/hero.obone --track motion/walk.pose.json --animation Walk --out characters/hero-walk.obone
+```
+
+The command copies the source rig, applies the motion to the copy, validates and saves it, inspects the retargeted pose, and exports a GIF preview. The original rig and the saved pose track are not modified. The command refuses to overwrite the input project.
+
+Optional controls:
+
+- `--mapping bones.json`: explicit OpenBone bone-name → tracked body-part mapping.
+- `--at 1.5`: start the motion at this animation time in seconds.
+- `--smoothing 0.6`: jitter filtering from 0 (raw) to 1 (very smooth).
+- `--mode direction|relative`: point bones along tracked segments, or preserve their setup angle and apply relative changes.
+- `--root-motion full|inPlace|off`: choose how the hips follow the tracked body.
+- `--mirror`: mirror the track and swap left/right.
+- `--front-side left|right`: identify the front side for rigs with front/back bone names.
+- `--fps 24`: preview GIF frame rate (1–60).
+
+The tracking file uses OpenBone's MediaPipe Pose Landmarker format: `{width, height, fps, frames}`, with 33 normalized landmark points per frame. This workflow retargets body motion; it does not invent missing joints or guarantee a perfect fit for every differently proportioned rig. Review the GIF and the returned pose report before using the result in a final scene. The native video tracker requires a connected OpenBone editor, but applying an already-saved pose track does not.
