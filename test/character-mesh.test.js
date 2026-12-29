@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { refineCharacterMeshes } from "../src/character-mesh.js";
 
+const document = { skeleton: { bones: [{ name: "torso" }, { name: "neck" }, { name: "root" }], slots: [{ name: "torso" }, { name: "body" }] }, skins: [{ name: "default", attachments: { torso: { shirt: { type: "mesh" } }, body: { body: { type: "mesh" } } } }] };
+
 test("uses native OpenBone mesh tracing and weight cleanup on a safe copy", async () => {
   const dir = await mkdtemp(join(tmpdir(), "scenario-brain-mesh-"));
   const source = join(dir, "hero.obone"), output = join(dir, "refined.obone"), preview = join(dir, "preview.png");
@@ -12,6 +14,7 @@ test("uses native OpenBone mesh tracing and weight cleanup on a safe copy", asyn
   const calls = [];
   const client = { async callTool({ name, arguments: args }) {
     calls.push({ name, args });
+    if (name === "get_document") return { content: [{ type: "text", text: JSON.stringify(document) }] };
     if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
     if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out }) }] };
     return { content: [{ type: "text", text: "{}" }] };
@@ -48,6 +51,7 @@ test("removes the working copy when OpenBone validation fails", async () => {
   const source = join(dir, "hero.obone"), output = join(dir, "copy.obone");
   await writeFile(source, "source");
   const client = { async callTool({ name }) {
+    if (name === "get_document") return { content: [{ type: "text", text: JSON.stringify(document) }] };
     if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [{ message: "invalid weights" }] }) }] };
     return { content: [{ type: "text", text: "{}" }] };
   }};
@@ -66,6 +70,7 @@ test("derives safe output names when the source has no .obone extension", async 
   const expectedPreview = source + "-deformed-preview.png";
   await writeFile(source, "source");
   const client = { async callTool({ name, arguments: args }) {
+    if (name === "get_document") return { content: [{ type: "text", text: JSON.stringify(document) }] };
     if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
     if (name === "export_file") return { content: [{ type: "text", text: "Saved " + args.out + " (2 KB)" }] };
     return { content: [{ type: "text", text: "{}" }] };
@@ -77,5 +82,24 @@ test("derives safe output names when the source has no .obone extension", async 
     assert.equal(result.project, expectedOutput);
     assert.equal(result.preview, expectedPreview);
     assert.equal(await readFile(source, "utf8"), "source");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("rejects unknown slot, attachment, skin or bone before native mesh mutation", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "scenario-brain-mesh-preflight-"));
+  const source = join(dir, "hero.obone"), output = join(dir, "refined.obone");
+  await writeFile(source, "source");
+  const calls = [];
+  const client = { async callTool({ name }) {
+    calls.push(name);
+    if (name === "get_document") return { content: [{ type: "text", text: JSON.stringify(document) }] };
+    return { content: [{ type: "text", text: "{}" }] };
+  }};
+  try {
+    await assert.rejects(refineCharacterMeshes(client, { project: source, output, meshes: [
+      { slot: "torso", attachment: "shirt", bones: ["missing-bone"] }
+    ] }), /unknown OpenBone bone/);
+    assert.deepEqual(calls, ["open_project", "get_document"]);
+    await assert.rejects(readFile(output), { code: "ENOENT" });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
