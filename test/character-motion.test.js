@@ -84,3 +84,18 @@ test("rejects unsafe pose-track options before copying the source project", asyn
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("refuses output paths that would overwrite the source pose track", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scenario-brain-pose-track-collision-"));
+  const source = join(directory, "hero.obone");
+  const track = join(directory, "walk.pose.json");
+  await writeFile(source, "original character project");
+  await writeFile(track, "saved pose track");
+  try {
+    await assert.rejects(applyPoseTrack({}, { project: source, track, output: track }), /must not overwrite the saved pose track/i);
+    assert.equal(await readFile(track, "utf8"), "saved pose track");
+    assert.deepEqual(await readdir(directory), ["hero.obone", "walk.pose.json"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
