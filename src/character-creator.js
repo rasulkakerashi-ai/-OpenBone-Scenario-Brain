@@ -49,12 +49,12 @@ export async function autoRigCharacter(client, options = {}) {
   try {
     const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
     if (opened?.isError) {
-      const detail = (opened.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\\n");
+      const detail = (opened.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\n");
       throw new Error("OpenBone could not open the copied project: " + (detail || "unknown OpenBone error"));
     }
     const summaryResponse = await client.callTool({ name: "get_summary", arguments: {} });
     if (summaryResponse?.isError) {
-      const detail = (summaryResponse.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\\n");
+      const detail = (summaryResponse.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\n");
       throw new Error("OpenBone could not inspect the copied project: " + (detail || "unknown OpenBone error"));
     }
     const summaryText = toolText(summaryResponse);
