@@ -54,7 +54,7 @@ export async function importLayeredCharacter(client, options={}) {
       const fileName=`${part.name}.png`;
       const target=join(assetsDir,fileName);
       await copyFile(part.source,target);
-      const src=relative(dirname(output),target).split("\\\\").join("/");
+      const src=relative(dirname(output),target).split("\\").join("/");
       const image=await call(client,"add_image",{name:part.name,src,width:part.size.width,height:part.size.height},`registering ${part.name} image`);
       const imageId=image.id ?? image.image?.id ?? part.name;
       const slot=await call(client,"add_slot",{name:part.name,bone:root},`creating ${part.name} slot`);
