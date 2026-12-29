@@ -129,8 +129,10 @@ export async function createProceduralCharacter(client, options = {}) {
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
     const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
-    const shin = await bone(`${side}-shin`, thigh, 0, -39 * heightScale, shinLength, 0);
-    const foot = await bone(`${side}-foot`, shin, 0, -shinLength, 18 * heightScale, 0);
+    // OpenBone bones extend along their local +X axis. Place each child at
+    // its parent's endpoint so the native two-bone IK chain is contiguous.
+    const shin = await bone(`${side}-shin`, thigh, legLength, 0, shinLength, 0);
+    const foot = await bone(`${side}-foot`, shin, shinLength, 0, 18 * heightScale, 0);
     const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -85 * heightScale, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
