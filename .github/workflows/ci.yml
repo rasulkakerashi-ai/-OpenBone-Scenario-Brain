@@ -143,6 +143,20 @@ jobs:
         with:
           name: openbone-preview-windows
           path: |
+            openbone-character-creator-preview.png
+            openbone-character-adventure-preview.png
+            openbone-character-formal-preview.png
+            openbone-character-walk-preview.gif
+            openbone-character-happy-expression.png
+            openbone-character-sad-expression.png
+            openbone-character-surprised-expression.png
+            openbone-character-angry-expression.png
+            openbone-character-custom-design-preview.png
+            openbone-character-mira-preview.png
+            openbone-character-arin.obone
+            openbone-character-mira.obone
+            openbone-two-character-story.mp4
+            openbone-two-character-story-segment-001.gif
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
