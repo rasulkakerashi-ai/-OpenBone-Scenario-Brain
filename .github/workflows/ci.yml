@@ -55,8 +55,9 @@ jobs:
         timeout-minutes: 10
         run: |
           timeout 240s sudo apt-get update -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=2
-          timeout 360s sudo apt-get install -y --no-install-recommends ffmpeg
+          timeout 360s sudo apt-get install -y --no-install-recommends ffmpeg espeak
           command -v ffmpeg
+          command -v espeak
           ffmpeg -version
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
