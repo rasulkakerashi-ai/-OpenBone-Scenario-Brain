@@ -141,3 +141,34 @@ node src/cli.js character prepare-image --input imports/character-green-screen.p
 ```
 
 The command returns OpenBone's measured `box` (the prepared image's position in source-image pixels). Keep this box when placing separated parts back onto the original canvas so the character does not drift. This does not separate overlapping limbs or invent missing artwork: use genuinely separate source layers/parts for native AutoRig.
+
+
+## Attach real dialogue recordings and native lip-sync
+
+The browser studio's **صدای واقعی دیالوگ و هماهنگی لب‌ها** panel accepts three JSON maps. Upload each audio file into the local workspace first, then use its workspace-relative path in the dialogue map. Beat IDs must match the compiled scenario beat IDs exactly.
+
+Example:
+
+```json
+{
+  "dialogueAudio": {
+    "scene1-dialogue1": "voices/hero.wav",
+    "scene1-dialogue2": "voices/friend.mp3"
+  },
+  "mouthSlots": {
+    "hero": "Mouth"
+  },
+  "mouthMappings": {
+    "hero": {
+      "rest": "mouth_rest",
+      "closed": "mouth_closed",
+      "small": "mouth_small",
+      "open": "mouth_open",
+      "wide": "mouth_wide",
+      "round": "mouth_round"
+    }
+  }
+}
+```
+
+The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV plus an explicitly supplied mouth slot, it uses native `lip_sync`, which analyses the recording and keys the six supplied mouth attachments on the matched per-beat occurrence animation. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
