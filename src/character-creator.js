@@ -153,7 +153,12 @@ export async function createProceduralCharacter(client, options = {}) {
   }
 
   const torso = await bone("torso", root, 0, 0, 74 * heightScale);
-  await part("shirt-body", torso, "rect", { x: 0, y: 34 * heightScale, width: torsoWidth, height: torsoHeight, radius: 13 }, palette.shirt);
+  const outfitStyle = appearance.outfit ?? "casual";
+  const torsoShape = outfitStyle === "traditional" ? "polygon" : "rect";
+  const torsoGeometry = outfitStyle === "traditional"
+    ? { points: [-torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.62, -3, -torsoWidth * 0.62, -3] }
+    : { x: 0, y: 34 * heightScale, width: outfitStyle === "formal" ? torsoWidth * 0.92 : torsoWidth, height: torsoHeight, radius: outfitStyle === "work" ? 5 : 13 };
+  await part("shirt-body", torso, torsoShape, torsoGeometry, palette.shirt);
   await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
   await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
