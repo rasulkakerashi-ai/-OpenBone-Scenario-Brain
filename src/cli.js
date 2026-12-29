@@ -11,7 +11,7 @@ import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 import { connectOpenBone } from "./openbone-client.js";
-import { createProceduralCharacter } from "./character-creator.js";
+import { createProceduralCharacter, autoRigCharacter } from "./character-creator.js";
 
 function usage() {
   console.log("Usage:");
@@ -20,7 +20,7 @@ function usage() {
   console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
   console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--no-dialogue-reactions] [--export-path story.mp4]");
   console.log("  node src/cli.js inspect <project.obone>");
-  console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
+  console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");\n  console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
@@ -152,7 +152,41 @@ function parseCharacterCreateOptions(argv) {
   return options;
 }
 
+function parseCharacterRigOptions(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    if (flag === "--no-ik") options.ik = false;
+    else if (flag === "--dry-run") options.dryRun = true;
+    else if (["--project", "--out", "--preview", "--details", "--root", "--slots"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+      const value = argv[++i];
+      if (flag === "--project") options.project = value;
+      else if (flag === "--out") options.output = value;
+      else if (flag === "--preview") options.preview = value;
+      else if (flag === "--details") options.details = value;
+      else if (flag === "--root") options.root = value;
+      else if (flag === "--slots") options.slots = value.split(",").map(item => item.trim()).filter(Boolean);
+    } else {
+      throw new Error(`Unknown or incomplete character rig option: ${flag}`);
+    }
+  }
+  if (!options.project) throw new Error("character rig requires --project <layered-parts.obone>.");
+  if (options.details && !["share", "bones"].includes(options.details)) throw new Error("--details must be share or bones.");
+  return options;
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "rig") {
+    const options = parseCharacterRigOptions(argv.slice(2));
+    const client = await connectOpenBone();
+    try {
+      const result = await autoRigCharacter(client, options);
+      console.log(JSON.stringify(result, null, 2));
+      return result.validation?.issues?.length ? 1 : 0;
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
   if (argv[0] === "character" && argv[1] === "create") {
     const options = parseCharacterCreateOptions(argv.slice(2));
     const client = await connectOpenBone();
