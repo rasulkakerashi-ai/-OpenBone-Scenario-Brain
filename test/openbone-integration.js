@@ -157,6 +157,31 @@ try {
     assert.ok(angryPreview.size > 1000, "OpenBone must export the Angry expression preview");
     assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
 
+    // End-to-end scenario acceptance: the compiler must schedule a sparse
+    // dialogue overlay on the additive track while Walk continues on locomotion.
+    const scenarioOverlayProjectPath = join(directory, "scenario-walk-talk-overlay.obone");
+    const scenarioOverlayPreviewPath = join(directory, "scenario-walk-talk-overlay.gif");
+    await copyFile(creatorProjectPath, scenarioOverlayProjectPath);
+    const walkTalkPlan = compileScenario(parseScenario([
+      "Character: hero | Hero",
+      "Scene: Garden",
+      "Action: hero | walks to the gate | 2 | 0",
+      "Dialogue: hero | Hello there | 2 | 1"
+    ].join("\\n")));
+    const scenarioOverlayResult = await buildSequenceWithClient(creatorClient, scenarioOverlayProjectPath, walkTalkPlan, {
+      previewPath: scenarioOverlayPreviewPath
+    });
+    const scenarioOverlayReport = scenarioOverlayResult.sparseAdditiveOverlays.find(item => item.beatId === "scene-1-beat-2");
+    assert.equal(scenarioOverlayReport?.status, "applied", "scenario compiler must apply a native sparse overlay for overlapping dialogue");
+    assert.equal(scenarioOverlayReport.blend, "add");
+    assert.ok(scenarioOverlayReport.tracks >= 1, "dialogue overlay must contain sparse upper-body tracks");
+    assert.equal(scenarioOverlayReport.bones.includes(created.boneIds.root), false, "dialogue overlay must not animate the locomotion root");
+    const scenarioOverlayFile = await stat(scenarioOverlayPreviewPath);
+    assert.ok(scenarioOverlayFile.size > 1000, "OpenBone must render the compiler-generated walk-plus-dialogue preview");
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(scenarioOverlayPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-scenario-walk-talk-overlay.gif"));
+    }
+
     // Real OpenBone additive overlay: locomotion stays on the base layer.
     const machine = await creatorClient.callTool({ name: "create_state_machine", arguments: { name: "Walk plus sparse gesture", layerName: "locomotion" } });
     assert.notEqual(machine?.isError, true, "OpenBone must create the native state machine");
