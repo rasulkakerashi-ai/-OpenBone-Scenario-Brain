@@ -132,6 +132,32 @@ test("rejects an empty character name before opening OpenBone", async () => {
   assert.equal(called, false);
 });
 
+test("refuses unsupported vector-only AutoRig input and removes the unused copy", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-empty-"));
+  const source = join(directory, "vector-only.obone");
+  const output = join(directory, "vector-only-rigged.obone");
+  await writeFile(source, "original vector project");
+  const calls = [];
+  const client = {
+    async callTool({ name, arguments: args }) {
+      calls.push({ name, args });
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: [], parts: [], warnings: ["No image or mesh attachments"] }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(
+      autoRigCharacter(client, { project: source, output }),
+      /no riggable image\/mesh parts/i
+    );
+    assert.equal(await readFile(source, "utf8"), "original vector project");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+    assert.equal(calls.filter(call => call.name === "auto_rig").length, 1, "must stop after the native dry-run plan");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("auto-rigs a copied user project with native OpenBone tools and preserves the source", async () => {
   const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-test-"));
   const source = join(directory, "parts.obone");
