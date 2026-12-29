@@ -48,7 +48,7 @@ function runCli(args, timeout=15*60*1000, allowFailure=false) {
     child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);});
     child.on("error",error=>finish(error));
     child.on("close",code=>{
-      for (const line of stderr.split(/\\r?\\n/)) {
+      for (const line of stderr.split(/\r?\n/)) {
         const marker="SCENARIO_BRAIN_MCP_TRACE ";
         const index=line.indexOf(marker);
         if(index<0) continue;
