@@ -1,8 +1,20 @@
 /**
- * Generate conservative listener beats for two-character dialogue scenes.
- * A listener is only added when they also have a dialogue line in the scene
- * and have no overlapping beat of their own. Larger casts need explicit staging.
+ * Generate conservative non-verbal listener beats for two-character dialogue.
+ * Reactions are limited to an unoccupied listener who also speaks in the scene.
+ * The spoken line can cue a measured nod or surprise; otherwise the listener
+ * uses the native attentive-listening motion.
  */
+function reactionForDialogue(content) {
+  const line = String(content ?? "").normalize("NFKC").toLocaleLowerCase();
+  if (/(?:\breally\b|\bwhat\b|\bwow\b|\bunbelievable\b|چی[؟?!]|واقعاً|باورم نمی‌شه|باورم نمیشه|عجب)/u.test(line)) {
+    return "looks surprised and gasps";
+  }
+  if (/(?:\byes\b|\bright\b|\bexactly\b|\bagreed\b|\bof course\b|درسته|آره|بله|موافقم|حتماً)/u.test(line)) {
+    return "nods in agreement";
+  }
+  return "listens attentively";
+}
+
 export function createDialogueReactions({ sceneId, characters, beats }) {
   if (!Array.isArray(characters) || characters.length !== 2) return [];
   const reactions = [];
@@ -21,7 +33,7 @@ export function createDialogueReactions({ sceneId, characters, beats }) {
       characterId: listener.id,
       characterName: listener.name,
       characterRole: listener.role,
-      content: "listens attentively",
+      content: reactionForDialogue(speakerBeat.content),
       localStart: speakerBeat.localStart,
       start: speakerBeat.start,
       duration: speakerBeat.duration,
