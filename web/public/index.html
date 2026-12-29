@@ -64,9 +64,9 @@
           <label for="character-project">فایل کاراکتر (اختیاری)</label><select id="character-project"><option value="">استفاده از ریگ داخل صحنه</option></select>
           <div class="form-row"><label class="check"><input type="checkbox" id="auto-characters"> ساخت خودکار کاراکترهای سناریو</label><label class="check"><input type="checkbox" id="export-video"> خروجی MP4</label></div>
           <details class="panel-subsection"><summary>صدای واقعی دیالوگ و هماهنگی لب‌ها (اختیاری)</summary>
-            <p class="muted">فایل‌های صوتی را ابتدا در فضای کاری بارگذاری کن. شناسهٔ بیت باید دقیقاً با شناسهٔ سناریوی کامپایل‌شده یکی باشد. برای هر شخصیت، جایگاه دهان و نام شش attachment را مطابق پروژهٔ OpenBone وارد کن.</p>
+            <p class="muted">فایل‌های صوتی را ابتدا در فضای کاری بارگذاری کن؛ مسیر را نسبت به پوشهٔ فایل صحنه بنویس (مثلاً hero.wav). شناسهٔ بیت باید دقیقاً با شناسهٔ سناریوی کامپایل‌شده یکی باشد. برای هر شخصیت، جایگاه دهان و نام شش attachment را مطابق پروژهٔ OpenBone وارد کن.</p>
             <label for="dialogue-audio-map">صدای دیالوگ بر اساس شناسهٔ بیت (JSON)</label>
-            <textarea id="dialogue-audio-map" rows="3" placeholder='{"scene1-dialogue1":"voices/hero.wav"}'></textarea>
+            <textarea id="dialogue-audio-map" rows="3" placeholder='{"scene1-dialogue1":"hero.wav"}'></textarea>
             <label for="mouth-slot-map">جایگاه دهان هر شخصیت (JSON)</label>
             <textarea id="mouth-slot-map" rows="2" placeholder='{"hero":"Mouth"}'></textarea>
             <label for="mouth-shape-map">نام attachmentهای دهان (JSON)</label>
