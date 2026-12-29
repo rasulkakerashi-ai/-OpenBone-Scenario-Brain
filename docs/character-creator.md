@@ -25,6 +25,18 @@ This is a modular flat-vector starter character, not yet a high-detail illustrat
 
 The implementation uses native OpenBone operations, including `new_project`, `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, `add_skin`, `create_animation`, `set_keys`, `get_stats`, `validate`, `render_frame` and `export_file`. Scenario Brain orchestrates these operations; it does not create a parallel rig format or renderer.
 
+## Rig an imported character
+
+If artwork has already been separated into individual named image parts (for example, layers from a PSD imported into OpenBone as separate slots), let OpenBone build the skeleton instead of recreating its AutoRig logic in Scenario Brain:
+
+```bash
+node src/cli.js character rig --project characters/my-layered-parts.obone
+```
+
+The command creates a separate `*-rigged.obone` copy, inspects the imported slots, calls native `auto_rig` with leg IK enabled and small details sharing their parent bone, validates and saves the copy, then exports a PNG preview. The original source project is never overwritten. Use `--dry-run` to ask OpenBone for a rigging plan without applying it, `--no-ik` to disable leg IK, `--details bones` to give every part its own bone, or `--slots head,torso,left-upper-arm,right-upper-arm,left-thigh,right-thigh` to select parts explicitly.
+
+AutoRig expects separate image/mesh attachments in named slots and uses their overlap to infer joints. It is not a one-click cutout tool for a single flattened character image. For a flattened source image, separate the body parts first in an image editor or through OpenBone's native image-preparation/import workflow.
+
 ## Use generated characters directly in a story
 
 For a scenario whose characters do not yet have rig files, the build and segmented-render commands can create native starter rigs automatically and import them into the stage:
