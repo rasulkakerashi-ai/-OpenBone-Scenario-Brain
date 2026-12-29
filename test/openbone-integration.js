@@ -389,7 +389,7 @@ try {
 
 
   // Exercise the real OpenBone WAV analyser and animation audio track on a
-  // temporary mouth rig. The fixture tone is only a CI signal, not story audio.
+  // temporary mouth rig. Offline synthesized speech exercises phonemes and phrasing.
   const spokenFixture = createSpokenDialogueWav(audioWavPath);\n  const spokenWavInfo = await stat(audioWavPath);\n  assert.ok(spokenWavInfo.size > 12000, "real synthesized speech must be present, not a short tone fixture");
   const audioStage = JSON.parse(toolText(await client.callTool({
     name: "new_project",
