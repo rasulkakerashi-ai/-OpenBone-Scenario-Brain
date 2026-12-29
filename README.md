@@ -145,3 +145,11 @@ node src/cli.js character create --name "Story Hero" --out characters/story-hero
 ```
 
 The native template now builds an 18-bone humanoid rig, two-leg IK, six dialogue mouth attachments, seven editable acting clips, Adventure/Formal outfit skins, three outfit PNG previews and a Walk GIF. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character.
+
+## Character construction and outfit consistency
+
+The character builder first interprets a free-form description with the optional local Ollama model, validates the resulting design specification, and then builds editable bones, slots, vector attachments, IK constraints, skins, expression sets, and animation clips through OpenBone's native MCP tools.
+
+Outfit skins are appearance alternatives, not alternate skeletons. Their attachments must preserve the base rig's local geometry: body silhouette, limb lengths, limb-axis rotations, and shoe offsets are reused from the selected character proportions. This prevents a tall, heavy, or traditionally dressed character from snapping to a generic 43-pixel template when the user switches outfits.
+
+For user-supplied layered image characters, the separate native AutoRig path is used only when OpenBone reports actual image/mesh parts. Vector-only projects are not silently passed to AutoRig; they remain on the native vector-rig path. Every generated or imported result still requires a real OpenBone render and pose review before it is treated as production-ready.
