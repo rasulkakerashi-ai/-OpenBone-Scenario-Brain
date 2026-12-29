@@ -42,7 +42,13 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.equal(calls.filter(call => call.name === "create_animation").length, 8);
   assert.equal(calls.filter(call => call.name === "set_keys").length, 33);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
-  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-shoe" && call.args.x < 0));
+  const adventureLeftShoe = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-shoe");
+  const formalRightShoe = calls.find(call => call.name === "add_shape" && call.args.skin === "Formal" && call.args.name === "right-shoe");
+  assert.equal(adventureLeftShoe.args.x, 9, "outfit skins must preserve the base foot attachment offset");
+  assert.equal(formalRightShoe.args.x, 9, "both shoes must keep the same local forward offset");
+  const adventureThigh = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-trouser");
+  assert.equal(adventureThigh.args.height, 43, "outfit skins must preserve the base leg length");
+  assert.equal(adventureThigh.args.rotation, 90, "outfit skins must preserve leg-axis alignment");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.x <= -25));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-thigh" && call.args.x >= 25));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-shin" && call.args.x === 43 && call.args.y === 0));
@@ -103,6 +109,11 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "right-hair-secondary-motion"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 42));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
+  const customAdventureBody = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body");
+  assert.equal(customAdventureBody.args.width, undefined, "traditional polygon outfits should retain their polygon silhouette");
+  const customAdventureTrouser = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-trouser");
+  assert.ok(customAdventureTrouser.args.height > 43, "outfit changes must retain tall-character leg proportions");
+  assert.ok(customAdventureTrouser.args.width > 19, "outfit changes must retain heavy-character limb width");
 });
 
 test("keeps bald characters free of hair attachments", async () => {
