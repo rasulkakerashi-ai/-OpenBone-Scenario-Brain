@@ -82,11 +82,20 @@ class FakeClient {
   async close() {}
 }
 
-test("refuses overlapping timelines before opening or modifying an OpenBone project", async () => {
+test("requires separate native OpenBone rig projects for simultaneous multi-character beats", async () => {
+  const overlapping = compileScenario(parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Garden",
+    "Action: sara | walks to the gate | 2 | 0",
+    "Action: ali | waves hello | 2 | 1"
+  ].join("\n")));
   const client = new FakeClient();
-  const overlapping = { ...plan, hasOverlaps: true };
-  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", overlapping), /simultaneous beats/i);
-  assert.equal(client.calls.length, 0);
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", overlapping),
+    /separate OpenBone rig project for every character/i
+  );
+  assert.equal(client.calls.length, 0, "unsupported concurrency must be rejected before project mutation");
 });
 
 test("layers a dialogue beat additively over the same character's action without importing a duplicate rig", async () => {
