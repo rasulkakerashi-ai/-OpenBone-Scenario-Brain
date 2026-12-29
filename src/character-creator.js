@@ -227,11 +227,16 @@ export async function createProceduralCharacter(client, options = {}) {
   }
   await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
   await part("right-ear", head, "ellipse", { x: 28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+  await part("left-ear-inner", head, "ellipse", { x: -29, y: 12, width: 5, height: 10 }, "#c98562", "#c98562", 0);
+  await part("right-ear-inner", head, "ellipse", { x: 29, y: 12, width: 5, height: 10 }, "#c98562", "#c98562", 0);
   await part("left-eyebrow", head, "rect", { x: -12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
   await part("right-eyebrow", head, "rect", { x: 12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
   await part("left-eye-glint", head, "ellipse", { x: -13, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
   await part("right-eye-glint", head, "ellipse", { x: 11, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
   await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
+  await part("nose-highlight", head, "ellipse", { x: -1, y: 10, width: 1.8, height: 2.4 }, "#f4c3a0", "#f4c3a0", 0);
+  await part("left-cheek", head, "ellipse", { x: -21, y: 3, width: 11, height: 5 }, "#d98d79", "#d98d79", 0);
+  await part("right-cheek", head, "ellipse", { x: 21, y: 3, width: 11, height: 5 }, "#d98d79", "#d98d79", 0);
 
   // Native mouth attachments follow the same naming contract used by the
   // dialogue/lip-sync pipeline: one rest shape plus five phoneme-friendly poses.
