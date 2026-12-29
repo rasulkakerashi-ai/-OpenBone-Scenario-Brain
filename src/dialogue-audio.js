@@ -52,11 +52,10 @@ export function planNativeLipSyncPass({ plan, matching, dialogueAudio, mouthSlot
     if (!String(match.animationName ?? "").startsWith("occ_")) continue;
     const candidateMapping = mouthMappings?.[beat.characterId];
     const shapes = ["rest", "closed", "small", "open", "wide", "round"];
-    const mapping = candidateMapping && shapes.every(shape => typeof candidateMapping[shape] === "string" && candidateMapping[shape].trim())
-      ? Object.fromEntries(shapes.map(shape => [shape, candidateMapping[shape].trim()]))
-      : undefined;
-    tasks.push({ beatId: beat.id, characterId: beat.characterId, path: path.trim(), slot: slot.trim(), animation: match.animationName,
-      ...(mapping && typeof mapping === "object" ? { mapping } : {}) });
+    // Never let OpenBone guess attachment names: require all six explicit mappings.
+    if (!candidateMapping || !shapes.every(shape => typeof candidateMapping[shape] === "string" && candidateMapping[shape].trim())) continue;
+    const mapping = Object.fromEntries(shapes.map(shape => [shape, candidateMapping[shape].trim()]));
+    tasks.push({ beatId: beat.id, characterId: beat.characterId, path: path.trim(), slot: slot.trim(), animation: match.animationName, mapping });
   }
   return tasks;
 }
