@@ -182,4 +182,6 @@ jobs:
             openbone-character-mira.obone
             openbone-two-character-story.mp4
             openbone-two-character-story-segment-001.gif
+            openbone-distance-aware-approach-retreat.gif
+            openbone-distance-aware-approach-retreat.mp4
           if-no-files-found: ignore
