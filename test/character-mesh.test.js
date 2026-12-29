@@ -57,3 +57,25 @@ test("removes the working copy when OpenBone validation fails", async () => {
     await assert.rejects(readFile(output), { code: "ENOENT" });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+
+test("derives safe output names when the source has no .obone extension", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "scenario-brain-mesh-noext-"));
+  const source = join(dir, "imported-character");
+  const expectedOutput = source + "-deformed.obone";
+  const expectedPreview = source + "-deformed-preview.png";
+  await writeFile(source, "source");
+  const client = { async callTool({ name, arguments: args }) {
+    if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+    if (name === "export_file") return { content: [{ type: "text", text: "Saved " + args.out + " (2 KB)" }] };
+    return { content: [{ type: "text", text: "{}" }] };
+  }};
+  try {
+    const result = await refineCharacterMeshes(client, { project: source, meshes: [
+      { slot: "body", attachment: "body", bones: ["root"] }
+    ] });
+    assert.equal(result.project, expectedOutput);
+    assert.equal(result.preview, expectedPreview);
+    assert.equal(await readFile(source, "utf8"), "source");
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
