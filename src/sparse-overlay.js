@@ -91,7 +91,7 @@ export function planSparseAdditiveOverlay({
       skippedTracks.push({ boneId: bone.id, property: timeline.property, reason: "invalid-key-timing-or-value" });
       continue;
     }
-    tracks.push({ boneId: bone.id, group, property: timeline.property, keys });
+    tracks.push({ boneId: bone.id, group, property: timeline.property, setupValue, keys });
     selectedBones.add(String(bone.id));
   }
 
