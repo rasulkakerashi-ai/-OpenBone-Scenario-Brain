@@ -31,7 +31,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.deepEqual(result.skins, ["default", "Adventure", "Formal", "Happy", "Sad", "Surprised", "Angry"]);
   assert.equal(result.skinSets.length, 8);
   assert.deepEqual(Object.keys(result.expressionPreviews), ["Happy", "Sad", "Surprised", "Angry"]);
-  assert.deepEqual(result.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
+  assert.deepEqual(result.animations, ["Blink", "Idle", "Walk", "Walk-Profile", "Run", "Talk", "Wave", "Jump", "Point"]);
   assert.equal(calls.filter(call => call.name === "add_shape").length, 100);
   assert.equal(calls.filter(call => call.name === "add_ik_constraint").length, 2);
   assert.equal(calls.filter(call => call.name === "add_skin").length, 6);
