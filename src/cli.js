@@ -24,7 +24,7 @@ function usage() {
   console.log("  node src/cli.js inspect <project.obone>");
   console.log("  node src/cli.js character create --prompt \"A tall old man with a white beard and cane\" --out characters/old-man.obone [--model qwen2.5:3b]");
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
-  console.log("  node src/cli.js character import --name Hero --out characters/hero.obone --part torso=art/torso.png --part head=art/head.png [--no-ik]");
+  console.log("  node src/cli.js character import --name Hero --out characters/hero.obone --views art/hero-views.json [--no-ik]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
@@ -163,10 +163,11 @@ function parseCharacterImportOptions(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === "--no-ik") options.ik = false;
-    else if (["--name", "--out", "--part"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+    else if (["--name", "--out", "--part", "--views"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
       const value = argv[++i];
       if (flag === "--name") options.name = value;
       else if (flag === "--out") options.output = value;
+      else if (flag === "--views") options.viewsPath = value;
       else {
         const split = value.indexOf("=");
         if (split < 1 || split === value.length - 1) throw new Error("--part format is slot-name=path/to/part.png.");
@@ -176,7 +177,8 @@ function parseCharacterImportOptions(argv) {
   }
   if (!options.name?.trim()) throw new Error('character import requires --name "Character Name".');
   if (!options.output) throw new Error("character import requires --out <new-project.obone>.");
-  if (options.parts.length < 2) throw new Error("character import needs at least two --part name=path.png entries.");
+  if (options.viewsPath && options.parts.length) throw new Error("Use either --views or repeated --part options, not both.");
+  if (!options.viewsPath && options.parts.length < 2) throw new Error("character import needs --views <manifest.json> (front/profile/back) or at least two --part entries for the front view.");
   return options;
 }
 
@@ -204,6 +206,21 @@ function parseCharacterRigOptions(argv) {
 }
 
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "import") {
+    const options = parseCharacterImportOptions(argv.slice(2));
+    if (options.viewsPath) {
+      const manifest = JSON.parse(await readFile(options.viewsPath, "utf8"));
+      options.views = manifest.views ?? manifest;
+    }
+    const client = await connectOpenBone();
+    try {
+      const result = await importLayeredCharacter(client, options);
+      console.log(JSON.stringify(result, null, 2));
+      return result.validation?.issues?.length ? 1 : 0;
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
   if (argv[0] === "character" && argv[1] === "rig") {
     const options = parseCharacterRigOptions(argv.slice(2));
     const client = await connectOpenBone();

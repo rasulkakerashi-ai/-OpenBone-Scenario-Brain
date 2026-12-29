@@ -73,3 +73,27 @@ node src/cli.js character import --name "Story Hero" --out characters/story-hero
 The importer checks PNG headers and dimensions before connecting to OpenBone, copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks native `auto_rig` for a dry-run plan before applying it. It validates, measures and exports a preview. Original artwork files are not changed. Keep the generated assets folder beside the `.obone` project because image references are relative. Use clear anatomical slot names; AutoRig relies on names and pixel overlap. PNG import is the supported path in this first version; JPG/WebP and automatic cutting of a single flattened character image are not included.
 
 **Alignment requirement:** every imported part PNG must have identical full-canvas dimensions and transparent padding. Keep each part in its original canvas position (do not tightly crop each limb independently); the importer places all full-canvas regions at the same origin before OpenBone AutoRig moves their slots onto bones. Existing output projects and asset folders are never overwritten.
+
+
+### True front / profile / back turnarounds
+
+The multi-view importer accepts a JSON manifest with the same anatomical part names in all three views. Every PNG must use the same full-canvas dimensions and transparent padding; align the artwork in your drawing program before export.
+
+```json
+{
+  "front": [
+    { "name": "torso", "path": "art/front/torso.png" },
+    { "name": "head", "path": "art/front/head.png" }
+  ],
+  "profile": [
+    { "name": "torso", "path": "art/profile/torso.png" },
+    { "name": "head", "path": "art/profile/head.png" }
+  ],
+  "back": [
+    { "name": "torso", "path": "art/back/torso.png" },
+    { "name": "head", "path": "art/back/head.png" }
+  ]
+}
+```
+
+Save this as `art/story-hero-views.json`. Scenario Brain builds the rig once from the front view using OpenBone native AutoRig, then attaches the corresponding profile/back art to the same slots in native `Profile` and `Back` skins. It creates `Front`, `Profile` and `Back` skin sets plus `View-Front`, `View-Profile` and `View-Back` helper clips with native skin keys. The front attachments remain the setup-pose artwork. This does not invent side/back artwork: the artist must provide genuine turnarounds with matching part names and aligned canvas positions. The three views share one skeleton; complex perspective-specific bone offsets may still need manual tuning in OpenBone.
