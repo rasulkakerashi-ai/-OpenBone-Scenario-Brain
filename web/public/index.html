@@ -76,6 +76,14 @@
           <label for="selected-project">پروژهٔ انتخاب‌شده</label><select id="selected-project"><option value="">ابتدا پروژه‌ای بارگذاری کن</option></select>
           <div class="actions"><button class="primary" id="inspect-project">بررسی پروژه</button><button class="secondary" id="rig-project">AutoRig بومی</button><button class="ghost" id="rig-dry">فقط پیش‌نمایش ریگ</button></div>
         </div>
+        <div class="panel">
+          <div class="section-head"><h2>آماده‌سازی تصویر کاراکتر</h2><span class="pill">OpenBone Native</span></div>
+          <p class="muted">پس‌زمینهٔ تخت را حذف کن و حاشیه‌های شفاف و لکه‌های اضافی را با ابزار بومی OpenBone پاک کن. تصویر اصلی دست‌نخورده می‌ماند.</p>
+          <label for="character-art-source">تصویر واردشده</label><select id="character-art-source"><option value="">ابتدا یک تصویر بارگذاری کن</option></select>
+          <div class="form-row"><label class="check"><input type="checkbox" id="character-key-color"> حذف پس‌زمینهٔ سبز (#00ff00)</label><label class="check"><input type="checkbox" id="character-trim" checked> برش حاشیهٔ شفاف</label><label class="check"><input type="checkbox" id="character-keep-largest"> حذف لکه‌های پراکنده</label></div>
+          <div class="actions"><button class="secondary" id="prepare-character-art">آماده‌سازی تصویر</button></div>
+          <p class="muted">این مرحله تصویر تخت را به اعضای بدن جدا تبدیل نمی‌کند؛ برای AutoRig باید لایه‌ها/قطعات مستقل داشته باشی.</p>
+        </div>
         <div class="panel hidden" id="openbone-overview"><div class="section-head"><div><h2>نمای واقعی پروژهٔ OpenBone</h2><p id="openbone-project-path">اطلاعات از ابزارهای بومی MCP خوانده می‌شود.</p></div><span class="pill" id="openbone-tool-count">—</span></div><div class="status-grid openbone-metrics"><article class="status-card"><small>استخوان‌ها</small><strong id="metric-bones">—</strong><span>ساختار اسکلت</span></article><article class="status-card"><small>اسلات‌ها</small><strong id="metric-slots">—</strong><span>نقاط اتصال</span></article><article class="status-card"><small>کلیپ‌ها</small><strong id="metric-clips">—</strong><span>انیمیشن‌ها</span></article><article class="status-card"><small>اعتبارسنجی</small><strong id="metric-validation">—</strong><span id="metric-issues">گزارش بومی</span></article></div><div class="native-data-grid"><article class="native-data"><h3>خلاصهٔ پروژه</h3><pre id="native-summary"></pre></article><article class="native-data"><h3>اسکلت و Skin</h3><pre id="native-skeleton"></pre></article><article class="native-data"><h3>کلیپ‌های حرکتی</h3><pre id="native-animations"></pre></article><article class="native-data"><h3>اعتبارسنجی OpenBone</h3><pre id="native-validation"></pre></article></div></div><div class="result panel hidden" id="project-result"></div>
       </section>
 
