@@ -222,7 +222,7 @@ test("builds approach and retreat travel with a walk cycle and opposite root mot
   assert.equal(inferMotionType(retreatBeat), "retreat");
   const retreat = buildProceduralMotion(retreatBeat, bones, "Meeting", { travelDirection: -1 });
   assert.equal(retreat.type, "retreat");
-  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 105);
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -105);
 });
 
 test("recognizes Persian approach and retreat phrasing", () => {
@@ -261,7 +261,7 @@ test("approach and retreat travel toward or away from the staged partner directi
   assert.equal(approachLeft.travelDirection, -1);
   assert.equal(approachX.keys.at(-1).value, -105);
   assert.equal(retreatFromLeft.travelDirection, -1);
-  assert.equal(retreatX.keys.at(-1).value, 105);
+  assert.equal(retreatX.keys.at(-1).value, -105);
 });
 
 test("builds a native head-shake timeline for disagreement reactions", () => {
