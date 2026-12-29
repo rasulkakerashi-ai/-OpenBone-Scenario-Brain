@@ -99,14 +99,6 @@ export async function importLayeredCharacter(client, options={}) {
   if(!Array.isArray(plan.parts)||!plan.parts.length) throw new Error("OpenBone AutoRig found no riggable image parts. Check visible artwork and recognised anatomical part names.");
   const skinNames={front:"Front",profile:"Profile",back:"Back"};
   const meshReports=[];
-  // Trace front regions after AutoRig planning but before applying the rig: AutoRig
-  // may reorganise the slots, while trace_mesh requires the original region attachment.
-  if(options.deformMeshes) {
-    for(const part of prepared.front) {
-      const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],maxHull:48,interior:3,tolerance:1.5},`tracing front ${part.name} into a bendable mesh`);
-      meshReports.push({view:"front",part:part.name,result:mesh});
-    }
-  }
   const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
   for(const viewName of ["front","profile","back"]) {
     await call(client,"add_skin",{name:skinNames[viewName]},`creating ${viewName} view skin`);
@@ -121,6 +113,12 @@ export async function importLayeredCharacter(client, options={}) {
         imageIds[`${viewName}:${part.name}`]=imageId;
       }
       await call(client,"add_region",{slot:slotIds[part.name],name:part.name,skin:skinNames[viewName],image:imageId,x:0,y:0,width:canvas.width,height:canvas.height,activate:viewName==="front"},`attaching ${viewName} ${part.name} artwork`);
+      if(options.deformMeshes && viewName==="front") {
+        // Trace the exact Front-skin region that the character will display.
+        // OpenBone's native trace_mesh replaces this region with a weighted mesh.
+        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,skin:skinNames.front,maxHull:48,interior:3,tolerance:1.5},`tracing and weighting displayed front ${part.name} artwork`);
+        meshReports.push({view:"front",part:part.name,result:mesh});
+      }
       attachments.push({view:viewName,part:part.name});
           }
     const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;

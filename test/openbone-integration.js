@@ -219,6 +219,8 @@ try {
     assert.equal(imported.deformMeshes, true);
     assert.equal(imported.meshReports.length, 2, "OpenBone should trace each imported front-view body part");
     assert.ok(imported.stats.vertices > 0, "native mesh tracing should produce measurable mesh vertices");
+    assert.ok((imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
+      "the visible Front-skin meshes must have native weighted vertex transforms");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
     assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
@@ -234,6 +236,7 @@ try {
       autoRigBones: imported.autoRig.rig.bones?.length ?? null,
       autoRigBoneRecords: imported.autoRig.rig.bones ?? null,
       meshVertexTransforms: imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? null,
+      meshWeightingVerified: (imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
       projectBytes: importedProjectFile.size,
       previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
     };

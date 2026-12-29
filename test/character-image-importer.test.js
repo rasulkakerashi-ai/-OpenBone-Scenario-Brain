@@ -12,7 +12,7 @@ function png(width,height) {
 function fakeClient(calls) {
  return {async callTool({name,arguments:args}) {
   calls.push({name,args});
-  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head"],warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:0}:name==="inspect_pose"?{bones:[{name:"root"}]}:{};
+  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head"],warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:9}:name==="inspect_pose"?{bones:[{name:"root"}]}:{};
   return {content:[{type:"text",text:JSON.stringify(data)}]};
  }};
 }
@@ -79,10 +79,12 @@ test("opt-in native mesh tracing targets front-view regions without changing the
   const traces=calls.filter(c=>c.name==="trace_mesh");
   assert.equal(result.deformMeshes,true);
   assert.equal(traces.length,2,"each front-view part must be traced by native OpenBone");
-  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") < calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"front regions must be traced before AutoRig changes slot attachments");
-  assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default"]);
+  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="add_region"&&c.args.skin==="Front"),"mesh tracing must target the actual visible Front-skin region after it is created");
+  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"the shared AutoRig must exist before mesh tracing");
+  assert.deepEqual(traces.map(c=>c.args.skin),["Front","Front"]);
+  assert.deepEqual(traces.map(c=>c.args.attachment),["torso","head"]);
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
-  assert.ok(traces.every(c=>!Object.hasOwn(c.args,"attachment")),"trace_mesh should resolve each slot current attachment rather than assume attachment name");
   assert.equal(result.meshReports.length,2);
+  assert.equal(result.stats.weightedVertexTransforms,9,"native tracing on Front skin must create weighted vertex transforms");
  } finally {await rm(dir,{recursive:true,force:true});}
 });
