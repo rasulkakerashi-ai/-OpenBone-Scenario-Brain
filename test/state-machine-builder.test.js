@@ -24,7 +24,7 @@ class FakeClient {
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync"
+      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync", "add_layer"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -56,6 +56,9 @@ class FakeClient {
     if (name === "create_state_machine") {
       return { content: [{ type: "text", text: JSON.stringify({ id: "sm1", layer: "sm1_layer1" }) }] };
     }
+    if (name === "add_layer") {
+      return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
+    }
     if (name === "inspect_pose") {
       const animation = this.animations.find(item => item.name === args.animation);
       const sample = property => {
@@ -86,7 +89,7 @@ test("refuses overlapping timelines before opening or modifying an OpenBone proj
   assert.equal(client.calls.length, 0);
 });
 
-test("rejects overlapping beats on the same character before opening the project", async () => {
+test("layers a dialogue beat additively over the same character's action without importing a duplicate rig", async () => {
   const sameCharacterOverlap = compileScenario(parseScenario([
     "Character: sara | Sara",
     "Scene: Garden",
@@ -95,13 +98,35 @@ test("rejects overlapping beats on the same character before opening the project
   ].join("\n")));
   assert.equal(sameCharacterOverlap.hasOverlaps, true);
   const client = new FakeClient();
+  const result = await buildSequenceWithClient(client, "character.obone", sameCharacterOverlap, {
+    previewPath: "walk-and-talk.gif"
+  });
+  const addedLayer = client.calls.find(call => call.name === "add_layer");
+  assert.ok(addedLayer, "dialogue should receive its own parallel layer");
+  assert.equal(addedLayer.args.blend, "add");
+  assert.match(addedLayer.args.name, /dialogue_add/);
+  const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
+  assert.equal(states.length, 3, "base action plus dialogue hold and dialogue animation should be scheduled");
+  assert.ok(states.some(state => state.animation === "walk"));
+  assert.ok(states.some(state => state.animation === "talk"));
+  assert.equal(result.status, "preview-rendered");
+  assert.equal(result.concurrent, true);
+  assert.equal(client.calls.some(call => call.name === "import_data"), false, "single-character overlap must reuse its existing rig");
+});
+
+test("rejects unsupported same-character action/action overlaps before opening the project", async () => {
+  const unsupported = compileScenario(parseScenario([
+    "Character: sara | Sara",
+    "Scene: Garden",
+    "Action: sara | walks to the gate | 2 | 0",
+    "Action: sara | runs to the gate | 2 | 1"
+  ].join("\n")));
+  const client = new FakeClient();
   await assert.rejects(
-    () => buildSequenceWithClient(client, "character.obone", sameCharacterOverlap, {
-      characterProjects: { sara: "sara.obone" }
-    }),
-    /overlapping actions on one rig/i
+    () => buildSequenceWithClient(client, "character.obone", unsupported),
+    /action plus one dialogue beat/i
   );
-  assert.equal(client.calls.length, 0, "unsupported same-character overlap must be rejected before project edits");
+  assert.equal(client.calls.length, 0);
 });
 
 test("creates a sequential state machine in reverse dependency order", async () => {
