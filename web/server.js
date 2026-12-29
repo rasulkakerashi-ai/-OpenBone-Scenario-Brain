@@ -226,8 +226,14 @@ async function handleApi(req,res,url) {
     const result=await runCli(args,30*60*1000,mode==="prepare");
     let data=null;
     if(mode==="prepare" && existsSync(reportPath)) data=JSON.parse(await readFile(reportPath,"utf8"));
-    const jsonLine=result.stdout.split("\n").reverse().find(line=>line.trim().startsWith("{"));
-    if(jsonLine){try{data=JSON.parse(jsonLine);}catch{}}
+    if(mode==="build" || mode==="render-segments") {
+      try { data=JSON.parse(result.stdout); } catch {}
+    }
+    const workspaceRelative=path=>path && resolve(path).startsWith(WORK+sep)?resolve(path).slice(WORK.length+1).split(sep).join("/"):null;
+    if(data && mode==="render-segments") {
+      data.finalVideoWorkspacePath=workspaceRelative(data.finalVideoPath);
+      data.manifestWorkspacePath=workspaceRelative(data.manifestPath);
+    }
     return json(res,200,{ok:true,mode,log:result.stdout,data});
   }
   return json(res,404,{error:"API route not found."});
