@@ -82,7 +82,7 @@ test("opt-in native mesh tracing targets front-view regions without changing the
   assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="add_region"&&c.args.skin==="Front"),"mesh tracing must target the actual visible Front-skin region after it is created");
   assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"the shared AutoRig must exist before mesh tracing");
   assert.deepEqual(traces.map(c=>c.args.skin),["Front","Front"]);
-  assert.deepEqual(traces.map(c=>c.args.attachment),["torso","head"]);
+  assert.ok(traces.every(c=>!Object.hasOwn(c.args,"attachment")),"OpenBone resolves the active Front-skin attachment from the slot");
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
   assert.equal(result.meshReports.length,2);
   assert.equal(result.stats.weightedVertexTransforms,9,"native tracing on Front skin must create weighted vertex transforms");
