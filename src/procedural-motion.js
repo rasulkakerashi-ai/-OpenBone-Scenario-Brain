@@ -35,11 +35,12 @@ export function inferMotionType(beat) {
 }
 
 function classify(bones) {
-  const groups = { thighs: [], shins: [], footTargets: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], roots: [], jaw: [] };
+  const groups = { thighs: [], shins: [], footTargets: [], arms: [], forearms: [], hands: [], eyes: [], head: [], torso: [], hips: [], roots: [], jaw: [] };
   for (const bone of bones) {
     const n = normalize(bone.name);
     if (/foot[- ]?target|ankle[- ]?target|paw[- ]?target/u.test(n)) groups.footTargets.push(bone);
     else if (/jaw|mouth|چانه|فک/u.test(n)) groups.jaw.push(bone);
+    else if (/(?:^| )(?:eye|eyes|pupil|iris)(?: |$)|چشم/u.test(n)) groups.eyes.push(bone);
     else if (/forearm|lower arm|ساعد/u.test(n)) groups.forearms.push(bone);
     else if (/hand|wrist|دست/u.test(n) && !/upper|arm/u.test(n)) groups.hands.push(bone);
     else if (/thigh|upper leg|leg upper|ران/u.test(n)) groups.thighs.push(bone);
@@ -191,6 +192,9 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
       : [[0, 0], [0.16, mouth], [0.32, 1], [0.48, mouth * 0.9], [0.64, 0], [0.8, mouth * 0.65], [1, 0]];
     add(g.jaw, "rotation", () => jawRhythm);
     const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
+    // Eye bones are optional. Keep their movement tiny so partner focus reads
+    // without making the eyes jitter or overriding authored facial animation.
+    add(g.eyes, "rotation", () => [[0, 0], [0.18, gaze * 0.12], [0.42, gaze * 0.2], [0.68, gaze * 0.16], [1, gaze * 0.2]]);
     const questionTilt = question ? -2.5 : 0;
     const emphasisNod = emphatic ? 2 : 0;
     // A speaker keeps their attention on the listener, with small head-led
@@ -233,6 +237,9 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     // Listening is mostly still: a small head tilt, a delayed acknowledgement,
     // and a soft breath in the torso. Avoid busy arm motion while the partner speaks.
     add(g.head, "rotation", () => [[0, 0], [0.22, gaze - 2], [0.48, gaze - 4], [0.7, gaze - 1], [0.86, gaze + 2], [1, gaze]]);
+    // The listener settles their eyes on the speaker, briefly acknowledges,
+    // then returns to a calm held focus. No eye track is emitted on simple rigs.
+    add(g.eyes, "rotation", () => [[0, 0], [0.2, gaze * 0.1], [0.48, gaze * 0.22], [0.72, gaze * 0.14], [1, gaze * 0.18]]);
     add(g.torso, "rotation", () => [[0, 0], [0.24, 0.5], [0.52, 1.1], [0.72, 0.6], [0.9, 0.2], [1, 0]]);
   } else if (type === "point") {
     const candidates = [...g.arms, ...g.forearms, ...g.hands];
