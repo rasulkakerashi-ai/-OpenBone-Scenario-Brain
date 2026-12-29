@@ -64,6 +64,10 @@ const creatorProjectPath = join(directory, "native-created-hero.obone");
 const creatorPreviewPath = join(directory, "native-created-hero.png");
 const creatorAdventurePath = join(directory, "native-created-hero-adventure.png");
 const creatorFormalPath = join(directory, "native-created-hero-formal.png");
+const creatorHappyPath = join(directory, "native-created-hero-happy-expression.png");
+const creatorSadPath = join(directory, "native-created-hero-sad-expression.png");
+const creatorSurprisedPath = join(directory, "native-created-hero-surprised-expression.png");
+const creatorAngryPath = join(directory, "native-created-hero-angry-expression.png");
 const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
 let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
@@ -93,30 +97,42 @@ try {
     });
     assert.equal(created.bones, 18);
     assert.equal(created.constraints, 2, "native two-leg IK constraints must be present");
-    assert.deepEqual(created.skins, ["default", "Adventure", "Formal"]);
+    assert.deepEqual(created.skins, ["default", "Adventure", "Formal", "Happy", "Sad", "Surprised", "Angry"]);
+    assert.equal(created.skinSets.length, 8, "outfits and expressions must be composable as native skin sets");
     assert.ok(created.stats, "native OpenBone rig statistics must be collected");
-    assert.deepEqual(created.animations, ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
+    assert.deepEqual(created.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
-    const [characterFile, characterPreview, adventurePreview, formalPreview, walkPreview] = await Promise.all([
+    const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview] = await Promise.all([
       stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),
-      stat(creatorFormalPath), stat(creatorWalkPath)
+      stat(creatorFormalPath), stat(creatorHappyPath), stat(creatorSadPath),
+      stat(creatorSurprisedPath), stat(creatorAngryPath), stat(creatorWalkPath)
     ]);
     assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
     assert.ok(characterPreview.size > 1000, "OpenBone must export the character PNG preview");
     assert.ok(adventurePreview.size > 1000, "OpenBone must export the Adventure outfit preview");
     assert.ok(formalPreview.size > 1000, "OpenBone must export the Formal outfit preview");
+    assert.ok(happyPreview.size > 1000, "OpenBone must export the Happy expression preview");
+    assert.ok(sadPreview.size > 1000, "OpenBone must export the Sad expression preview");
+    assert.ok(surprisedPreview.size > 1000, "OpenBone must export the Surprised expression preview");
+    assert.ok(angryPreview.size > 1000, "OpenBone must export the Angry expression preview");
     assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
     characterCreatorSummary = {
       status: "passed", bones: created.bones, constraints: created.constraints,
       skins: created.skins, animations: created.animations, stats: created.stats,
       projectBytes: characterFile.size, previewBytes: characterPreview.size,
-      adventureBytes: adventurePreview.size, formalBytes: formalPreview.size, walkGifBytes: walkPreview.size
+      adventureBytes: adventurePreview.size, formalBytes: formalPreview.size,
+      expressionPreviewBytes: { Happy: happyPreview.size, Sad: sadPreview.size, Surprised: surprisedPreview.size, Angry: angryPreview.size },
+      skinSets: created.skinSets, walkGifBytes: walkPreview.size
     };
     if (process.env.GITHUB_WORKSPACE) {
       await Promise.all([
         copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
         copyFile(creatorAdventurePath, join(process.env.GITHUB_WORKSPACE, "openbone-character-adventure-preview.png")),
         copyFile(creatorFormalPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-formal-preview.png")),
+        copyFile(creatorHappyPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-happy-expression.png")),
+        copyFile(creatorSadPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-sad-expression.png")),
+        copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
+        copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif"))
       ]);
     }
