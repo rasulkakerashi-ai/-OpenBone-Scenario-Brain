@@ -65,12 +65,21 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "y"));
   const leftWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x");
   const rightWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "x");
-  assert.deepEqual(leftWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1], "walk stride must have four alternating phases and a seamless loop");
-  assert.deepEqual(rightWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1]);
-  assert.equal(leftWalkX.args.keys[1].value, -15, "left foot should swing forward during the first half stride");
-  assert.equal(rightWalkX.args.keys[1].value, 15, "right foot should counter-swing during the first half stride");
-  assert.equal(leftWalkX.args.keys[3].value, -35, "left foot should counter-swing during the second half stride");
-  assert.equal(rightWalkX.args.keys[3].value, 35, "right foot should swing forward during the second half stride");
+  const gaitTimes = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+  assert.deepEqual(leftWalkX.args.keys.map(key => key.time), gaitTimes, "walk stride must use eight grounded gait phases and a seamless loop");
+  assert.deepEqual(rightWalkX.args.keys.map(key => key.time), gaitTimes);
+  assert.equal(leftWalkX.args.keys[2].value, -15, "left foot should swing forward during the first half stride");
+  assert.equal(rightWalkX.args.keys[2].value, 15, "right foot should counter-swing during the first half stride");
+  assert.equal(leftWalkX.args.keys[6].value, -35, "left foot should counter-swing during the second half stride");
+  assert.equal(rightWalkX.args.keys[6].value, 35, "right foot should swing forward during the second half stride");
+  const leftWalkY = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "y");
+  const rightWalkY = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "y");
+  assert.deepEqual(leftWalkY.args.keys.map(key => key.value), [-85, -85, -72, -78, -85, -85, -72, -78, -85],
+    "left foot must hold the ground during stance and lift only during swing");
+  assert.deepEqual(rightWalkY.args.keys.map(key => key.value), [-72, -78, -85, -85, -72, -78, -85, -85, -72],
+    "right foot must alternate support with the left foot");
+  assert.equal(leftWalkY.args.keys[0].value, leftWalkY.args.keys.at(-1).value, "left foot must close the loop without a pose pop");
+  assert.equal(rightWalkY.args.keys[0].value, rightWalkY.args.keys.at(-1).value, "right foot must close the loop without a pose pop");
   const footLock = calls.find(call => call.name === "lock_feet" && call.args.animation === "Walk");
   assert.deepEqual(footLock.args.bones, ["left-foot-target", "right-foot-target"], "native foot locking must target both leg IK controls");
   assert.equal(footLock.args.fps, 30);
