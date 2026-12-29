@@ -108,10 +108,26 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
       const forward = Math.sign(options.travelDirection ?? 1) || 1;
       const lift = type === "run" ? 25 : 12;
       const swing = type === "run" ? 18 : 12;
-      add(left.length ? left : [g.footTargets[0]], "x", () => [[0, 0], [0.25, swing * forward], [0.5, 0], [0.75, -swing * forward], [1, 0]]);
-      add(left.length ? left : [g.footTargets[0]], "y", () => [[0, 0], [0.25, lift], [0.5, 0], [0.75, 0], [1, 0]]);
-      add(right.length ? right : [g.footTargets[1]], "x", () => [[0, 0], [0.25, -swing * forward], [0.5, 0], [0.75, swing * forward], [1, 0]]);
-      add(right.length ? right : [g.footTargets[1]], "y", () => [[0, 0], [0.25, 0], [0.5, 0], [0.75, lift], [1, 0]]);
+      // Eight-phase gait: toe-off, swing, heel strike and compression are
+      // deliberately asymmetric; the planted foot holds near the ground.
+      add(left.length ? left : [g.footTargets[0]], "x", () => [
+        [0, 0], [0.12, -2 * forward], [0.28, swing * forward],
+        [0.42, 3 * forward], [0.52, 0], [0.72, -swing * forward],
+        [0.88, -3 * forward], [1, 0]
+      ]);
+      add(left.length ? left : [g.footTargets[0]], "y", () => [
+        [0, 0], [0.12, 0], [0.28, lift], [0.42, lift * 0.55],
+        [0.52, 0], [0.72, 0], [0.88, 0], [1, 0]
+      ]);
+      add(right.length ? right : [g.footTargets[1]], "x", () => [
+        [0, 0], [0.12, 2 * forward], [0.28, -swing * forward],
+        [0.42, -3 * forward], [0.52, 0], [0.72, swing * forward],
+        [0.88, 3 * forward], [1, 0]
+      ]);
+      add(right.length ? right : [g.footTargets[1]], "y", () => [
+        [0, 0], [0.12, 0], [0.28, 0], [0.42, 0],
+        [0.52, 0], [0.72, lift], [0.88, lift * 0.55], [1, 0]
+      ]);
     } else {
       add(g.thighs, "rotation", (bone, i) => cycle(stride, sideSign(bone, i) > 0 ? 0 : Math.PI));
       add(g.shins, "rotation", (bone, i) => {
@@ -122,8 +138,10 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(g.arms, "rotation", (bone, i) => cycle(type === "run" ? 27 : 18, sideSign(bone, i) > 0 ? Math.PI : 0));
     add(g.forearms, "rotation", (bone, i) => cycle(type === "run" ? 11 : 7, sideSign(bone, i) > 0 ? 0 : Math.PI));
     add(g.hands, "rotation", (bone, i) => cycle(3, sideSign(bone, i) > 0 ? Math.PI : 0));
-    add(g.torso, "rotation", () => cycle(type === "run" ? 4 : 2));
-    add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 5 : 2], [0.5, 0], [0.75, type === "run" ? 5 : 2], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.12, type === "run" ? -5 : -3], [0.3, type === "run" ? 2 : 1], [0.5, 0], [0.72, type === "run" ? 3 : 2], [0.9, -1], [1, 0]]);
+    // Pelvic counter-rotation and a soft compression/rebound sell weight transfer.
+    add(g.hips, "rotation", () => [[0, 0], [0.22, 2.8], [0.48, -1.6], [0.72, 2.2], [1, 0]]);
+    add(g.hips, "y", () => [[0, 0], [0.12, type === "run" ? -2 : -1], [0.28, type === "run" ? 7 : 3], [0.5, 0], [0.72, type === "run" ? 6 : 2.5], [0.9, -1], [1, 0]]);
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
     if (g.hips.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
@@ -241,6 +259,24 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     duration = 1;
     add(g.torso, "rotation", () => [[0, 0], [0.35, 35], [0.7, -25], [1, 0]]);
     add(g.head, "rotation", () => [[0, 0], [0.35, -12], [0.7, 10], [1, 0]]);
+  }
+
+  // Acting polish: actions that do not already key the torso/head receive
+  // a restrained anticipation and settle. Keep existing authored tracks intact.
+  const hasTrack = (bone, property) => timelines.some(track => track.boneId === bone.id && track.property === property);
+  if (!["walk", "run", "approach", "retreat", "jump"].includes(type)) {
+    for (const bone of g.torso) {
+      if (!hasTrack(bone, "rotation")) {
+        const amount = type === "surprise" ? -3.5 : type === "offer" || type === "receive" || type === "reach" ? 2.2 : 1.4;
+        add([bone], "rotation", () => [[0, 0], [0.16, -amount], [0.38, amount * 0.55], [0.7, amount * 0.25], [0.88, -amount * 0.12], [1, 0]]);
+      }
+    }
+    for (const bone of g.head) {
+      if (!hasTrack(bone, "rotation")) {
+        const amount = type === "wave" || type === "point" ? 3.5 : 2;
+        add([bone], "rotation", () => [[0, 0], [0.2, amount], [0.46, -amount * 0.45], [0.76, amount * 0.18], [1, 0]]);
+      }
+    }
   }
 
   if (!timelines.length) return null;
