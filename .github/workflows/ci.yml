@@ -107,6 +107,9 @@ jobs:
             openbone-character-surprised-expression.png
             openbone-character-angry-expression.png
             openbone-character-custom-design-preview.png
+            openbone-character-mira-preview.png
+            openbone-two-character-story.mp4
+            openbone-two-character-story-segment-001.gif
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
@@ -149,4 +152,7 @@ jobs:
             openbone-60s-story-segment-001.gif
             openbone-dialogue-audio-preview.gif
             openbone-dialogue-audio.mp4
+            openbone-character-mira-preview.png
+            openbone-two-character-story.mp4
+            openbone-two-character-story-segment-001.gif
           if-no-files-found: ignore
