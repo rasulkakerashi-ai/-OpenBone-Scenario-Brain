@@ -89,6 +89,7 @@ test("builds a visibly distinct native character from structured AI design trait
   });
   assert.equal(result.name, "Old Sage");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop"));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop" && call.args.parent === "right-hand"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "facial-hair"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 39));
