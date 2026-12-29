@@ -1,4 +1,4 @@
-import { copyFile, mkdir, unlink } from "node:fs/promises";
+import { copyFile, mkdir, open, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
@@ -77,6 +77,9 @@ export async function autoRigCharacter(client, options = {}) {
     const pose = await invoke(client, "inspect_pose", {}, "inspecting the native auto-rig setup pose");
     const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
     if (rendered?.isError) throw new Error(toolText(rendered));
+    await mkdir(dirname(previewPath), { recursive: true });
+    const previewReservation = await open(previewPath, "wx");
+    await previewReservation.close();
     previewMayExist = true;
     const preview = await invoke(client, "export_file", {
       format: "png", out: previewPath, transparent: false
