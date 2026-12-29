@@ -72,6 +72,10 @@ const creatorAngryPath = join(directory, "native-created-hero-angry-expression.p
 const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
 const customCharacterPath = join(directory, "native-created-elder-sage.obone");
 const customCharacterPreviewPath = join(directory, "native-created-elder-sage-preview.png");
+const friendCharacterPath = join(directory, "native-created-mira.obone");
+const friendCharacterPreviewPath = join(directory, "native-created-mira-preview.png");
+const twoCharacterStagePath = join(directory, "two-character-demo-stage.obone");
+const twoCharacterOutputDir = join(directory, "two-character-demo-rendered");
 let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
 const audioStagePath = join(directory, "ci-audio-stage.obone");
@@ -161,6 +165,35 @@ try {
       accessory: customCreated.designSpec.appearance.accessory,
       previewBytes: (await stat(customCharacterPreviewPath)).size
     };
+    const miraSpec = {
+      name: "Mira the Cartographer",
+      description: "A short, slim young cartographer with warm brown skin, curly dark violet hair, an orange adventure jacket, teal trousers and a small backpack.",
+      body: { build: "slim", height: "short", headSize: "average" },
+      appearance: {
+        hairStyle: "curly", beard: "none", outfit: "adventure",
+        skin: "#b97955", hairColor: "#28213d", shirt: "#d66a42",
+        trousers: "#28566b", shoes: "#332a30", accent: "#f3c65e",
+        iris: "#356b62", accessory: "backpack", role: "cartographer"
+      }
+    };
+    const miraCreated = await createProceduralCharacter(creatorClient, {
+      ...characterSpecToOptions(miraSpec),
+      output: friendCharacterPath,
+      preview: friendCharacterPreviewPath
+    });
+    assert.equal(miraCreated.name, "Mira the Cartographer");
+    assert.equal(miraCreated.bones, created.bones, "the second character should retain the same compatible 18-bone motion rig");
+    assert.equal(miraCreated.validation?.issues?.length ?? 0, 0, "Mira's distinct native rig must validate cleanly");
+    assert.ok((await stat(friendCharacterPath)).size > 1000, "Mira's native .obone rig must be saved");
+    assert.ok((await stat(friendCharacterPreviewPath)).size > 1000, "Mira's distinct character art must render");
+    characterCreatorSummary.secondCharacter = {
+      name: miraCreated.name, bones: miraCreated.bones,
+      build: miraCreated.designSpec.body.build,
+      hairStyle: miraCreated.designSpec.appearance.hairStyle,
+      outfit: miraCreated.designSpec.appearance.outfit,
+      accessory: miraCreated.designSpec.appearance.accessory,
+      previewBytes: (await stat(friendCharacterPreviewPath)).size
+    };
     if (process.env.GITHUB_WORKSPACE) {
       await Promise.all([
         copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
@@ -171,7 +204,10 @@ try {
         copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
-        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png"))
+        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png")),
+        copyFile(friendCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira-preview.png")),
+        copyFile(creatorProjectPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-arin.obone")),
+        copyFile(friendCharacterPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira.obone"))
       ]);
     }
   } finally {
@@ -508,6 +544,46 @@ try {
     await copyFile(join(longStoryOutputDir, longStoryResult.segmentDetails[0].gif), join(process.env.GITHUB_WORKSPACE, "openbone-60s-story-segment-001.gif"));
   }
 
+  }
+
+  // A separate real-engine story uses two independently designed .obone rigs:
+  // Arin (the default explorer) and Mira (curly hair, orange jacket, backpack).
+  // This is the user-facing acceptance sample, not the simplified CI fixture.
+  if (canExportMp4) {
+    const demoStage = JSON.parse(toolText(await client.callTool({
+      name: "new_project",
+      arguments: { name: "Two Character Story Demo Stage", path: twoCharacterStagePath, width: 480, height: 240 }
+    })));
+    assert.ok(demoStage.rootBone, "OpenBone should create the two-character demo stage");
+    await addStageEnvironment(client, typeof demoStage.rootBone === "string" ? demoStage.rootBone : demoStage.rootBone.id ?? demoStage.rootBone.name);
+    const demoText = await readFile(new URL("../examples/two-character-demo.txt", import.meta.url), "utf8");
+    const demoPlan = compileScenario(parseScenario(demoText), { fps: 24 });
+    assert.equal(demoPlan.characters.length, 2, "the acceptance story must declare two characters");
+    assert.equal(demoPlan.duration, 15, "the acceptance story must be fifteen seconds long");
+    const demoResult = await renderSegmentedSequenceWithClient(client, twoCharacterStagePath, demoPlan, {
+      characterProjects: { explorer: creatorProjectPath, mira: friendCharacterPath },
+      characterOrder: demoPlan.characters.map(character => character.id),
+      outputDir: twoCharacterOutputDir,
+      maxSegmentDuration: 10,
+      maxSegmentBeats: 12
+    });
+    assert.equal(demoResult.status, "segmented-video-rendered");
+    assert.ok(demoResult.segmentCount >= 2, "the acceptance video should exercise segment rendering");
+    assert.ok(demoResult.rootContinuity.checks.every(item => item.startError <= 0.15), "both native character rigs must preserve root positions between segments");
+    const demoVideo = await stat(demoResult.finalVideoPath);
+    assert.ok(demoVideo.size > 10000, "the two-character acceptance MP4 must be a substantial rendered video");
+    const demoProbe = spawnSync(process.platform === "win32" ? "ffprobe.exe" : "ffprobe", [
+      "-v", "error", "-show_entries", "format=duration",
+      "-of", "default=noprint_wrappers=1:nokey=1", demoResult.finalVideoPath
+    ], { encoding: "utf8", windowsHide: true });
+    assert.equal(demoProbe.status, 0, demoProbe.stderr || "ffprobe should inspect the two-character demo video");
+    const demoSeconds = Number(demoProbe.stdout.trim());
+    assert.ok(Number.isFinite(demoSeconds) && Math.abs(demoSeconds - 15) < 0.25,
+      `the two-character demo should be 15 seconds; ffprobe reported ${demoSeconds}`);
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(demoResult.finalVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-two-character-story.mp4"));
+      await copyFile(join(twoCharacterOutputDir, demoResult.segmentDetails[0].gif), join(process.env.GITHUB_WORKSPACE, "openbone-two-character-story-segment-001.gif"));
+    }
   }
 
   console.log(JSON.stringify({
