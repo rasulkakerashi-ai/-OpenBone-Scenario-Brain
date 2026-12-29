@@ -363,9 +363,9 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-forearm"], "rotation", [[0, 0], [0.2, -28], [0.5, -8], [0.8, -28], [1, 0]]],
     [bones["right-hand"], "rotation", [[0, 0], [0.3, 18], [0.5, -18], [0.7, 18], [1, 0]]]
   ]);
+  // Leg IK owns thigh and shin rotations. Jump, like Walk and Run, must
+  // animate only the foot targets; direct thigh keys fight the native solver.
   await animation("Jump", 1.15, [
-    [bones["left-thigh"], "rotation", [[0, 0], [0.2, 24], [0.45, -12], [0.8, 20], [1, 0]]],
-    [bones["right-thigh"], "rotation", [[0, 0], [0.2, -24], [0.45, 12], [0.8, -20], [1, 0]]],
     [bones["left-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
     [bones["right-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 0], [0.2, -15], [0.5, 42], [0.8, -8], [1, 0]]],
