@@ -35,6 +35,16 @@ This is a modular flat-vector character generator with a validated natural-langu
 
 The implementation uses native OpenBone operations, including `new_project`, `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, `add_skin`, `create_animation`, `set_keys`, `get_stats`, `validate`, `render_frame` and `export_file`. Scenario Brain orchestrates these operations; it does not create a parallel rig format or renderer.
 
+## Inspect an imported character before mapping parts
+
+Run the native project inspection before assigning body-part roles or refining weights:
+
+```bash
+node src/cli.js inspect characters/imported-character.obone
+```
+
+The inspection now requests OpenBone's complete document through `get_document(section: "all")` and reports the exact bone, slot, skin and attachment names exposed by that document, alongside the existing summary, skeleton, animation and validation results. Attachment entries retain their native skin and slot context. This is an inventory, not an automatic semantic guess: a slot named `layer_07` is never silently treated as an arm or leg. Use the returned names to prepare an explicit `character mesh` mapping, then let OpenBone's native mesh tracing and weight tools do the deformation work. The original project remains read-only during inspection.
+
 ## Rig an imported character
 
 If artwork has already been separated into individual named image parts (for example, layers from a PSD imported into OpenBone as separate slots), let OpenBone build the skeleton instead of recreating its AutoRig logic in Scenario Brain:
