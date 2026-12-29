@@ -160,7 +160,12 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("hair-fringe", head, "polygon", { points: [-27, 38, -18, 53, -4, 42, 8, 54, 25, 39, 24, 30, -25, 28] }, palette.hair);
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
+    const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
+    await invoke(client, "add_shape", {
+      slot: eyeSlot, name: "eye-closed", shape: "ellipse",
+      x: sign * 12, y: 17, width: 11, height: 2.5,
+      fill: palette.skin, stroke: palette.outline, strokeWidth: 1.5, activate: false
+    }, `adding ${side} blink attachment`);
     await part(`${side}-iris`, head, "ellipse", { x: sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
   }
   await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
@@ -222,17 +227,59 @@ export async function createProceduralCharacter(client, options = {}) {
     outfitSkins.push(outfit.name);
   }
 
+  // Native expression skins replace facial attachments without changing the rig.
+  const expressions = [
+    { name: "Happy", left: { x: -12, y: 31, rotation: -12 }, right: { x: 12, y: 31, rotation: 12 },
+      mouth: [-8, -3, -5, -6, 0, -7, 5, -6, 8, -3, 8, -1, 4, -3, 0, -4, -4, -3, -8, -1] },
+    { name: "Sad", left: { x: -12, y: 27, rotation: 12 }, right: { x: 12, y: 27, rotation: -12 },
+      mouth: [-8, -7, -5, -4, 0, -3, 5, -4, 8, -7, 8, -5, 4, -2, 0, -1, -4, -2, -8, -5] },
+    { name: "Surprised", left: { x: -12, y: 34, rotation: 0 }, right: { x: 12, y: 34, rotation: 0 },
+      mouth: null },
+    { name: "Angry", left: { x: -12, y: 31, rotation: 18 }, right: { x: 12, y: 31, rotation: -18 },
+      mouth: [-8, -4, -4, -2, 0, -1, 4, -2, 8, -4, 8, -2, 4, -4, 0, -3, -4, -4, -8, -2] }
+  ];
+  for (const expression of expressions) {
+    await invoke(client, "add_skin", { name: expression.name }, `creating ${expression.name} expression skin`);
+    await invoke(client, "add_shape", {
+      slot: slots["left-eyebrow"], skin: expression.name, name: "left-eyebrow",
+      shape: "rect", x: expression.left.x, y: expression.left.y, width: 12, height: 3,
+      rotation: expression.left.rotation, radius: 2, fill: palette.hair, stroke: palette.hair, strokeWidth: 0
+    }, `adding left brow for ${expression.name}`);
+    await invoke(client, "add_shape", {
+      slot: slots["right-eyebrow"], skin: expression.name, name: "right-eyebrow",
+      shape: "rect", x: expression.right.x, y: expression.right.y, width: 12, height: 3,
+      rotation: expression.right.rotation, radius: 2, fill: palette.hair, stroke: palette.hair, strokeWidth: 0
+    }, `adding right brow for ${expression.name}`);
+    await invoke(client, "add_shape", {
+      slot: mouthSlot.id ?? mouthSlot.slot?.id ?? "Mouth", skin: expression.name,
+      name: "mouth_rest", shape: expression.name === "Surprised" ? "ellipse" : "polygon",
+      ...(expression.mouth ? { points: expression.mouth } : { x: 0, y: -3, width: 10, height: 13 }),
+      fill: palette.mouth, stroke: palette.mouth, strokeWidth: 0
+    }, `adding mouth for ${expression.name}`);
+  }
+  for (const outfit of outfitSkins) {
+    for (const expression of expressions) {
+      await invoke(client, "add_skin_set", {
+        name: `${outfit}-${expression.name}`, skins: [outfit, expression.name]
+      }, `combining ${outfit} outfit with ${expression.name} expression`);
+    }
+  }
+
   // Native reusable acting clips. The scenario compiler can still generate
   // beat-specific motion, while these named clips provide clean editable bases.
   async function animation(name, duration, tracks) {
     await invoke(client, "create_animation", { name, duration }, `creating ${name} animation`);
-    for (const [id, property, keys] of tracks) {
+    for (const [id, property, keys, target = "bone", curve = "easeInOut"] of tracks) {
       await invoke(client, "set_keys", {
-        animation: name, target: "bone", id, property,
-        keys: keys.map(([time, value]) => ({ time: time * duration, value, curve: "easeInOut" }))
+        animation: name, target, id, property,
+        keys: keys.map(([time, value]) => ({ time: time * duration, value, curve }))
       }, `keying ${name} motion`);
     }
   }
+  await animation("Blink", 0.18, [
+    [slots["left-eye-white"], "attachment", [[0, "eye-white"], [0.45, "eye-closed"], [1, "eye-white"]], "slot", "stepped"],
+    [slots["right-eye-white"], "attachment", [[0, "eye-white"], [0.45, "eye-closed"], [1, "eye-white"]], "slot", "stepped"]
+  ]);
   await animation("Idle", 2, [
     [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
     [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
@@ -310,7 +357,7 @@ export async function createProceduralCharacter(client, options = {}) {
     name, project: output, preview: exported.path ?? previewPath, outfitPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath,
     bones: Object.keys(bones).length, constraints: 2, skins: ["default", ...outfitSkins],
-    animations: ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
+    animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, stats, exported
   };
 }
