@@ -13,6 +13,7 @@ import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 import { connectOpenBone } from "./openbone-client.js";
 import { createProceduralCharacter, autoRigCharacter, applyPoseTrack } from "./character-creator.js";
 import { refineCharacterMeshes } from "./character-mesh.js";
+import { prepareCharacterImage } from "./character-image.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
@@ -27,6 +28,7 @@ function usage() {
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
+  console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
   console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
@@ -182,6 +184,41 @@ function parseCharacterRigOptions(argv) {
 }
 
 
+
+async function runCharacterImage(argv) {
+  const options = { ops: [] };
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i], value = argv[i + 1];
+    if (["--input", "--out", "--key-color", "--tolerance", "--softness"].includes(flag) && value && !value.startsWith("--")) {
+      i += 1;
+      if (flag === "--input") options.input = value;
+      else if (flag === "--out") options.output = value;
+      else if (flag === "--key-color") options.ops.push({ op: "keyColor", color: value });
+      else if (flag === "--tolerance") {
+        const tolerance = Number(value);
+        if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 441) throw new Error("--tolerance must be between 0 and 441.");
+        const key = options.ops.find(op => op.op === "keyColor") ?? (options.ops.push({ op: "keyColor" }), options.ops.at(-1));
+        key.tolerance = tolerance;
+      } else {
+        const softness = Number(value);
+        if (!Number.isFinite(softness) || softness < 1 || softness > 441) throw new Error("--softness must be between 1 and 441.");
+        const key = options.ops.find(op => op.op === "keyColor") ?? (options.ops.push({ op: "keyColor" }), options.ops.at(-1));
+        key.softness = softness;
+      }
+    } else if (flag === "--trim") options.ops.push({ op: "trim", padding: 2 });
+    else if (flag === "--keep-largest") options.ops.push({ op: "keepLargest" });
+    else throw new Error("Unknown or incomplete character prepare-image option: " + flag);
+  }
+  if (!options.input || !options.output) throw new Error("character prepare-image requires --input <image> and --out <prepared.png>.");
+  if (!options.ops.length) options.ops.push({ op: "trim", padding: 2 });
+  const client = await connectOpenBone();
+  try {
+    const result = await prepareCharacterImage(client, options);
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
+  } finally { await client.close().catch(() => {}); }
+}
+
 async function runCharacterMesh(argv) {
   const options = { meshes: [] };
   for (let i = 0; i < argv.length; i += 1) {
@@ -258,6 +295,7 @@ async function runCharacterMotion(argv) {
 async function main(argv) {
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "mesh") return runCharacterMesh(argv.slice(2));
+  if (argv[0] === "character" && argv[1] === "prepare-image") return runCharacterImage(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "rig") {
     const options = parseCharacterRigOptions(argv.slice(2));
     const client = await connectOpenBone();
