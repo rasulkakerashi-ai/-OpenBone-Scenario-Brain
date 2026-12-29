@@ -381,6 +381,18 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
+  // Let OpenBone's native foot-contact solver pin stance phases in place,
+  // then ask its loop analyzer to crop/synchronize the cleanest seamless cycle.
+  const walkFootLocks = await invoke(client, "lock_feet", {
+    animation: "Walk", fps: 30,
+    bones: [bones["left-foot-target"], bones["right-foot-target"]],
+    height: 0.35, minFrames: 3, blend: 3, tolerance: 0.05
+  }, "locking planted feet in the native walk cycle");
+  const walkLoop = await invoke(client, "find_loop", {
+    animation: "Walk", fps: 30, minLength: 0.8, maxLength: 1,
+    crop: true
+  }, "finding and closing the native walk loop");
+
   await animation("Run", 0.72, [
     [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 13], [1, -hipWidth]]],
     [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -58 * heightScale], [1, -82 * heightScale]]],
@@ -447,7 +459,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "exporting the native Walk animation preview");
   return {
     name, designSpec: spec, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
-    walkPreview: walkExport.path ?? walkPreviewPath,
+    walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
