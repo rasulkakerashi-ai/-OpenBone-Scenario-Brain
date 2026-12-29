@@ -43,7 +43,7 @@ If artwork has already been separated into individual named image parts (for exa
 node src/cli.js character rig --project characters/my-layered-parts.obone
 ```
 
-The command creates a separate `*-rigged.obone` copy, inspects the imported slots, calls native `auto_rig` with leg IK enabled and small details sharing their parent bone, validates and saves the copy, then exports a PNG preview. The original source project is never overwritten. Use `--dry-run` to ask OpenBone for a rigging plan without applying it, `--no-ik` to disable leg IK, `--details bones` to give every part its own bone, or `--slots head,torso,left-upper-arm,right-upper-arm,left-thigh,right-thigh` to select parts explicitly.
+The command creates a separate `*-rigged.obone` copy and asks OpenBone's native `auto_rig` for a dry-run joint/part plan before applying anything. It then applies the same plan with leg IK enabled and small details sharing their parent bone, validates and saves the copy, inspects the setup pose with native `inspect_pose`, and exports a PNG preview. The result includes both the plan and the measured pose. The original source project is never overwritten. Use `--dry-run` to return only OpenBone's plan without applying changes, `--no-ik` to disable leg IK, `--details bones` to give every part its own bone, or `--slots head,torso,left-upper-arm,right-upper-arm,left-thigh,right-thigh` to select parts explicitly.
 
 AutoRig expects separate image/mesh attachments in named slots and uses their overlap to infer joints. It is not a one-click cutout tool for a single flattened character image. For a flattened source image, separate the body parts first in an image editor or through OpenBone's native image-preparation/import workflow.
 
