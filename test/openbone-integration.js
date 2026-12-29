@@ -689,6 +689,50 @@ try {
 
   }
 
+  // Targeted distance-aware movement acceptance: this is compiled by Scenario Brain
+  // and rendered by the native OpenBone MCP engine, not a hand-authored preview.
+  {
+    const distanceStagePath = join(directory, "distance-aware-approach-retreat-stage.obone");
+    const distancePreviewPath = join(directory, "distance-aware-approach-retreat.gif");
+    const distanceVideoPath = join(directory, "distance-aware-approach-retreat.mp4");
+    const distanceStage = JSON.parse(toolText(await client.callTool({
+      name: "new_project",
+      arguments: { name: "Distance-aware Approach and Retreat", path: distanceStagePath, width: 480, height: 240 }
+    })));
+    assert.ok(distanceStage.rootBone, "OpenBone should create the distance-aware acceptance stage");
+    await addStageEnvironment(client, typeof distanceStage.rootBone === "string" ? distanceStage.rootBone : distanceStage.rootBone.id ?? distanceStage.rootBone.name);
+    const distanceScenario = parseScenario([
+      "Title: Meet, Pause and Step Back",
+      "Character: explorer | Arin | curious explorer",
+      "Character: mira | Mira | cartographer",
+      "Scene: Garden meeting",
+      "Action: explorer | approaches Mira | 1 | 0",
+      "Action: explorer | retreats from Mira | 1 | 1.2",
+      "Action: mira | approaches Arin | 1 | 2.4"
+    ].join("\n"));
+    const distancePlan = compileScenario(distanceScenario, { fps: 24 });
+    const distanceResult = await buildSequenceWithClient(client, distanceStagePath, distancePlan, {
+      characterProjects: { explorer: creatorProjectPath, mira: friendCharacterPath },
+      previewPath: distancePreviewPath,
+      ...(canExportMp4 ? { exportFormat: "mp4", exportPath: distanceVideoPath } : {})
+    });
+    assert.equal(distanceResult.status, "preview-rendered");
+    const travelMotions = distanceResult.generatedMotions.filter(item => ["approach", "retreat"].includes(item.type));
+    assert.deepEqual(travelMotions.map(item => item.type), ["approach", "retreat", "approach"]);
+    assert.deepEqual(travelMotions.map(item => Math.abs(item.travelDistance)), [30, 40, 30],
+      "native generated root translations must stop at the inferred partner gap and use bounded retreat distance");
+    assert.deepEqual(travelMotions.map(item => Math.sign(item.travelDistance)), [1, -1, -1],
+      "approach and retreat must move toward and away from the addressed partner respectively");
+    assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
+    if (canExportMp4) {
+      assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
+      assert.ok((await stat(distanceVideoPath)).size > 10000, "targeted approach/retreat MP4 must be substantial");
+    }
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(distancePreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-distance-aware-approach-retreat.gif"));
+      if (canExportMp4) await copyFile(distanceVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-distance-aware-approach-retreat.mp4"));
+    }
+  }
   // A separate real-engine story uses two independently designed .obone rigs:
   // Arin (the default explorer) and Mira (curly hair, orange jacket, backpack).
   // This is the user-facing acceptance sample, not the simplified CI fixture.
