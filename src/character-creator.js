@@ -276,16 +276,23 @@ export async function createProceduralCharacter(client, options = {}) {
   ];
   for (const outfit of outfitVariants) {
     await invoke(client, "add_skin", { name: outfit.name }, `creating the ${outfit.name} outfit skin`);
+    // Skin alternatives must preserve the exact local geometry of the base
+    // rig. Replacing an attachment with generic 43px shapes made tall/heavy
+    // characters snap back to a different silhouette when an outfit changed.
+    const sleeveGeometry = { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 };
+    const thighGeometry = { x: legLength / 2, y: 0, width: 19 * buildScale, height: legLength, rotation: 90, radius: 8 };
+    const shinGeometry = { x: shinLength / 2, y: 0, width: 16 * buildScale, height: shinLength, rotation: 90, radius: 7 };
+    const shoeGeometry = { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: 15 * buildScale };
     const variants = [
-      ["shirt-body", "rect", { x: 0, y: 34, width: 53, height: 72, radius: 13 }, outfit.shirt],
-      ["left-sleeve", "ellipse", { x: 0, y: -14, width: 20, height: 39 }, outfit.shirt],
-      ["right-sleeve", "ellipse", { x: 0, y: -14, width: 20, height: 39 }, outfit.shirt],
-      ["left-trouser", "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, outfit.trousers],
-      ["right-trouser", "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, outfit.trousers],
-      ["left-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
-      ["right-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
-      ["left-shoe", "ellipse", { x: -7, y: -2, width: 30, height: 15 }, outfit.shoes],
-      ["right-shoe", "ellipse", { x: 7, y: -2, width: 30, height: 15 }, outfit.shoes],
+      ["shirt-body", torsoShape, torsoGeometry, outfit.shirt],
+      ["left-sleeve", "ellipse", sleeveGeometry, outfit.shirt],
+      ["right-sleeve", "ellipse", sleeveGeometry, outfit.shirt],
+      ["left-trouser", "rect", thighGeometry, outfit.trousers],
+      ["right-trouser", "rect", thighGeometry, outfit.trousers],
+      ["left-shin-piece", "rect", shinGeometry, outfit.trousers],
+      ["right-shin-piece", "rect", shinGeometry, outfit.trousers],
+      ["left-shoe", "ellipse", shoeGeometry, outfit.shoes],
+      ["right-shoe", "ellipse", shoeGeometry, outfit.shoes],
       ["shirt-badge", "ellipse", { x: 0, y: 46, width: 15, height: 15 }, outfit.accent]
     ];
     for (const [slotName, shape, geometry, fill] of variants) {
