@@ -132,6 +132,17 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
           facialSlots.mouth = { id: importedSlot.id, name: importedSlot.name, attachments };
         }
       }
+      // Register eyebrow slots only when their default skin has authored
+      // variants; the acting planner will require named neutral/emotion art.
+      if (/(?:eyebrow|brow)/iu.test(String(sourceSlot.name ?? "")) &&
+          attachments.length > 1 && importedSlot?.id) {
+        facialSlots.brows ??= [];
+        facialSlots.brows.push({
+          id: importedSlot.id,
+          name: importedSlot.name,
+          attachments
+        });
+      }
       // Only register eye-white slots with a real closed-eye attachment in
       // the source rig's default skin. Iris/glint slots are never blinked.
       if (/(?:eye.*white|white.*eye)/iu.test(String(sourceSlot.name ?? "")) &&
