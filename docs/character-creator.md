@@ -96,3 +96,16 @@ node src/cli.js character mesh --project characters/layered.obone \
 ```
 
 Repeat --mesh slot=attachment followed immediately by --bones slot=bone1,bone2 for every part. Names must match the actual OpenBone document; the command never guesses attachments or bones. Optional controls: --max-hull 48, --interior 4, --max-influences 2, --smoothing 0.35 and --threshold 0.03. It validates and saves the copy, inspects the setup pose, measures mesh complexity and exports a PNG preview. Automated weights are a starting point; review the preview around joints, clothing overlaps and accessories before using the result in a final scene.
+
+
+## Prepare imported character artwork with OpenBone
+
+Use OpenBone's native `process_image` tool to remove a flat background, trim transparent margins and discard stray pixels before importing a character part. The source image is never changed; output must be a new PNG path:
+
+```bash
+node src/cli.js character prepare-image --input imports/character-green-screen.png \\
+  --key-color "#00ff00" --tolerance 24 --softness 28 --trim --keep-largest \\
+  --out outputs/character-clean.png
+```
+
+The command returns OpenBone's measured `box` (the prepared image's position in source-image pixels). Keep this box when placing separated parts back onto the original canvas so the character does not drift. This does not separate overlapping limbs or invent missing artwork: use genuinely separate source layers/parts for native AutoRig.
