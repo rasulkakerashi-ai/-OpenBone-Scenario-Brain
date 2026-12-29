@@ -75,7 +75,8 @@ export async function importLayeredCharacter(client, options={}) {
     const stats=await call(client,"get_stats",{},"measuring imported character");
     const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
     const preview=output.replace(/\.obone$/iu,"-preview.png");
-    await call(client,"render_frame",{showBones:false,showBoundingBoxes:false}, "rendering imported character preview");
+    const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
+    if (rendered?.isError) throw new Error(`OpenBone failed while rendering imported character preview: ${toolText(rendered).slice(0, 240)}`);
     await call(client,"export_file",{format:"png",out:preview,transparent:true},"exporting imported character preview");
     await call(client,"save_project",{path:output},"saving imported character");
     return {name:options.name.trim(),project:output,assetsDir,parts:prepared.map(({name,size})=>({name,...size})),autoRig:{plan,rig},validation,stats,pose,preview};
