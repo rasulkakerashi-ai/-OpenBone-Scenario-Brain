@@ -48,7 +48,7 @@ Persian labels are also accepted:
 - Explicit start times may overlap, allowing actions and dialogue to be planned concurrently. A later beat without an explicit start time begins after the furthest scheduled end so far.
 - Default action duration: 2 seconds.
 - Default dialogue duration: 3 seconds.
-- Dialogue belongs to the named character. There is no implicit narrator.
+- Dialogue belongs to the named character. There is no implicit narrator. Automatic two-character dialogue reactions are added only when the listener is otherwise unoccupied and also has dialogue in the scene: surprise cues (for example “Really?” / «واقعاً؟») produce a native surprise gesture, clear agreement cues (for example “Yes” / «بله») produce a nod, and other lines produce attentive listening. Set `autoDialogueReactions: false` in planner options to disable this behavior.
 - Unknown directives, malformed lines, duplicate IDs and undeclared character IDs are errors, not silently discarded text.
 - A scene with no beats is rejected.
 
