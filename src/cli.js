@@ -14,6 +14,7 @@ import { connectOpenBone } from "./openbone-client.js";
 import { createProceduralCharacter, autoRigCharacter, applyPoseTrack } from "./character-creator.js";
 import { refineCharacterMeshes } from "./character-mesh.js";
 import { prepareCharacterImage } from "./character-image.js";
+import { suggestCharacterMappings } from "./character-mapping.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
@@ -27,6 +28,7 @@ function usage() {
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
+  console.log("  node src/cli.js character map --project imported-character.obone");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
@@ -294,6 +296,14 @@ async function runCharacterMotion(argv) {
 
 async function main(argv) {
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
+  if (argv[0] === "character" && argv[1] === "map") {
+    const projectIndex = argv.indexOf("--project");
+    const project = projectIndex >= 0 ? argv[projectIndex + 1] : null;
+    if (!project) throw new Error("Usage: node src/cli.js character map --project <imported-character.obone>");
+    const report = await inspectOpenBoneProject(project);
+    console.log(JSON.stringify({ project: report.projectPath, structure: report.structure, mapping: suggestCharacterMappings(report.structure) }, null, 2));
+    return 0;
+  }
   if (argv[0] === "character" && argv[1] === "mesh") return runCharacterMesh(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "prepare-image") return runCharacterImage(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "rig") {
