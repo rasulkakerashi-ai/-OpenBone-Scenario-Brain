@@ -115,7 +115,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
 
     const rigBones = descendantsOf(after.bones ?? [], root.id);
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
-    const gazeTargetId = stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
+    const gazeTargetId = stageBlocking.gazeTargets?.[character.id] ??
+      stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
     const gazeDirection = gazeTargetId
       ? Math.sign(stageBlocking.positions[gazeTargetId] - x)
       : 0;
@@ -139,27 +140,50 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
  * next to one another near the middle of the stage.
  */
 export function planDialogueBlocking(plan, preferredOrder) {
-  const baseOrder = preferredOrder?.length
-    ? [...preferredOrder]
-    : plan.characters.map(character => character.id);
+  const baseOrder = preferredOrder?.length ? [...preferredOrder] : plan.characters.map(character => character.id);
   const characterIndex = new Map(plan.characters.map((character, index) => [character.id, index]));
   const exchanges = new Map();
+  const directedFocus = new Map();
+  const addFocus = (from, to) => {
+    if (!from || !to || from === to) return;
+    const partners = directedFocus.get(from) ?? new Map();
+    partners.set(to, (partners.get(to) ?? 0) + 1);
+    directedFocus.set(from, partners);
+  };
 
   for (const scene of plan.scenes ?? []) {
     const dialogue = (scene.beats ?? [])
       .filter(beat => beat.kind === "dialogue")
       .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || String(a.id).localeCompare(String(b.id)));
-    for (let index = 1; index < dialogue.length; index += 1) {
-      const previous = dialogue[index - 1];
+    for (let index = 0; index < dialogue.length; index += 1) {
       const current = dialogue[index];
-      if (!previous.characterId || !current.characterId || previous.characterId === current.characterId) continue;
-      const gap = (current.start ?? 0) - ((previous.start ?? 0) + (previous.duration ?? 0));
+      const recipients = Array.isArray(current.targetCharacterIds) && current.targetCharacterIds.length
+        ? current.targetCharacterIds
+        : plan.characters.length === 2
+          ? plan.characters.filter(character => character.id !== current.characterId).map(character => character.id)
+          : [];
+      for (const recipient of recipients) {
+        if (!characterIndex.has(recipient) || recipient === current.characterId) continue;
+        addFocus(current.characterId, recipient);
+        addFocus(recipient, current.characterId);
+        const pair = [current.characterId, recipient];
+        const key = [...pair].sort().join("|");
+        const existing = exchanges.get(key) ?? { pair, count: 0 };
+        existing.count += 1;
+        exchanges.set(key, existing);
+      }
+      if (recipients.length) continue;
+      const next = dialogue[index + 1];
+      if (!next || !current.characterId || !next.characterId || current.characterId === next.characterId) continue;
+      const gap = (next.start ?? 0) - ((current.start ?? 0) + (current.duration ?? 0));
       if (gap > 8) continue;
-      const pair = [previous.characterId, current.characterId];
+      const pair = [current.characterId, next.characterId];
       const key = [...pair].sort().join("|");
       const existing = exchanges.get(key) ?? { pair, count: 0 };
       existing.count += 1;
       exchanges.set(key, existing);
+      addFocus(current.characterId, next.characterId);
+      addFocus(next.characterId, current.characterId);
     }
   }
 
@@ -175,15 +199,18 @@ export function planDialogueBlocking(plan, preferredOrder) {
     const insertAt = Math.floor(remaining.length / 2);
     order = [...remaining.slice(0, insertAt), speaker, responder, ...remaining.slice(insertAt)];
   }
-
-  return {
-    order,
-    focusPair: focus?.pair ?? [],
-    exchangeCount: focus?.count ?? 0,
-    positions: Object.fromEntries(order.map((id, index) => [id, Math.round((index - (order.length - 1) / 2) * 140)]))
-  };
+  const positions = Object.fromEntries(order.map((id, index) => [id, Math.round((index - (order.length - 1) / 2) * 140)]));
+  const gazeTargets = {};
+  for (const [id, partners] of directedFocus) {
+    const ranked = [...partners.entries()].sort((a, b) =>
+      b[1] - a[1] ||
+      Math.abs((positions[a[0]] ?? 0) - (positions[id] ?? 0)) - Math.abs((positions[b[0]] ?? 0) - (positions[id] ?? 0)) ||
+      (characterIndex.get(a[0]) ?? Number.MAX_SAFE_INTEGER) - (characterIndex.get(b[0]) ?? Number.MAX_SAFE_INTEGER)
+    );
+    if (ranked.length) gazeTargets[id] = ranked[0][0];
+  }
+  return { order, focusPair: focus?.pair ?? [], exchangeCount: focus?.count ?? 0, positions, gazeTargets };
 }
-
 /** Match each character's beats only against that character's imported clips. */
 export function matchPlanByCharacter(plan, animations, rigs, customMap = {}) {
   const matches = [];
