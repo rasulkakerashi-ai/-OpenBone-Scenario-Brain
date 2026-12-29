@@ -47,6 +47,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-thigh" && call.args.x >= 25));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-shin" && call.args.x === 43 && call.args.y === 0));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-foot" && call.args.x === 39 && call.args.y === 0));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "right-foot" && call.args.rotation === 90), "feet should face horizontally in the neutral stance");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.rotation === -90), "leg chains must point down in setup pose");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-forearm" && call.args.x === 31 && call.args.y === 0), "arm children must attach at parent endpoints");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-hand" && call.args.x === 28 && call.args.y === 0 && call.args.rotation === 90), "hand orientation must compensate for the downward arm chain");
