@@ -761,7 +761,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       });
     }
     const renderDuration = concurrent
-      ? plan.duration
+      ? Math.max(plan.duration, ...layerReports.map(item => item.scheduledDuration))
       : plan.duration + generatedPoseHandoffs.reduce((sum, item) => sum + item.duration, 0);
 
     const validation = await call(client, "validate", { hints: false });
