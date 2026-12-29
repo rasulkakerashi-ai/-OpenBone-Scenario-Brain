@@ -104,6 +104,11 @@ jobs:
             openbone-character-surprised-expression.png
             openbone-character-angry-expression.png
             openbone-character-custom-design-preview.png
+            openbone-imported-character-walk.gif
+            openbone-imported-character-front.png
+            openbone-imported-character-profile.png
+            openbone-imported-character-back.png
+            openbone-layered-import-preview.png
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
@@ -146,4 +151,9 @@ jobs:
             openbone-60s-story-segment-001.gif
             openbone-dialogue-audio-preview.gif
             openbone-dialogue-audio.mp4
+            openbone-imported-character-walk.gif
+            openbone-imported-character-front.png
+            openbone-imported-character-profile.png
+            openbone-imported-character-back.png
+            openbone-layered-import-preview.png
           if-no-files-found: ignore

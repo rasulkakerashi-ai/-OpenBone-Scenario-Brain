@@ -275,7 +275,13 @@ try {
       previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
     };
     if (process.env.GITHUB_WORKSPACE) {
-      await copyFile(imported.preview, join(process.env.GITHUB_WORKSPACE, "openbone-layered-import-preview.png"));
+      await Promise.all([
+        copyFile(imported.preview, join(process.env.GITHUB_WORKSPACE, "openbone-layered-import-preview.png")),
+        copyFile(imported.walkPreview, join(process.env.GITHUB_WORKSPACE, "openbone-imported-character-walk.gif")),
+        ...Object.entries(imported.previews).map(([view, path]) =>
+          copyFile(path, join(process.env.GITHUB_WORKSPACE, `openbone-imported-character-${view}.png`))
+        )
+      ]);
     }
     if (process.env.GITHUB_WORKSPACE) {
       await Promise.all([
