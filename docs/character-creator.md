@@ -82,3 +82,17 @@ Optional controls:
 - `--fps 24`: preview GIF frame rate (1–60).
 
 The tracking file uses OpenBone's MediaPipe Pose Landmarker format: `{width, height, fps, frames}`, with 33 normalized landmark points per frame. This workflow retargets body motion; it does not invent missing joints or guarantee a perfect fit for every differently proportioned rig. Review the GIF and the returned pose report before using the result in a final scene. The native video tracker requires a connected OpenBone editor, but applying an already-saved pose track does not.
+
+
+## Improve deformation on imported character parts
+
+For layered artwork already imported into OpenBone, explicitly select each slot, attachment and the bones allowed to influence it. Scenario Brain composes OpenBone's native trace_mesh, auto_weights, smooth_weights and prune_weights tools on a separate copy:
+
+```bash
+node src/cli.js character mesh --project characters/layered.obone \
+  --mesh torso=shirt --bones torso=torso,neck \
+  --mesh left-arm=sleeve --bones left-arm=left-upper-arm,left-forearm \
+  --out characters/layered-deformed.obone
+```
+
+Repeat --mesh slot=attachment followed immediately by --bones slot=bone1,bone2 for every part. Names must match the actual OpenBone document; the command never guesses attachments or bones. Optional controls: --max-hull 48, --interior 4, --max-influences 2, --smoothing 0.35 and --threshold 0.03. It validates and saves the copy, inspects the setup pose, measures mesh complexity and exports a PNG preview. Automated weights are a starting point; review the preview around joints, clothing overlaps and accessories before using the result in a final scene.
