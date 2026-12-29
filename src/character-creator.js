@@ -209,7 +209,7 @@ export async function createProceduralCharacter(client, options = {}) {
       ["right-trouser", "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, outfit.trousers],
       ["left-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
       ["right-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
-      ["left-shoe", "ellipse", { x: 7, y: -2, width: 30, height: 15 }, outfit.shoes],
+      ["left-shoe", "ellipse", { x: -7, y: -2, width: 30, height: 15 }, outfit.shoes],
       ["right-shoe", "ellipse", { x: 7, y: -2, width: 30, height: 15 }, outfit.shoes],
       ["shirt-badge", "ellipse", { x: 0, y: 46, width: 15, height: 15 }, outfit.accent]
     ];
@@ -240,6 +240,10 @@ export async function createProceduralCharacter(client, options = {}) {
   await animation("Walk", 1, [
     [bones["left-thigh"], "rotation", [[0, -22], [0.5, 22], [1, -22]]],
     [bones["right-thigh"], "rotation", [[0, 22], [0.5, -22], [1, 22]]],
+    [bones["left-foot-target"], "x", [[0, -18], [0.5, -8], [1, -18]]],
+    [bones["left-foot-target"], "y", [[0, -78], [0.5, -65], [1, -78]]],
+    [bones["right-foot-target"], "x", [[0, 18], [0.5, 8], [1, 18]]],
+    [bones["right-foot-target"], "y", [[0, -65], [0.5, -78], [1, -65]]],
     [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
@@ -247,6 +251,10 @@ export async function createProceduralCharacter(client, options = {}) {
   await animation("Run", 0.72, [
     [bones["left-thigh"], "rotation", [[0, -34], [0.5, 34], [1, -34]]],
     [bones["right-thigh"], "rotation", [[0, 34], [0.5, -34], [1, 34]]],
+    [bones["left-foot-target"], "x", [[0, -24], [0.5, -5], [1, -24]]],
+    [bones["left-foot-target"], "y", [[0, -78], [0.5, -53], [1, -78]]],
+    [bones["right-foot-target"], "x", [[0, 24], [0.5, 5], [1, 24]]],
+    [bones["right-foot-target"], "y", [[0, -53], [0.5, -78], [1, -53]]],
     [bones["left-upper-arm"], "rotation", [[0, 27], [0.5, -27], [1, 27]]],
     [bones["right-upper-arm"], "rotation", [[0, -27], [0.5, 27], [1, -27]]],
     [torso, "rotation", [[0, -4], [0.5, 4], [1, -4]]]
@@ -264,6 +272,8 @@ export async function createProceduralCharacter(client, options = {}) {
   await animation("Jump", 1.15, [
     [bones["left-thigh"], "rotation", [[0, 0], [0.2, 24], [0.45, -12], [0.8, 20], [1, 0]]],
     [bones["right-thigh"], "rotation", [[0, 0], [0.2, -24], [0.45, 12], [0.8, -20], [1, 0]]],
+    [bones["left-foot-target"], "y", [[0, -78], [0.2, -62], [0.5, -48], [0.8, -62], [1, -78]]],
+    [bones["right-foot-target"], "y", [[0, -78], [0.2, -62], [0.5, -48], [0.8, -62], [1, -78]]],
     [bones["left-upper-arm"], "rotation", [[0, 0], [0.2, -15], [0.5, 42], [0.8, -8], [1, 0]]],
     [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, 15], [0.5, -42], [0.8, 8], [1, 0]]],
     [torso, "y", [[0, 0], [0.2, -5], [0.5, 25], [0.8, -4], [1, 0]]]
