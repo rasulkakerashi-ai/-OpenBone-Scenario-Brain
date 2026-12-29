@@ -109,7 +109,7 @@ try {
     const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview, profileWalkPreview] = await Promise.all([
       stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),
       stat(creatorFormalPath), stat(creatorHappyPath), stat(creatorSadPath),
-      stat(creatorSurprisedPath), stat(creatorAngryPath), stat(creatorWalkPath)
+      stat(creatorSurprisedPath), stat(creatorAngryPath), stat(creatorWalkPath), stat(creatorProfileWalkPath)
     ]);
     assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
     assert.ok(characterPreview.size > 1000, "OpenBone must export the character PNG preview");
