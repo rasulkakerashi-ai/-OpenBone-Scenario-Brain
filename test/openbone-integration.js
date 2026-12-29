@@ -167,7 +167,7 @@ try {
       "Scene: Garden",
       "Action: hero | walks to the gate | 2 | 0",
       "Dialogue: hero | Hello there | 2 | 1"
-    ].join("\\n")));
+    ].join("\n")));
     const scenarioOverlayResult = await buildSequenceWithClient(creatorClient, scenarioOverlayProjectPath, walkTalkPlan, {
       previewPath: scenarioOverlayPreviewPath
     });
