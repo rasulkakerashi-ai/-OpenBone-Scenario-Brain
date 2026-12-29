@@ -6,6 +6,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRingLogger } from "./diagnostics.js";
+import { writeLimitedUpload } from "../src/stream-upload.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const WEB = join(ROOT, "web", "public");
@@ -107,10 +108,9 @@ async function handleApi(req,res,url) {
     if(![".obone",".txt",".json",".wav",".mp3",".ogg",".png",".jpg",".jpeg",".webp"].includes(extension)) return json(res,415,{error:"This file type is not supported."});
     const safeName=basename(name).replace(/[^a-zA-Z0-9._-]/g,"-").slice(0,100)||"upload"+extension;
     const target=join(UPLOADS,Date.now()+"-"+randomUUID().slice(0,8)+"-"+safeName);
-    let size=0; const chunks=[];
-    for await(const chunk of req){size+=chunk.length;if(size>MAX_UPLOAD)return json(res,413,{error:"File exceeds the 150 MB upload limit."});chunks.push(chunk);}
-    if(!size)return json(res,400,{error:"The uploaded file is empty."});
-    await writeFile(target,Buffer.concat(chunks));
+    const upload=await writeLimitedUpload(req,target,MAX_UPLOAD);
+    if(upload.exceeded)return json(res,413,{error:"File exceeds the 150 MB upload limit."});
+    if(!upload.size)return json(res,400,{error:"The uploaded file is empty."});
     return json(res,200,{ok:true,path:target.slice(WORK.length+1).split(sep).join("/"),name:safeName,size});
   }
   if(req.method!=="POST") return json(res,404,{error:"API route not found."});
