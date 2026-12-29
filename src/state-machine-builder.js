@@ -313,7 +313,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           motion = buildProceduralMotion(beat, motionBones, plan.title, {
             gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1,
+            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs, inferMotionType(beat)) : 1,
             travelDistance: characterRigs && ["approach", "retreat"].includes(inferMotionType(beat))
               ? inferCharacterTravelDistance(beat, plan, characterRigs, inferMotionType(beat))
               : undefined
