@@ -66,6 +66,33 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.match(result.walkPreview, /-walk\.gif$/u);
 });
 
+test("builds a visibly distinct native character from structured AI design traits", async () => {
+  const calls = [];
+  const client = {
+    async callTool({ name, arguments: args }) {
+      calls.push({ name, args });
+      if (name === "new_project") return { content: [{ type: "text", text: "{}" }] };
+      if (name === "add_bone" || name === "add_slot") return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  const spec = {
+    body: { build: "heavy", height: "tall", headSize: "large" },
+    appearance: { hairStyle: "long", beard: "long", accessory: "cane" }
+  };
+  const result = await createProceduralCharacter(client, {
+    name: "Old Sage", output: "/tmp/old-sage.obone", spec
+  });
+  assert.equal(result.name, "Old Sage");
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "facial-hair"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 39));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
+});
+
 test("rejects an empty character name before opening OpenBone", async () => {
   let called = false;
   await assert.rejects(() => createProceduralCharacter({
