@@ -104,6 +104,34 @@ export async function importLayeredCharacter(client, options={}) {
   if(!Array.isArray(plan.parts)||!plan.parts.length) throw new Error("OpenBone AutoRig found no riggable image parts. Check visible artwork and recognised anatomical part names.");
   const skinNames={front:"Front",profile:"Profile",back:"Back"};
   const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
+  const rigBoneNames=new Set((rig.bones ?? []).map(bone=>bone.name));
+  const importedWalkTargets=["foot_target_l","foot_target_r"].filter(name=>rigBoneNames.has(name));
+  let walkAnimation=null;
+  let walkPreview=null;
+  if(importedWalkTargets.length===2) {
+    const setup=await call(client,"inspect_pose",{},"reading imported foot target setup positions");
+    const poseBones=Array.isArray(setup.bones)?setup.bones:[];
+    const byName=new Map(poseBones.map(bone=>[bone.name,bone]));
+    await call(client,"create_animation",{name:"Walk-Imported",duration:1},"creating native imported-character walk");
+    for(const [name,side] of [["foot_target_l",-1],["foot_target_r",1]]) {
+      const base=byName.get(name) ?? {};
+      const x=Number.isFinite(base.x)?base.x:0;
+      const y=Number.isFinite(base.y)?base.y:0;
+      await call(client,"set_keys",{animation:"Walk-Imported",target:"bone",id:name,property:"x",keys:[
+        {time:0,value:x-side*5,curve:"easeInOut"},{time:0.5,value:x+side*5,curve:"easeInOut"},{time:1,value:x-side*5}
+      ]},`keying ${name} horizontal stride`);
+      await call(client,"set_keys",{animation:"Walk-Imported",target:"bone",id:name,property:"y",keys:[
+        {time:0,value:y,curve:"easeInOut"},{time:0.25,value:y+5,curve:"easeInOut"},{time:0.5,value:y,curve:"easeInOut"},{time:0.75,value:y+5,curve:"easeInOut"},{time:1,value:y}
+      ]},`keying ${name} foot lift`);
+    }
+    for(const [name,side] of [["upper_arm_l",-1],["upper_arm_r",1]]) {
+      if(!rigBoneNames.has(name)) continue;
+      await call(client,"set_keys",{animation:"Walk-Imported",target:"bone",id:name,property:"rotation",keys:[
+        {time:0,value:side*12,curve:"easeInOut"},{time:0.5,value:side*-12,curve:"easeInOut"},{time:1,value:side*12}
+      ]},`keying ${name} counter-swing`);
+    }
+    walkAnimation="Walk-Imported";
+  }
   for(const viewName of ["front","profile","back"]) {
     await call(client,"add_skin",{name:skinNames[viewName]},`creating ${viewName} view skin`);
     for(const part of prepared[viewName]) {
@@ -123,6 +151,13 @@ export async function importLayeredCharacter(client, options={}) {
     await call(client,"create_animation",{name:animation,duration:0.1},`creating ${viewName} view animation`);
     await call(client,"set_keys",{animation,target:"skin",keys:[{time:0,value:skinNames[viewName]}]},`keying ${viewName} skin`);
   }
+  if(walkAnimation) {
+    const frame=await client.callTool({name:"render_frame",arguments:{animation:walkAnimation,time:0.5,skin:"Front",showBones:false,showBoundingBoxes:false}});
+    if(frame?.isError) throw new Error(`OpenBone failed while rendering imported walk: ${toolText(frame).slice(0,240)}`);
+    walkPreview=output.slice(0,-extname(output).length)+"-walk.gif";
+    const exported=await client.callTool({name:"export_file",arguments:{format:"gif",out:walkPreview,animation:walkAnimation,duration:1,fps:12,skin:"Front",transparent:true}});
+    if(exported?.isError) throw new Error(`OpenBone failed while exporting imported walk: ${toolText(exported).slice(0,240)}`);
+  }
   const validation=await call(client,"validate",{},"validating imported character");
   const stats=await call(client,"get_stats",{},"measuring imported character");
   const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
@@ -137,5 +172,5 @@ export async function importLayeredCharacter(client, options={}) {
     previews[viewName]=previewPath;
   }
   await call(client,"save_project",{path:output},"saving imported character");
-  return {name:options.name.trim(),project:output,assetsDir,deformMeshes:Boolean(options.deformMeshes),meshReports,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,previews,preview:previews.front};
+  return {name:options.name.trim(),project:output,assetsDir,deformMeshes:Boolean(options.deformMeshes),meshReports,walkAnimation,walkPreview,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,previews,preview:previews.front};
 }

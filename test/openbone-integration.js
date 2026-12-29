@@ -241,6 +241,17 @@ try {
     assert.ok((imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
       "the visible Front-skin meshes must have native weighted vertex transforms");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
+    assert.equal(imported.walkAnimation, "Walk-Imported", "native AutoRig foot targets should drive a real imported-character walk clip");
+    assert.ok(imported.walkPreview, "the imported walk should be exported as a GIF");
+    assert.ok((await stat(imported.walkPreview)).size > 1000, "OpenBone must export the imported character walk GIF");
+    const walkSetup = JSON.parse(toolText(await creatorClient.callTool({ name: "inspect_pose", arguments: { animation: "Walk-Imported", time: 0 } })));
+    const walkMid = JSON.parse(toolText(await creatorClient.callTool({ name: "inspect_pose", arguments: { animation: "Walk-Imported", time: 0.5 } })));
+    const poseByName = pose => new Map((pose.bones ?? []).map(bone => [bone.name, bone]));
+    const setupFeet = poseByName(walkSetup), midFeet = poseByName(walkMid);
+    for (const foot of ["foot_target_l", "foot_target_r"]) {
+      assert.ok(setupFeet.has(foot) && midFeet.has(foot), `native IK foot target ${foot} must be inspectable`);
+      assert.notEqual(midFeet.get(foot).x, setupFeet.get(foot).x, `imported walk must move ${foot} horizontally`);
+    }
     assert.ok(imported.autoRig.plan.parts.length >= anatomy.length - 1, "native AutoRig dry-run should identify the character anatomy");
     assert.ok((imported.autoRig.rig.bones?.length ?? 0) >= 8, "native AutoRig should build a multi-limb skeleton");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
@@ -257,6 +268,7 @@ try {
       autoRigBoneRecords: imported.autoRig.rig.bones ?? null,
       meshVertexTransforms: imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? null,
       meshWeightingVerified: (imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
+      walkAnimation: imported.walkAnimation, walkPreviewBytes: (await stat(imported.walkPreview)).size,
       projectBytes: importedProjectFile.size,
       previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
     };
@@ -274,7 +286,8 @@ try {
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
         copyFile(creatorProfileWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-profile-preview.gif")),
-        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png"))
+        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png")),
+        copyFile(imported.walkPreview, join(process.env.GITHUB_WORKSPACE, "openbone-imported-character-walk.gif"))
       ]);
     }
   } finally {
