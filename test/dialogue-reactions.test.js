@@ -17,6 +17,22 @@ test("creates a listener beat with matching timing and role metadata", () => {
   assert.equal(reactions[1].characterId, "sara");
 });
 
+test("turns surprised dialogue into a native surprise reaction", () => {
+  const reactions = createDialogueReactions({
+    sceneId: "scene-1", characters,
+    beats: [{ ...speaker, content: "What? Really!" }, { ...speaker, id: "scene-1-beat-2", characterId: "ali", start: 3, end: 4 }]
+  });
+  assert.equal(reactions[0].content, "looks surprised and gasps");
+});
+
+test("turns clear agreement into a native nod reaction", () => {
+  const reactions = createDialogueReactions({
+    sceneId: "scene-1", characters,
+    beats: [{ ...speaker, content: "Yes, exactly!" }, { ...speaker, id: "scene-1-beat-2", characterId: "ali", start: 3, end: 4 }]
+  });
+  assert.equal(reactions[0].content, "nods in agreement");
+});
+
 test("skips reactions when the listener is busy or the cast is larger than two", () => {
   const busy = { id: "scene-1-beat-2", kind: "dialogue", characterId: "ali", start: 1, end: 3, localStart: 1, duration: 2 };
   assert.deepEqual(createDialogueReactions({ sceneId: "scene-1", characters, beats: [speaker, busy] }), []);
