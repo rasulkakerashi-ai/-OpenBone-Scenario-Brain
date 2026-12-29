@@ -119,3 +119,25 @@ export function planNativeFacialActingPass(beat, facialSlots, duration = 1) {
   }
   return tasks;
 }
+
+
+/**
+ * Plan facial keys against the per-beat clips that the state machine will
+ * actually play. This includes imported/reused source animations after their
+ * occurrence copies have been created, not only procedurally generated clips.
+ */
+export function planNativeFacialActingForMatches({ plan, matching, characterRigs }) {
+  const beats = new Map((plan?.scenes ?? []).flatMap(scene => scene.beats ?? []).map(beat => [beat.id, beat]));
+  return (matching?.matches ?? []).flatMap(match => {
+    const beat = beats.get(match.beatId);
+    if (!beat || beat.kind !== "dialogue") return [];
+    const slots = characterRigs?.[beat.characterId]?.facialSlots;
+    if (!slots) return [];
+    return planNativeFacialActingPass(beat, slots, match.animationDuration).map(task => ({
+      ...task,
+      beatId: beat.id,
+      characterId: beat.characterId,
+      animation: match.animationName
+    }));
+  });
+}
