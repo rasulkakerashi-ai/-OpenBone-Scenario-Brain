@@ -122,11 +122,7 @@ export async function importLayeredCharacter(client, options={}) {
       }
       await call(client,"add_region",{slot:slotIds[part.name],name:part.name,skin:skinNames[viewName],image:imageId,x:0,y:0,width:canvas.width,height:canvas.height,activate:viewName==="front"},`attaching ${viewName} ${part.name} artwork`);
       attachments.push({view:viewName,part:part.name});
-      if(options.deformMeshes && viewName!=="front") {
-        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],skin:skinNames[viewName],maxHull:48,interior:3,tolerance:1.5},`tracing ${viewName} ${part.name} into a bendable mesh`);
-        meshReports.push({view:viewName,part:part.name,result:mesh});
-      }
-    }
+          }
     const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;
     await call(client,"create_animation",{name:animation,duration:0.1},`creating ${viewName} view animation`);
     await call(client,"set_keys",{animation,target:"skin",keys:[{time:0,value:skinNames[viewName]}]},`keying ${viewName} skin`);
