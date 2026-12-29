@@ -149,7 +149,11 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     if (travelBones.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
       const direction = type === "retreat" ? -requestedDirection : (type === "approach" ? requestedDirection : /left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
-      const travel = (type === "run" ? 140 : type === "approach" || type === "retreat" ? 105 : 85) * direction;
+      const requestedDistance = Number(options.travelDistance);
+      const distance = (type === "approach" || type === "retreat") && Number.isFinite(requestedDistance)
+        ? Math.max(0, Math.min(type === "retreat" ? 140 : 105, requestedDistance))
+        : (type === "run" ? 140 : type === "approach" || type === "retreat" ? 105 : 85);
+      const travel = distance * direction;
       add(travelBones, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
     }
     // Head counter-motion reduces mechanical torso bob and keeps the gaze readable.
@@ -318,5 +322,5 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
 
   if (!timelines.length) return null;
   const slug = normalize(title).replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/gu, "").slice(0, 24) || "scene";
-  return { type, name: slug + "_auto_" + type, duration, timelines, ...(["approach", "retreat"].includes(type) ? { travelDirection: Math.sign(options.travelDirection ?? 1) || 1 } : {}) };
+  return { type, name: slug + "_auto_" + type, duration, timelines, ...(["approach", "retreat"].includes(type) ? { travelDirection: Math.sign(options.travelDirection ?? 1) || 1, travelDistance: Number.isFinite(Number(options.travelDistance)) ? Math.max(0, Math.min(type === "retreat" ? 140 : 105, Number(options.travelDistance))) : (type === "retreat" ? 105 : 105) } : {}) };
 }
