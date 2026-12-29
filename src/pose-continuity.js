@@ -90,10 +90,17 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     tracks.get(beat.characterId).push(beat);
   }
   const checks = [];
+  const overlappingPairsSkipped = [];
   for (const track of tracks.values()) {
     track.sort((a, b) => a.start - b.start || a.end - b.end);
     for (let index = 1; index < track.length; index += 1) {
     const previousBeat = track[index - 1], nextBeat = track[index];
+    // Overlapping clips are concurrent layers, not a sequential handoff.
+    // Comparing their endpoints creates false discontinuities and unsafe handoff clips.
+    if (nextBeat.start < previousBeat.end - 1e-9) {
+      overlappingPairsSkipped.push({ characterId: previousBeat.characterId, fromBeatId: previousBeat.id, toBeatId: nextBeat.id });
+      continue;
+    }
     const previous = byBeat.get(previousBeat.id), next = byBeat.get(nextBeat.id);
     if (!previous || !next) continue;
     // OpenBone inspect_pose currently evaluates animations as looping; sample just before the exact duration
@@ -124,6 +131,8 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
   return {
     status: "measured",
     checkedTransitions: checks.length,
+    overlappingPairsSkipped: overlappingPairsSkipped.length,
+    skippedOverlaps: overlappingPairsSkipped,
     continuousTransitions: checks.filter(item => item.continuous).length,
     discontinuousTransitions: checks.filter(item => !item.continuous).length,
     checks
