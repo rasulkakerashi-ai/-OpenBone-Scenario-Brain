@@ -494,7 +494,7 @@ export async function createProceduralCharacter(client, options = {}) {
     out: walkPreviewPath, transparent: false
   }, "exporting the native Walk animation preview");
   return {
-    name, designSpec: spec, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
+    name, designSpec: spec, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],

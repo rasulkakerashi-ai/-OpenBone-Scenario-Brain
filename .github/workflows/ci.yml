@@ -105,12 +105,15 @@ jobs:
             openbone-character-adventure-preview.png
             openbone-character-formal-preview.png
             openbone-character-walk-preview.gif
+            openbone-sparse-additive-gesture.gif
+            openbone-scenario-walk-talk-overlay.gif
             openbone-character-happy-expression.png
             openbone-character-sad-expression.png
             openbone-character-surprised-expression.png
             openbone-character-angry-expression.png
             openbone-character-custom-design-preview.png
             openbone-character-mira-preview.png
+            openbone-sparse-additive-gesture.gif
             openbone-character-arin.obone
             openbone-character-mira.obone
             openbone-two-character-story.mp4
@@ -152,6 +155,17 @@ jobs:
           path: |
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
+            openbone-character-creator-preview.png
+            openbone-character-adventure-preview.png
+            openbone-character-formal-preview.png
+            openbone-character-walk-preview.gif
+            openbone-sparse-additive-gesture.gif
+            openbone-scenario-walk-talk-overlay.gif
+            openbone-character-happy-expression.png
+            openbone-character-sad-expression.png
+            openbone-character-surprised-expression.png
+            openbone-character-angry-expression.png
+            openbone-character-custom-design-preview.png
             openbone-overlap-preview.gif
             openbone-60s-story.mp4
             openbone-60s-story-manifest.json

@@ -9,6 +9,8 @@ import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 import { createProceduralCharacter } from "../src/character-creator.js";
+import { planSparseAdditiveOverlay } from "../src/sparse-overlay.js";
+import { applySparseAdditiveOverlay } from "../src/sparse-overlay-native.js";
 import { characterSpecToOptions } from "../src/character-spec.js";
 
 
@@ -97,6 +99,7 @@ const creatorSadPath = join(directory, "native-created-hero-sad-expression.png")
 const creatorSurprisedPath = join(directory, "native-created-hero-surprised-expression.png");
 const creatorAngryPath = join(directory, "native-created-hero-angry-expression.png");
 const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
+const sparseOverlayPath = join(directory, "native-created-hero-sparse-overlay.gif");
 const customCharacterPath = join(directory, "native-created-elder-sage.obone");
 const customCharacterPreviewPath = join(directory, "native-created-elder-sage-preview.png");
 const friendCharacterPath = join(directory, "native-created-mira.obone");
@@ -153,13 +156,104 @@ try {
     assert.ok(surprisedPreview.size > 1000, "OpenBone must export the Surprised expression preview");
     assert.ok(angryPreview.size > 1000, "OpenBone must export the Angry expression preview");
     assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
+
+    // End-to-end scenario acceptance: the compiler must schedule a sparse
+    // dialogue overlay on the additive track while Walk continues on locomotion.
+    const scenarioOverlayProjectPath = join(directory, "scenario-walk-talk-overlay.obone");
+    const scenarioOverlayPreviewPath = join(directory, "scenario-walk-talk-overlay.gif");
+    await copyFile(creatorProjectPath, scenarioOverlayProjectPath);
+    const walkTalkPlan = compileScenario(parseScenario([
+      "Character: hero | Hero",
+      "Scene: Garden",
+      "Action: hero | walks to the gate | 2 | 0",
+      "Dialogue: hero | Hello there | 2 | 1"
+    ].join("\n")));
+    const scenarioOverlayResult = await buildSequenceWithClient(creatorClient, scenarioOverlayProjectPath, walkTalkPlan, {
+      previewPath: scenarioOverlayPreviewPath
+    });
+    const scenarioOverlayReport = scenarioOverlayResult.sparseAdditiveOverlays.find(item => item.beatId === "scene-1-beat-2");
+    assert.equal(scenarioOverlayReport?.status, "applied", "scenario compiler must apply a native sparse overlay for overlapping dialogue");
+    assert.equal(scenarioOverlayReport.blend, "add");
+    assert.ok(scenarioOverlayReport.tracks >= 1, "dialogue overlay must contain sparse upper-body tracks");
+    assert.equal(scenarioOverlayReport.bones.includes(created.boneIds.root), false, "dialogue overlay must not animate the locomotion root");
+    const scenarioMachines = JSON.parse(toolText(await creatorClient.callTool({
+      name: "get_document",
+      arguments: { section: "stateMachines" }
+    })));
+    const scenarioMachine = scenarioMachines.find(item => item.name === scenarioOverlayResult.stateMachine);
+    assert.ok(scenarioMachine, "OpenBone must persist the scenario state machine");
+    const additiveLayer = scenarioMachine.layers.find(layer => layer.name === "hero_dialogue_add");
+    assert.ok(additiveLayer, "dialogue gesture must be attached to the dedicated native dialogue layer");
+    const machineStates = [
+      ...(scenarioMachine.states ?? []),
+      ...scenarioMachine.layers.flatMap(layer => layer.states ?? [])
+    ];
+    const neutralState = machineStates.find(state => state.name === "neutral_scene_1_beat_2");
+    assert.ok(neutralState, "the state machine must contain a neutral state after the dialogue gesture");
+    const overlayState = additiveLayer.states.find(state =>
+      state.name === "beat_hero_dialogue_add_001" &&
+      state.onComplete === neutralState.id
+    );
+    assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive dialogue layer and hand off to neutral");
+    assert.ok(overlayState.animation, "the additive dialogue state must reference a persisted OpenBone animation id");
+    assert.notEqual(overlayState.animation, scenarioOverlayReport.animation,
+      "the state stores OpenBone's persisted animation id, not the requested animation name");
+    assert.ok(scenarioOverlayResult.duration >= walkTalkPlan.duration + 0.1,
+      "the rendered preview must include the short neutralization tail");
+    const scenarioOverlayFile = await stat(scenarioOverlayPreviewPath);
+    assert.ok(scenarioOverlayFile.size > 1000, "OpenBone must render the compiler-generated walk-plus-dialogue preview");
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(scenarioOverlayPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-scenario-walk-talk-overlay.gif"));
+    }
+
+    // Real OpenBone additive overlay: locomotion stays on the base layer.
+    const machine = await creatorClient.callTool({ name: "create_state_machine", arguments: { name: "Walk plus sparse gesture", layerName: "locomotion" } });
+    assert.notEqual(machine?.isError, true, "OpenBone must create the native state machine");
+    const machineData = JSON.parse(toolText(machine));
+    const machineId = machineData.id ?? "Walk plus sparse gesture";
+    const baseState = await creatorClient.callTool({ name: "add_state", arguments: {
+      stateMachine: machineId, name: "walk_base", type: "animation", animation: "Walk", loop: true, entry: true
+    } });
+    assert.notEqual(baseState?.isError, true, "OpenBone must attach Walk as the base state");
+    const overlayPlan = planSparseAdditiveOverlay({
+      motion: {
+        type: "wave-and-look",
+        duration: 1.4,
+        timelines: [
+          { boneId: created.boneIds["right-upper-arm"], property: "rotation", keys: [
+            { time: 0, value: 0 }, { time: 0.35, value: -34 }, { time: 0.7, value: -48 }, { time: 1.05, value: -30 }, { time: 1.4, value: 0 }
+          ] },
+          { boneId: created.boneIds.head, property: "rotation", keys: [
+            { time: 0, value: 0 }, { time: 0.7, value: 8 }, { time: 1.4, value: 0 }
+          ] }
+        ]
+      },
+      bones: [
+        { id: created.boneIds["right-upper-arm"], name: "right-upper-arm", rotation: 0 },
+        { id: created.boneIds.head, name: "head", rotation: 0 }
+      ]
+    });
+    assert.equal(overlayPlan.status, "planned", "sparse gesture planner must produce a valid overlay");
+    const appliedOverlay = await applySparseAdditiveOverlay(creatorClient, {
+      stateMachine: machineId, layerName: "gesture_overlay", animationName: "wave_and_look_overlay", plan: overlayPlan
+    });
+    assert.equal(appliedOverlay.status, "applied", "OpenBone must accept the sparse additive gesture");
+    assert.equal(appliedOverlay.tracks, 2, "gesture should touch only arm and head");
+    const overlayValidation = await creatorClient.callTool({ name: "validate", arguments: { hints: true } });
+    assert.notEqual(overlayValidation?.isError, true, "OpenBone must validate the additive state machine");
+    const overlayExport = await creatorClient.callTool({ name: "export_file", arguments: {
+      format: "gif", stateMachine: machineId, duration: 3, fps: 12, out: sparseOverlayPath, transparent: false
+    } });
+    assert.notEqual(overlayExport?.isError, true, "OpenBone must render the locomotion-plus-gesture state machine");
+    const sparseOverlayPreview = await stat(sparseOverlayPath);
+    assert.ok(sparseOverlayPreview.size > 1000, "native additive gesture GIF must be created");
     characterCreatorSummary = {
       status: "passed", bones: created.bones, constraints: created.constraints,
       skins: created.skins, animations: created.animations, stats: created.stats,
       projectBytes: characterFile.size, previewBytes: characterPreview.size,
       adventureBytes: adventurePreview.size, formalBytes: formalPreview.size,
       expressionPreviewBytes: { Happy: happyPreview.size, Sad: sadPreview.size, Surprised: surprisedPreview.size, Angry: angryPreview.size },
-      skinSets: created.skinSets, walkGifBytes: walkPreview.size
+      skinSets: created.skinSets, walkGifBytes: walkPreview.size, sparseOverlay: { status: appliedOverlay.status, tracks: appliedOverlay.tracks, previewBytes: sparseOverlayPreview.size }
     };
     const elderSpec = {
       name: "Elder Sage",
@@ -231,6 +325,7 @@ try {
         copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
+        copyFile(sparseOverlayPath, join(process.env.GITHUB_WORKSPACE, "openbone-sparse-additive-gesture.gif")),
         copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png")),
         copyFile(friendCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-mira-preview.png")),
         copyFile(creatorProjectPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-arin.obone")),
