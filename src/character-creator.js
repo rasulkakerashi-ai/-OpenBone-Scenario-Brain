@@ -53,6 +53,7 @@ export async function createProceduralCharacter(client, options = {}) {
   };
 
   const bones = {};
+  const slots = {};
   async function bone(key, parent, x, y, length, rotation = 0) {
     const result = await invoke(client, "add_bone", {
       name: key, parent, x, y, length, rotation
@@ -63,6 +64,7 @@ export async function createProceduralCharacter(client, options = {}) {
   async function part(key, boneId, shape, geometry, fill, stroke = palette.outline, strokeWidth = 3) {
     const slot = await invoke(client, "add_slot", { name: key, bone: boneId }, `adding slot ${key}`);
     const slotId = slot.id ?? slot.slot?.id ?? key;
+    slots[key] = slotId;
     await invoke(client, "add_shape", {
       slot: slotId, name: key, shape, ...geometry, fill, stroke, strokeWidth
     }, `drawing ${key}`);
@@ -75,6 +77,11 @@ export async function createProceduralCharacter(client, options = {}) {
     const thigh = await bone(`${side}-thigh`, root, sign * 13, -4, 39, 0);
     const shin = await bone(`${side}-shin`, thigh, 0, -39, 35, 0);
     const foot = await bone(`${side}-foot`, shin, 0, -35, 18, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, sign * 13, -78, 0, 0);
+    await invoke(client, "add_ik_constraint", {
+      name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
+      mix: 1, bendPositive: side === "right", softness: 4, stretch: false
+    }, `adding ${side} leg inverse kinematics`);
     await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, palette.trousers);
     await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, palette.trousers);
     await part(`${side}-shoe`, foot, "ellipse", { x: 7, y: -2, width: 30, height: 15 }, palette.shoes);
@@ -141,6 +148,36 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `adding dialogue mouth shape ${shapeName}`);
   }
 
+  // Outfit skins are native OpenBone alternatives. Reuse the same slot and
+  // attachment names so changing a skin swaps art without changing the rig.
+  const outfitSkins = [];
+  const outfitVariants = [
+    { name: "Adventure", shirt: "#a65b35", trousers: "#596b3c", shoes: "#493329", accent: "#e6b84d" },
+    { name: "Formal", shirt: "#263b59", trousers: "#202b3b", shoes: "#17191f", accent: "#c7a86b" }
+  ];
+  for (const outfit of outfitVariants) {
+    await invoke(client, "add_skin", { name: outfit.name }, `creating the ${outfit.name} outfit skin`);
+    const variants = [
+      ["shirt-body", "rect", { x: 0, y: 34, width: 53, height: 72, radius: 13 }, outfit.shirt],
+      ["left-sleeve", "ellipse", { x: 0, y: -14, width: 20, height: 39 }, outfit.shirt],
+      ["right-sleeve", "ellipse", { x: 0, y: -14, width: 20, height: 39 }, outfit.shirt],
+      ["left-trouser", "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, outfit.trousers],
+      ["right-trouser", "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, outfit.trousers],
+      ["left-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
+      ["right-shin-piece", "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, outfit.trousers],
+      ["left-shoe", "ellipse", { x: 7, y: -2, width: 30, height: 15 }, outfit.shoes],
+      ["right-shoe", "ellipse", { x: 7, y: -2, width: 30, height: 15 }, outfit.shoes],
+      ["shirt-badge", "ellipse", { x: 0, y: 46, width: 15, height: 15 }, outfit.accent]
+    ];
+    for (const [slotName, shape, geometry, fill] of variants) {
+      await invoke(client, "add_shape", {
+        slot: slots[slotName], skin: outfit.name, name: slotName,
+        shape, ...geometry, fill, stroke: palette.outline, strokeWidth: 2
+      }, `adding ${outfit.name} variant for ${slotName}`);
+    }
+    outfitSkins.push(outfit.name);
+  }
+
   // Native reusable acting clips. The scenario compiler can still generate
   // beat-specific motion, while these named clips provide clean editable bases.
   async function animation(name, duration, tracks) {
@@ -195,6 +232,7 @@ export async function createProceduralCharacter(client, options = {}) {
   ]);
 
   const validation = await invoke(client, "validate", { hints: true }, "validating the generated character");
+  const stats = await invoke(client, "get_stats", {}, "measuring generated character complexity");
   const render = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
   if (render?.isError) toolText(render);
   const previewPath = options.preview ?? output.replace(/\.obone$/iu, "-preview.png");
@@ -203,7 +241,8 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "exporting the character preview");
   return {
     name, project: output, preview: exported.path ?? previewPath,
-    bones: Object.keys(bones).length, animations: ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
-    validation, exported
+    bones: Object.keys(bones).length, constraints: 2, skins: ["default", ...outfitSkins],
+    animations: ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
+    validation, stats, exported
   };
 }
