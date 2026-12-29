@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { createRingLogger } from "./diagnostics.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const WEB = join(ROOT, "web", "public");
@@ -13,6 +14,8 @@ const UPLOADS = join(WORK, "imports");
 const OUTPUTS = join(WORK, "outputs");
 const PORT = Number(process.env.SCENARIO_BRAIN_PORT || 4173);
 const HOST = "127.0.0.1";
+const logs = createRingLogger(300);
+function log(level, message, details = {}) { const entry = logs.add(level, message, details); console.log(JSON.stringify(entry)); }
 const MAX_JSON = 2 * 1024 * 1024;
 const MAX_UPLOAD = 150 * 1024 * 1024;
 const MIME = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".gif":"image/gif", ".mp4":"video/mp4", ".webm":"video/webm", ".json":"application/json; charset=utf-8" };
@@ -60,6 +63,7 @@ async function ensureFile(path) {
   return path;
 }
 async function handleApi(req,res,url) {
+  if(req.method==="GET" && url.pathname==="/api/logs") return json(res,200,{logs:logs.list(Number(url.searchParams.get("since")||0))});
   if(req.method==="GET" && url.pathname==="/api/files") {
     const entries=[];
     for (const folder of [UPLOADS,OUTPUTS]) {
@@ -75,7 +79,7 @@ async function handleApi(req,res,url) {
     let ollama=false;
     try { const response=await fetch("http://127.0.0.1:11434/api/tags",{signal:AbortSignal.timeout(900)}); ollama=response.ok; } catch {}
     const ffmpeg=spawnSync("ffmpeg",["-version"],{stdio:"ignore",windowsHide:true}).status===0;
-    return json(res,200,{ok:true,node:process.version,ollama,ffmpeg,workspace:".scenario-brain-workspace",host:HOST,port:PORT});
+    return json(res,200,{ok:true,node:process.version,ollama,ffmpeg,openbone:"available-on-demand",workspace:".scenario-brain-workspace",host:HOST,port:PORT});
   }
   if(req.method==="POST" && url.pathname==="/api/upload") {
     const name=decodeURIComponent(url.searchParams.get("name")||"upload.obone");
@@ -147,8 +151,15 @@ async function handleApi(req,res,url) {
 }
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,"http://127.0.0.1");
+  const started=Date.now();
+  const requestId=randomUUID().slice(0,8);
   try {
-    if(url.pathname.startsWith("/api/")) return await handleApi(req,res,url);
+    if(url.pathname.startsWith("/api/")) {
+      log("info", "API request started", {requestId,method:req.method,path:url.pathname});
+      await handleApi(req,res,url);
+      log("success", "API request completed", {requestId,method:req.method,path:url.pathname,durationMs:Date.now()-started});
+      return;
+    }
     if(url.pathname.startsWith("/workspace/") && (req.method==="GET" || req.method==="HEAD")) {
       const relative=decodeURIComponent(url.pathname.slice("/workspace/".length));
       const target=safeWorkspacePath(relative);
@@ -164,8 +175,9 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{"content-type":MIME[extname(target).toLowerCase()]||"application/octet-stream","cache-control":"no-cache"});
     return req.method==="HEAD"?res.end():res.end(data);
   } catch(error) {
+    log("error", error.message||"Request failed.", {requestId,method:req.method,path:url.pathname,durationMs:Date.now()-started});
     if(!res.headersSent) return json(res,400,{error:error.message||"Request failed."});
     res.destroy();
   }
 });
-server.listen(PORT,HOST,()=>console.log("Scenario Brain Studio: http://"+HOST+":"+PORT));
+server.listen(PORT,HOST,()=>log("success","Studio server listening",{url:"http://"+HOST+":"+PORT,node:process.version}));
