@@ -132,8 +132,9 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   if (joined.error || joined.status !== 0) {
     joined = spawnSync(ffmpeg, [
       "-y", "-f", "concat", "-safe", "0", "-i", concatList,
+      "-map", "0:v:0", "-map", "0:a?",
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-      "-pix_fmt", "yuv420p", "-an", finalVideo
+      "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", finalVideo
     ], { cwd: outputDir, encoding: "utf8", windowsHide: true });
     joinMode = "re-encoded";
   }
