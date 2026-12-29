@@ -117,6 +117,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       gifBytes: gifInfo.size,
       mp4: basename(videoPath),
       mp4Bytes: mp4Info.size,
+      facialActing: result.facialActing ?? [],
       rootMotionRebase: result.rootMotionRebase
     });
   }
@@ -156,6 +157,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
       status: options.characterProjects ? "measured-and-carried" : "single-project-fixed-stage",
       checks: crossSegmentRootChecks
     },
+    facialActing: rendered.flatMap(item => item.facialActing),
     segments: rendered.map(({ rootMotionRebase, ...item }) => item),
     finalVideo: basename(finalVideo),
     finalVideoBytes: finalInfo.size

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
+import { planNativeFacialActingPass } from "./facial-acting.js";
 import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
@@ -264,6 +265,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   }
   let mutationCount = 0;
   const generatedMotions = [];
+    const facialActing = [];
   const generationFailures = [];
   const generatedByType = new Map();
   const generatedMapping = { ...(options.mapping ?? {}) };
@@ -339,6 +341,17 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
             replace: true
           });
           mutationCount += 1;
+        }
+        const facialTasks = planNativeFacialActingPass(
+          beat, characterRigs?.[beat.characterId]?.facialSlots, motion.duration
+        );
+        for (const task of facialTasks) {
+          await call(client, task.tool, { animation: motion.name, ...task.arguments });
+          mutationCount += 1;
+          facialActing.push({
+            beatId: beat.id, characterId: beat.characterId,
+            animation: motion.name, expression: task.expression, status: "applied"
+          });
         }
         generatedByType.set(motionKey, motion.name);
         generatedMapping[beat.id] = motion.name;
@@ -707,6 +720,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
+      facialActing,
       nativeQuality,
       dialogueLipSync,
       dialogueAudioTracks,

@@ -92,6 +92,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
 
     const before = parseJson(await call(client, "get_document", { section: "skeleton" }), "stage skeleton before character import");
     const beforeIds = new Set((before.bones ?? []).map(bone => bone.id));
+    const beforeSlotIds = new Set((before.slots ?? []).map(slot => slot.id));
     const animationNames = source.animations.map(animation => animation.name).filter(Boolean);
     const report = parseJson(await call(client, "import_data", {
       document: projectPath,
@@ -102,7 +103,9 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     onMutation();
 
     const after = parseJson(await call(client, "get_document", { section: "skeleton" }), "stage skeleton after character import");
-    const added = (after.bones ?? []).filter(bone => !beforeIds.has(bone.id));
+    const afterDocument = parseJson(await call(client, "get_document", { section: "all" }), "stage document after character import");
+    const afterSkeleton = afterDocument.skeleton ?? afterDocument;
+    const added = (afterSkeleton.bones ?? after.bones ?? []).filter(bone => !beforeIds.has(bone.id));
     const roots = added.filter(bone => bone.parent === stageRootId);
     if (roots.length !== 1) {
       throw new Error(`OpenBone imported "${character.id}" but its rig root could not be identified unambiguously (found ${roots.length}).`);
@@ -113,7 +116,23 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     await call(client, "update_bone", { bone: root.id, x });
     onMutation();
 
-    const rigBones = descendantsOf(after.bones ?? [], root.id);
+    const rigBones = descendantsOf(afterSkeleton.bones ?? after.bones ?? [], root.id);
+    const rigBoneIds = new Set([root.id, ...rigBones.map(bone => bone.id)]);
+    const addedSlots = (afterSkeleton.slots ?? []).filter(slot => rigBoneIds.has(slot.bone));
+    const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
+    const facialSlots = {};
+    for (const sourceSlot of source.skeleton.slots ?? []) {
+      const sourceBoneName = (source.skeleton.bones ?? []).find(bone => bone.id === sourceSlot.bone)?.name;
+      const importedBone = [root, ...rigBones].find(bone => bone.name === sourceBoneName);
+      const importedSlot = addedSlots.find(slot => slot.name === sourceSlot.name && (!importedBone || slot.bone === importedBone.id)) ??
+        addedSlots.find(slot => /mouth/iu.test(String(slot.name ?? "")) && (!importedBone || slot.bone === importedBone.id));
+      const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
+      if (/mouth/iu.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
+        if (attachments.length && importedSlot?.id) {
+          facialSlots.mouth = { id: importedSlot.id, name: importedSlot.name, attachments };
+        }
+      }
+    }
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
     const gazeTargetId = stageBlocking.gazeTargets?.[character.id] ??
       stageBlocking.focusPair.find(id => id !== character.id && stageBlocking.focusPair.includes(character.id));
@@ -126,6 +145,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       x,
       gazeTargetId: gazeTargetId ?? null,
       gazeDirection,
+      facialSlots,
       bones: rigBones,
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []

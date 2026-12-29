@@ -599,6 +599,10 @@ try {
       maxSegmentBeats: 12
     });
     assert.equal(demoResult.status, "segmented-video-rendered");
+    assert.ok(demoResult.facialActing.some(item => item.expression === "mouth_round" && item.status === "applied"),
+      "the surprised listener should receive a native mouth-expression timeline");
+    assert.ok(demoResult.facialActing.some(item => item.expression === "mouth_wide" && item.status === "applied"),
+      "the agreeing listener should receive a native mouth-expression timeline");
     assert.ok(demoResult.segmentCount >= 2, "the acceptance video should exercise segment rendering");
     assert.ok(demoResult.rootContinuity.checks.every(item => item.startError <= 0.15), "both native character rigs must preserve root positions between segments");
     const demoVideo = await stat(demoResult.finalVideoPath);
