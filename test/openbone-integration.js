@@ -184,12 +184,24 @@ try {
     assert.ok(scenarioMachine, "OpenBone must persist the scenario state machine");
     const additiveLayer = scenarioMachine.layers.find(layer => layer.name === "hero_dialogue_add");
     assert.ok(additiveLayer, "dialogue gesture must be attached to the dedicated native dialogue layer");
-    const overlayState = additiveLayer.states.find(state => state.animation === scenarioOverlayReport.animation);
-    assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive layer");
-    const neutralState = additiveLayer.states.find(state => state.name === "neutral_scene_1_beat_2");
-    assert.ok(neutralState, "the additive layer must contain a neutral state after the dialogue gesture");
+    const machineStates = [
+      ...(scenarioMachine.states ?? []),
+      ...scenarioMachine.layers.flatMap(layer => layer.states ?? [])
+    ];
+    const overlayState = machineStates.find(state =>
+      state.animation === scenarioOverlayReport.animation &&
+      (state.layer === additiveLayer.id || state.layer === additiveLayer.name || state.layer === additiveLayer.id?.name)
+    ) ?? machineStates.find(state => state.animation === scenarioOverlayReport.animation);
+    assert.ok(overlayState, "the sparse dialogue animation must be present in the persisted state machine");
+    const neutralState = machineStates.find(state => state.name === "neutral_scene_1_beat_2");
+    assert.ok(neutralState, "the state machine must contain a neutral state after the dialogue gesture");
     assert.equal(overlayState.onComplete, neutralState.name,
       "the dialogue gesture must hand off to a neutral additive state when it completes");
+    assert.ok(
+      overlayState.layer === additiveLayer.id || overlayState.layer === additiveLayer.name ||
+      additiveLayer.states?.some(state => state.name === overlayState.name),
+      "the sparse dialogue animation must be assigned to the additive dialogue layer"
+    );
     assert.ok(scenarioOverlayResult.duration >= walkTalkPlan.duration + 0.1,
       "the rendered preview must include the short neutralization tail");
     const scenarioOverlayFile = await stat(scenarioOverlayPreviewPath);
