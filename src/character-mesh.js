@@ -1,18 +1,15 @@
 import { access, copyFile, mkdir, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { toolText } from "./openbone-client.js";
 
-function textOf(result) {
-  if (result?.isError) throw new Error((result.content ?? []).filter(x => x.type === "text").map(x => x.text).join("\n") || "OpenBone MCP call failed.");
-  return (result?.content ?? []).filter(x => x.type === "text").map(x => x.text).join("\n");
-}
 async function call(client, name, args) {
-  const raw = textOf(await client.callTool({ name, arguments: args }));
+  const raw = toolText(await client.callTool({ name, arguments: args }));
   try { return JSON.parse(raw); } catch {
-    if (/^no issues found\.?$/iu.test(raw.trim()) || /^validation (passed|successful)\.?$/iu.test(raw.trim())) return { issues: [] };
-    const saved = raw.trim().match(/^Saved\s+(.+?)\s+\(([\d.]+)\s*(B|KB|MB)\)/iu);
-    if (saved) return { path: saved[1] };
-    throw new Error("OpenBone returned an unreadable response from " + name + ": " + raw.slice(0, 200));
+    if (/^no issues found\\.?$/iu.test(raw.trim()) || /^validation (passed|successful)\\.?$/iu.test(raw.trim())) return { issues: [], message: raw.trim() };
+    const saved = raw.trim().match(/^Saved\\s+(.+?)\\s+\\(([\\d.]+)\\s*(B|KB|MB)\\)(?:\\s+.*)?$/iu);
+    if (saved) return { path: saved[1], size: Number(saved[2]), unit: saved[3], message: raw.trim() };
+    throw new Error("OpenBone returned an unreadable response from " + name + ": " + raw.slice(0, 240));
   }
 }
 
