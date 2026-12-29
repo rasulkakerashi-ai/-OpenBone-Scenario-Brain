@@ -1,0 +1,146 @@
+import { createServer } from "node:http";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { basename, extname, join, resolve, sep } from "node:path";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const WEB = join(ROOT, "web", "public");
+const WORK = join(ROOT, ".scenario-brain-workspace");
+const UPLOADS = join(WORK, "imports");
+const OUTPUTS = join(WORK, "outputs");
+const PORT = Number(process.env.SCENARIO_BRAIN_PORT || 4173);
+const HOST = "127.0.0.1";
+const MAX_JSON = 2 * 1024 * 1024;
+const MAX_UPLOAD = 150 * 1024 * 1024;
+const MIME = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".gif":"image/gif", ".mp4":"video/mp4", ".webm":"video/webm", ".json":"application/json; charset=utf-8" };
+
+await Promise.all([mkdir(UPLOADS,{recursive:true}),mkdir(OUTPUTS,{recursive:true})]);
+
+function json(res, status, value) {
+  const body=JSON.stringify(value);
+  res.writeHead(status,{"content-type":"application/json; charset=utf-8","content-length":Buffer.byteLength(body),"cache-control":"no-store"});
+  res.end(body);
+}
+function safeWorkspacePath(value) {
+  if(typeof value!=="string" || !value.trim()) throw new Error("A workspace file is required.");
+  const target=resolve(WORK,value);
+  if(target!==WORK && !target.startsWith(WORK+sep)) throw new Error("File path must stay inside the Scenario Brain workspace.");
+  return target;
+}
+async function bodyJson(req) {
+  let data="";
+  for await (const chunk of req) { data+=chunk; if(Buffer.byteLength(data)>MAX_JSON) throw new Error("Request is too large."); }
+  try { return JSON.parse(data||"{}"); } catch { throw new Error("Invalid JSON request."); }
+}
+function runCli(args, timeout=15*60*1000) {
+  return new Promise((resolvePromise,reject)=>{
+    const child=spawn(process.execPath,["src/cli.js",...args],{cwd:ROOT,windowsHide:true,env:process.env});
+    let stdout="",stderr="",settled=false;
+    const timer=setTimeout(()=>{child.kill("SIGTERM");finish(new Error("The operation timed out. Check OpenBone and Ollama, then try again."));},timeout);
+    const finish=(error,result)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolvePromise(result);};
+    child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>2_000_000)stdout=stdout.slice(-2_000_000);});
+    child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);});
+    child.on("error",error=>finish(error));
+    child.on("close",code=>finish(code===0?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code}));
+  });
+}
+function safeId(value) { return String(value||"character").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"character"; }
+async function saveScenario(text) {
+  if(typeof text!=="string" || !text.trim()) throw new Error("Write a scenario first.");
+  const path=join(WORK,"scenario-"+randomUUID()+".txt");
+  await writeFile(path,text,"utf8");
+  return path;
+}
+async function ensureFile(path) {
+  const info=await stat(path);
+  if(!info.isFile()) throw new Error("Selected workspace item is not a file.");
+  return path;
+}
+async function handleApi(req,res,url) {
+  if(req.method==="GET" && url.pathname==="/api/status") {
+    let ollama=false;
+    try { const response=await fetch("http://127.0.0.1:11434/api/tags",{signal:AbortSignal.timeout(900)}); ollama=response.ok; } catch {}
+    const ffmpeg=spawnSync("ffmpeg",["-version"],{stdio:"ignore",windowsHide:true}).status===0;
+    return json(res,200,{ok:true,node:process.version,ollama,ffmpeg,workspace:".scenario-brain-workspace",host:HOST,port:PORT});
+  }
+  if(req.method==="POST" && url.pathname==="/api/upload") {
+    const name=decodeURIComponent(url.searchParams.get("name")||"upload.obone");
+    const extension=extname(name).toLowerCase();
+    if(![".obone",".txt",".json",".wav",".mp3",".ogg",".png",".jpg",".jpeg",".webp"].includes(extension)) return json(res,415,{error:"This file type is not supported."});
+    const safeName=basename(name).replace(/[^a-zA-Z0-9._-]/g,"-").slice(0,100)||"upload"+extension;
+    const target=join(UPLOADS,Date.now()+"-"+randomUUID().slice(0,8)+"-"+safeName);
+    let size=0; const chunks=[];
+    for await(const chunk of req){size+=chunk.length;if(size>MAX_UPLOAD)return json(res,413,{error:"File exceeds the 150 MB upload limit."});chunks.push(chunk);}
+    if(!size)return json(res,400,{error:"The uploaded file is empty."});
+    await writeFile(target,Buffer.concat(chunks));
+    return json(res,200,{ok:true,path:target.slice(WORK.length+1).split(sep).join("/"),name:safeName,size});
+  }
+  const input=await bodyJson(req);
+  if(req.method==="POST" && url.pathname==="/api/character") {
+    const prompt=String(input.prompt||"").trim(), name=String(input.name||"").trim();
+    if(!prompt && !name) throw new Error("Enter a character description or name.");
+    const id=safeId(name||prompt.slice(0,35));
+    const output=join(OUTPUTS,id+"-"+Date.now()+".obone");
+    const args=["character","create","--out",output];
+    if(prompt)args.push("--prompt",prompt,"--model",String(input.model||"qwen2.5:3b"));
+    else args.push("--name",name);
+    const result=await runCli(args);
+    return json(res,200,{ok:true,output:output.slice(WORK.length+1).split(sep).join("/"),log:result.stdout});
+  }
+  if(req.method==="POST" && url.pathname==="/api/plan") {
+    const scenario=await saveScenario(input.scenario);
+    const out=join(OUTPUTS,basename(scenario,".txt")+".plan.json");
+    const args=input.ai?["interpret",scenario,"--out",out,"--model",String(input.model||"qwen2.5:3b")]:[scenario,"--out",out];
+    const result=await runCli(args);
+    const plan=JSON.parse(await readFile(out,"utf8"));
+    return json(res,200,{ok:true,plan,output:out.slice(WORK.length+1).split(sep).join("/"),log:result.stdout});
+  }
+  if(req.method==="POST" && url.pathname==="/api/inspect") {
+    const project=await ensureFile(safeWorkspacePath(input.project));
+    const result=await runCli(["inspect",project]);
+    return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
+  }
+  if(req.method==="POST" && url.pathname==="/api/rig") {
+    const project=await ensureFile(safeWorkspacePath(input.project));
+    const args=["character","rig","--project",project];
+    if(input.dryRun)args.push("--dry-run");
+    const result=await runCli(args);
+    return json(res,200,{ok:true,result:JSON.parse(result.stdout)});
+  }
+  if(req.method==="POST" && (url.pathname==="/api/prepare" || url.pathname==="/api/build")) {
+    const project=await ensureFile(safeWorkspacePath(input.project));
+    const scenario=await saveScenario(input.scenario);
+    const mode=url.pathname.endsWith("prepare")?"prepare":"build";
+    const args=[mode,scenario,"--project",project];
+    if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
+    if(input.autoCharacters)args.push("--auto-characters");
+    if(input.exportVideo && mode==="build")args.push("--export","mp4");
+    if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
+    const result=await runCli(args,30*60*1000);
+    let data=null;
+    const jsonLine=result.stdout.split("\n").reverse().find(line=>line.trim().startsWith("{"));
+    if(jsonLine){try{data=JSON.parse(jsonLine);}catch{}}
+    return json(res,200,{ok:true,mode,log:result.stdout,data});
+  }
+  return json(res,404,{error:"API route not found."});
+}
+const server=createServer(async(req,res)=>{
+  const url=new URL(req.url,"http://127.0.0.1");
+  try {
+    if(url.pathname.startsWith("/api/")) return await handleApi(req,res,url);
+    if(req.method!=="GET" && req.method!=="HEAD"){res.writeHead(405);return res.end("Method not allowed");}
+    const requested=url.pathname==="/"?"index.html":decodeURIComponent(url.pathname.slice(1));
+    const target=resolve(WEB,requested);
+    if(target!==WEB && !target.startsWith(WEB+sep)){res.writeHead(403);return res.end("Forbidden");}
+    const data=await readFile(target);
+    res.writeHead(200,{"content-type":MIME[extname(target).toLowerCase()]||"application/octet-stream","cache-control":"no-cache"});
+    return req.method==="HEAD"?res.end():res.end(data);
+  } catch(error) {
+    if(!res.headersSent) return json(res,400,{error:error.message||"Request failed."});
+    res.destroy();
+  }
+});
+server.listen(PORT,HOST,()=>console.log("Scenario Brain Studio: http://"+HOST+":"+PORT));
