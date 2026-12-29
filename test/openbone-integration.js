@@ -182,8 +182,8 @@ try {
     })));
     const scenarioMachine = scenarioMachines.find(item => item.name === scenarioOverlayResult.stateMachine);
     assert.ok(scenarioMachine, "OpenBone must persist the scenario state machine");
-    const additiveLayer = scenarioMachine.layers.find(layer => layer.blend === "add");
-    assert.ok(additiveLayer, "dialogue gesture must run on a native additive layer");
+    const additiveLayer = scenarioMachine.layers.find(layer => layer.name === "hero_dialogue_add");
+    assert.ok(additiveLayer, "dialogue gesture must be attached to the dedicated native dialogue layer");
     const overlayState = additiveLayer.states.find(state => state.animation === scenarioOverlayReport.animation);
     assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive layer");
     const neutralState = additiveLayer.states.find(state => state.name === "neutral_scene_1_beat_2");
