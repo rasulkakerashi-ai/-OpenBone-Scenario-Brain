@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
-import { planNativeFacialActingForMatches, planNativeFacialActingPass } from "./facial-acting.js";
+import { planNativeFacialActingForMatches } from "./facial-acting.js";
 import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
