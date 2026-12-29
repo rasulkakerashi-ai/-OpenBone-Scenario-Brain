@@ -63,6 +63,16 @@
           <label for="stage-project">فایل صحنه</label><select id="stage-project"><option value="">هنوز فایلی بارگذاری نشده</option></select>
           <label for="character-project">فایل کاراکتر (اختیاری)</label><select id="character-project"><option value="">استفاده از ریگ داخل صحنه</option></select>
           <div class="form-row"><label class="check"><input type="checkbox" id="auto-characters"> ساخت خودکار کاراکترهای سناریو</label><label class="check"><input type="checkbox" id="export-video"> خروجی MP4</label></div>
+          <details class="panel-subsection"><summary>صدای واقعی دیالوگ و هماهنگی لب‌ها (اختیاری)</summary>
+            <p class="muted">فایل‌های صوتی را ابتدا در فضای کاری بارگذاری کن. شناسهٔ بیت باید دقیقاً با شناسهٔ سناریوی کامپایل‌شده یکی باشد. برای هر شخصیت، جایگاه دهان و نام شش attachment را مطابق پروژهٔ OpenBone وارد کن.</p>
+            <label for="dialogue-audio-map">صدای دیالوگ بر اساس شناسهٔ بیت (JSON)</label>
+            <textarea id="dialogue-audio-map" rows="3" placeholder='{"scene1-dialogue1":"voices/hero.wav"}'></textarea>
+            <label for="mouth-slot-map">جایگاه دهان هر شخصیت (JSON)</label>
+            <textarea id="mouth-slot-map" rows="2" placeholder='{"hero":"Mouth"}'></textarea>
+            <label for="mouth-shape-map">نام attachmentهای دهان (JSON)</label>
+            <textarea id="mouth-shape-map" rows="4" placeholder='{"hero":{"rest":"mouth_rest","closed":"mouth_closed","small":"mouth_small","open":"mouth_open","wide":"mouth_wide","round":"mouth_round"}}'></textarea>
+            <p class="muted">هماهنگی لب بومی OpenBone برای WAV اجرا می‌شود؛ MP3/OGG/FLAC فقط روی ترک صوتی دیالوگ قرار می‌گیرند. هیچ جایگاه یا attachmentی خودکار حدس زده نمی‌شود.</p>
+          </details>
           <div class="actions"><button class="secondary" id="prepare-story">آماده‌سازی و بررسی</button><button class="primary" id="build-story">ساخت انیمیشن</button></div>
         </div>
         <div class="result panel hidden" id="story-result"></div>
