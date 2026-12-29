@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scenario-brain-${{ github.workflow }}-${{ github.ref }}
+  group: scenario-brain-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 on:
