@@ -32,7 +32,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.equal(result.skinSets.length, 8);
   assert.deepEqual(Object.keys(result.expressionPreviews), ["Happy", "Sad", "Surprised", "Angry"]);
   assert.deepEqual(result.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
-  assert.equal(calls.filter(call => call.name === "add_shape").length, 87);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 100);
   assert.equal(calls.filter(call => call.name === "add_ik_constraint").length, 2);
   assert.equal(calls.filter(call => call.name === "add_skin").length, 6);
   assert.equal(calls.filter(call => call.name === "add_skin_set").length, 8);
@@ -69,6 +69,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && call.args.id === "right-foot-target" && call.args.property === "y"));
   assert.ok(!calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && /^(left|right)-thigh$/u.test(call.args.id)), "Jump must not key IK-controlled thigh rotations");
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-collar"));
+  for (const detail of ["shirt-placket", "shirt-button-1", "shirt-button-2", "shirt-button-3", "left-shoulder-seam", "right-shoulder-seam", "shirt-hem-detail", "left-trouser-stitch", "right-trouser-stitch", "left-shin-stitch", "right-shin-stitch", "left-shoe-sole", "right-shoe-sole"]) assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === detail), `missing native costume detail: ${detail}`);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-eyebrow"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "jaw"));
   assert.deepEqual(calls.filter(call => call.name === "add_shape" && /^mouth_/.test(call.args.name) && !call.args.skin).map(call => call.args.name),
