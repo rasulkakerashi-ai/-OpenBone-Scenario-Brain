@@ -174,14 +174,14 @@ async function handleApi(req,res,url) {
     return json(res,200,{ok:true,result:report,file:{name:basename(output),path:output.slice(WORK.length+1).split(sep).join("/"),size:info.size}});
   }
   if(req.method==="POST" && url.pathname==="/api/rig") {
-    const project=await ensureFile(safeWorkspacePath(input.project));
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
     const args=["character","rig","--project",project];
     if(input.dryRun)args.push("--dry-run");
     const result=await runCli(args);
     return json(res,200,{ok:true,result:JSON.parse(result.stdout)});
   }
   if(req.method==="POST" && (url.pathname==="/api/prepare" || url.pathname==="/api/build")) {
-    const project=await ensureFile(safeWorkspacePath(input.project));
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
     const scenario=await saveScenario(input.scenario);
     const mode=url.pathname.endsWith("prepare")?"prepare":input.segmented?"render-segments":"build";
     const args=[mode,scenario,"--project",project];
