@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827"><title>Scenario Brain Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">SB</div><div><strong>Scenario Brain</strong><small>استودیوی انیمیشن تحت مرورگر</small></div></div>
+    <div class="connection"><span id="status-dot" class="dot"></span><span id="status-text">در حال بررسی موتور...</span></div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="side-label">استودیو</div>
+      <button class="nav active" data-view="home"><span>⌂</span> نمای کلی</button>
+      <button class="nav" data-view="character"><span>♙</span> ساخت کاراکتر</button>
+      <button class="nav" data-view="story"><span>▤</span> سناریو و انیمیشن</button>
+      <button class="nav" data-view="project"><span>◈</span> پروژه و ریگ</button>
+      <button class="nav" data-view="files"><span>▧</span> فایل‌ها و خروجی‌ها</button>
+      <button class="nav" data-view="console"><span>⌘</span> کنسول توسعه</button>
+      <div class="side-foot"><span class="pulse"></span> موتور OpenBone محلی</div>
+    </aside>
+    <main class="main">
+      <section class="view active" id="view-home">
+        <div class="welcome"><div><div class="eyebrow">WORKSPACE / LOCAL</div><h1>استودیوی ساخت انیمیشن</h1><p>از ایده و شخصیت تا صحنه، حرکت و خروجی ویدئویی؛ در یک محیط واحد.</p></div><div class="hero-icon">✦</div></div>
+        <div class="status-grid">
+          <article class="status-card"><small>موتور اصلی</small><strong id="engine-state">در انتظار</strong><span>OpenBone MCP</span></article>
+          <article class="status-card"><small>هوش محلی</small><strong id="ollama-state">در حال بررسی</strong><span>Ollama · qwen2.5:3b</span></article>
+          <article class="status-card"><small>خروجی ویدئو</small><strong id="ffmpeg-state">در حال بررسی</strong><span>FFmpeg</span></article>
+        </div>
+        <div class="section-head"><div><h2>شروع سریع</h2><p>یکی از کارهای اصلی را انتخاب کن.</p></div></div>
+        <div class="quick-grid">
+          <button class="quick-card" data-go="character"><span class="quick-icon violet">♙</span><strong>ساخت شخصیت</strong><small>توصیف متنی و ساخت ریگ قابل ویرایش</small></button>
+          <button class="quick-card" data-go="story"><span class="quick-icon blue">▤</span><strong>ساخت انیمیشن از سناریو</strong><small>تحلیل داستان، زمان‌بندی و اجرای حرکت</small></button>
+          <button class="quick-card" data-go="project"><span class="quick-icon amber">◈</span><strong>بازکردن پروژه</strong><small>بررسی اسکلت، کلیپ‌ها و اعتبارسنجی</small></button>
+        </div>
+        <div class="notice"><strong>حریم خصوصی و اجرا</strong><p>این استودیو به‌صورت محلی روی همین رایانه اجرا می‌شود و به‌طور پیش‌فرض فقط روی 127.0.0.1 گوش می‌دهد. فایل‌های واردشده در پوشهٔ کاری پروژه نگهداری می‌شوند.</p></div>
+      </section>
+
+      <section class="view" id="view-character">
+        <div class="page-head"><div><div class="eyebrow">CHARACTER LAB</div><h1>آزمایشگاه کاراکتر</h1><p>هیچ شخصیت آماده‌ای لازم نیست؛ خود OpenBone می‌تواند یک شخصیت قابل ویرایش از صفر بسازد.</p></div></div>
+        <div class="panel">
+          <div class="actions"><button class="primary" id="create-sample-character">ساخت شخصیت آزمایشی آماده</button><span class="hint">بدون فایل ورودی، بدون Ollama؛ ساخت مستقیم با ابزارهای بومی OpenBone</span></div>
+        </div>
+        <div class="panel">
+          <label for="character-prompt">توصیف شخصیت</label>
+          <textarea id="character-prompt" rows="4" placeholder="مثلاً: پیرمردی بلندقد با ریش سفید بلند، لباس سنتی قهوه‌ای و عصای چوبی..."></textarea>
+          <div class="form-row"><div><label for="character-model">مدل محلی</label><input id="character-model" value="qwen2.5:3b"></div><div><label for="character-name">نام خروجی (اختیاری)</label><input id="character-name" placeholder="old-sage"></div></div>
+          <div class="actions"><button class="primary" id="create-character">ساخت کاراکتر با OpenBone</button><span class="hint">نیازمند اجرای Ollama برای توصیف آزاد</span></div>
+        </div>
+        <div class="result panel hidden" id="character-result"></div>
+      </section>
+
+      <section class="view" id="view-story">
+        <div class="page-head"><div><div class="eyebrow">STORY TO MOTION</div><h1>سناریو تا انیمیشن</h1><p>متن داستان را وارد کن، طرح را ببین و در صورت آماده بودن روی صحنه اجرا کن.</p></div></div>
+        <div class="panel">
+          <label for="scenario-text">سناریو</label>
+          <textarea id="scenario-text" rows="9" placeholder="Action: hero | walks into the room | 3&#10;Dialogue: hero | Hello everyone! | 2&#10;Action: friend | waves back | 2"></textarea>
+          <div class="form-row"><label class="check"><input type="checkbox" id="scenario-ai"> تفسیر متن آزاد با Ollama</label><div><label for="scenario-model">مدل</label><input id="scenario-model" value="qwen2.5:3b"></div></div>
+          <div class="actions"><button class="primary" id="plan-scenario">تحلیل و ساخت طرح</button><button class="secondary" id="clear-scenario">پاک کردن</button></div>
+        </div>
+        <div class="panel hidden" id="plan-result"><div class="section-head"><h2>طرح سناریو و تایم‌لاین</h2><span class="pill" id="plan-meta"></span></div><div id="plan-storyboard" class="storyboard"></div><details class="raw-plan"><summary>نمایش JSON خام طرح</summary><pre id="plan-json"></pre></details></div>
+        <div class="panel">
+          <div class="section-head"><div><h2>اجرای سناریو روی صحنه</h2><p>ابتدا فایل صحنهٔ .obone را در بخش پروژه بارگذاری کن.</p></div></div>
+          <label for="stage-project">فایل صحنه</label><select id="stage-project"><option value="">هنوز فایلی بارگذاری نشده</option></select>
+          <label for="character-project">فایل کاراکتر (اختیاری)</label><select id="character-project"><option value="">استفاده از ریگ داخل صحنه</option></select>
+          <div class="form-row"><label class="check"><input type="checkbox" id="auto-characters"> ساخت خودکار کاراکترهای سناریو</label><label class="check"><input type="checkbox" id="export-video"> خروجی MP4</label><label class="check"><input type="checkbox" id="segmented-render"> رندر بخش‌بندی‌شده (خروجی MP4 نهایی)</label></div><p class="muted">رندر بخش‌بندی‌شده هر قطعه را جداگانه با OpenBone می‌سازد، تداوم موقعیت ریشهٔ شخصیت‌ها را اندازه‌گیری می‌کند و با FFmpeg به یک ویدئو وصل می‌کند. سقف هر قطعه ۲۰ ثانیه است؛ FFmpeg لازم است.</p>
+          <details class="panel-subsection"><summary>صدای واقعی دیالوگ و هماهنگی لب‌ها (اختیاری)</summary>
+            <p class="muted">فایل‌های صوتی را ابتدا در فضای کاری بارگذاری کن؛ مسیر را از ریشهٔ فضای کاری بنویس (مثلاً imports/hero.wav). شناسهٔ بیت باید دقیقاً با شناسهٔ سناریوی کامپایل‌شده یکی باشد. برای هر شخصیت، جایگاه دهان و نام شش attachment را مطابق پروژهٔ OpenBone وارد کن.</p>
+            <label for="dialogue-audio-map">صدای دیالوگ بر اساس شناسهٔ بیت (JSON)</label>
+            <textarea id="dialogue-audio-map" rows="3" placeholder='{"scene1-dialogue1":"imports/hero.wav"}'></textarea>
+            <label for="mouth-slot-map">جایگاه دهان هر شخصیت (JSON)</label>
+            <textarea id="mouth-slot-map" rows="2" placeholder='{"hero":"Mouth"}'></textarea>
+            <label for="mouth-shape-map">نام attachmentهای دهان (JSON)</label>
+            <textarea id="mouth-shape-map" rows="4" placeholder='{"hero":{"rest":"mouth_rest","closed":"mouth_closed","small":"mouth_small","open":"mouth_open","wide":"mouth_wide","round":"mouth_round"}}'></textarea>
+            <p class="muted">هماهنگی لب بومی OpenBone برای WAV اجرا می‌شود؛ MP3/OGG/FLAC فقط روی ترک صوتی دیالوگ قرار می‌گیرند. هیچ جایگاه یا attachmentی خودکار حدس زده نمی‌شود.</p>
+          </details>
+          <div class="actions"><button class="secondary" id="prepare-story">آماده‌سازی و بررسی</button><button class="primary" id="build-story">ساخت انیمیشن</button></div>
+        </div>
+        <div class="result panel hidden" id="story-result"></div>
+      </section>
+
+      <section class="view" id="view-project">
+        <div class="page-head"><div><div class="eyebrow">PROJECT INSPECTOR</div><h1>مدیریت پروژه و ریگ</h1><p>پروژهٔ OpenBone را وارد کن تا ساختار و وضعیت آن بررسی شود.</p></div></div>
+        <div class="panel">
+          <label for="project-upload">واردکردن پروژهٔ OpenBone (.obone)</label>
+          <div class="upload-row"><input type="file" id="project-upload" accept=".obone"><button class="secondary" id="upload-project">بارگذاری پروژه</button></div>
+          <label for="selected-project">پروژهٔ انتخاب‌شده</label><select id="selected-project"><option value="">ابتدا پروژه‌ای بارگذاری کن</option></select>
+          <div class="actions"><button class="primary" id="inspect-project">بررسی پروژه</button><button class="secondary" id="suggest-character-map">پیشنهاد نگاشت قطعات</button><button class="secondary" id="rig-project">AutoRig بومی</button><button class="ghost" id="rig-dry">فقط پیش‌نمایش ریگ</button></div>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>آماده‌سازی تصویر کاراکتر</h2><span class="pill">OpenBone Native</span></div>
+          <p class="muted">پس‌زمینهٔ تخت را حذف کن و حاشیه‌های شفاف و لکه‌های اضافی را با ابزار بومی OpenBone پاک کن. تصویر اصلی دست‌نخورده می‌ماند.</p>
+          <label for="character-art-source">تصویر واردشده</label><select id="character-art-source"><option value="">ابتدا یک تصویر بارگذاری کن</option></select>
+          <div class="form-row"><label class="check"><input type="checkbox" id="character-key-color"> حذف پس‌زمینهٔ سبز (#00ff00)</label><label class="check"><input type="checkbox" id="character-trim" checked> برش حاشیهٔ شفاف</label><label class="check"><input type="checkbox" id="character-keep-largest"> حذف لکه‌های پراکنده</label></div>
+          <div class="actions"><button class="secondary" id="prepare-character-art">آماده‌سازی تصویر</button></div>
+          <p class="muted">این مرحله تصویر تخت را به اعضای بدن جدا تبدیل نمی‌کند؛ برای AutoRig باید لایه‌ها/قطعات مستقل داشته باشی.</p>
+        </div>
+        <div class="panel hidden" id="openbone-overview"><div class="section-head"><div><h2>نمای واقعی پروژهٔ OpenBone</h2><p id="openbone-project-path">اطلاعات از ابزارهای بومی MCP خوانده می‌شود.</p></div><span class="pill" id="openbone-tool-count">—</span></div><div class="status-grid openbone-metrics"><article class="status-card"><small>استخوان‌ها</small><strong id="metric-bones">—</strong><span>ساختار اسکلت</span></article><article class="status-card"><small>اسلات‌ها</small><strong id="metric-slots">—</strong><span>نقاط اتصال</span></article><article class="status-card"><small>کلیپ‌ها</small><strong id="metric-clips">—</strong><span>انیمیشن‌ها</span></article><article class="status-card"><small>اعتبارسنجی</small><strong id="metric-validation">—</strong><span id="metric-issues">گزارش بومی</span></article></div><div class="status-grid openbone-metrics"><article class="status-card"><small>اتصال‌های تصویری</small><strong id="metric-attachments">—</strong><span>نام‌های واقعی از Skinها</span></article></div><div class="native-data-grid"><article class="native-data"><h3>فهرست دقیق قطعات و اتصال‌ها</h3><pre id="native-structure"></pre></article><article class="native-data"><h3>خلاصهٔ پروژه</h3><pre id="native-summary"></pre></article><article class="native-data"><h3>اسکلت و Skin</h3><pre id="native-skeleton"></pre></article><article class="native-data"><h3>کلیپ‌های حرکتی</h3><pre id="native-animations"></pre></article><article class="native-data"><h3>اعتبارسنجی OpenBone</h3><pre id="native-validation"></pre></article></div></div><div class="panel"><div class="section-head"><h2>ریگ و وزن‌دهی قطعات تأییدشده</h2><span class="pill">اجرای بومی OpenBone</span></div><p class="muted">پس از بررسی نام‌ها و تأیید دستی، نگاشت دقیق را وارد کن. قالب هر ردیف: slot، attachment، bones و skin اختیاری.</p><textarea id="mesh-mapping-json" rows="5" spellcheck="false" placeholder='[{"slot":"torso","attachment":"shirt","bones":["torso","neck"],"skin":"default"}]'></textarea><div class="actions"><button class="primary" id="apply-mesh-mapping">ساخت نسخهٔ ریگ‌شده</button></div><p class="muted">پروژهٔ اصلی دست‌نخورده می‌ماند؛ خروجی جداگانه ساخته و پیش از ذخیره اعتبارسنجی می‌شود.</p></div><div class="result panel hidden" id="project-result"></div>
+      </section>
+
+      <section class="view" id="view-files">
+        <div class="page-head"><div><div class="eyebrow">WORKSPACE FILES</div><h1>فایل‌ها و خروجی‌ها</h1><p>فایل‌های واردشده و مسیر پوشهٔ کاری محلی.</p></div></div>
+        <div class="panel"><div class="section-head"><h2>افزودن فایل</h2><span class="pill">حداکثر 150MB</span></div><p class="muted">پروژهٔ .obone، سناریو، فایل صوتی و تصویر را می‌توانی اینجا وارد کنی.</p><div class="upload-row"><input type="file" id="general-upload"><button class="primary" id="upload-general">بارگذاری فایل</button></div></div>
+        <div class="panel"><div class="section-head"><h2>فایل‌های این نشست</h2><button class="ghost" id="refresh-files">به‌روزرسانی</button></div><div id="file-list" class="file-list"><p class="muted">فایل‌های بارگذاری‌شده در فهرست‌های انتخابی بخش‌های دیگر نمایش داده می‌شوند.</p></div><p class="muted">محل ذخیره: <code>.scenario-brain-workspace/</code></p></div><div class="panel hidden" id="file-preview"><div class="section-head"><h2 id="file-preview-title">پیش‌نمایش فایل</h2></div><div id="file-preview-body"></div></div>
+      </section>
+      <section class="view" id="view-console"><div class="page-head"><div><div class="eyebrow">DEVELOPER CONSOLE</div><h1>کنسول توسعه</h1><p>وضعیت سرویس‌ها و گزارش رخدادهای مرورگر و سرور.</p></div><div class="actions"><button class="secondary" id="refresh-console">تازه‌سازی</button><button class="ghost" id="copy-logs">کپی گزارش</button><button class="ghost" id="clear-logs">پاک‌کردن نمایش</button></div></div><div class="status-grid console-status"><article class="status-card"><small>Node.js</small><strong id="console-node">—</strong><span>سرور رابط</span></article><article class="status-card"><small>Ollama</small><strong id="console-ollama">—</strong><span>مدل محلی</span></article><article class="status-card"><small>FFmpeg</small><strong id="console-ffmpeg">—</strong><span>رندر ویدئو</span></article><article class="status-card"><small>OpenBone MCP</small><strong id="console-openbone">اتصال هنگام عملیات</strong><span>نه اتصال دائمی</span></article></div><div class="panel"><div class="section-head"><h2>گزارش رخدادها</h2><span class="pill" id="log-count">۰ رخداد</span></div><div id="console-log-list" class="console-logs"><p class="muted">هنوز رخدادی ثبت نشده است.</p></div></div></section>
+      <div class="toast" id="toast" role="status"></div>
+    </main>
+  </div>
+  <script src="/studio.js" defer></script>
+</body></html>

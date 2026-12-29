@@ -1,0 +1,9 @@
+node_modules/
+.openbone-plan.json
+*.plan.json
+*.prepared.json
+*.obone
+*.gif
+*.mp4
+*.webm
+.scenario-brain-workspace/

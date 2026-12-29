@@ -1,0 +1,75 @@
+Title: The Lost Map — One Minute OpenBone Story
+Character: ci_actor | Explorer | curious and brave
+Character: ci_friend | Companion | thoughtful and careful
+
+Scene: The Meeting
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | I saw a light near the old gate. | 1
+Dialogue: ci_friend | Then let's take a closer look. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
+
+Scene: The Hidden Trail
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | Look, these footprints are fresh. | 1
+Dialogue: ci_friend | They lead toward the garden. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
+
+Scene: The Strange Discovery
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | There is something under the tree. | 1
+Dialogue: ci_friend | I think it is an old map. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
+
+Scene: The Lost Book
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | This book might explain the symbols. | 1
+Dialogue: ci_friend | Let me hold it while you read. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
+
+Scene: The Final Clue
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | The last mark points back home. | 1
+Dialogue: ci_friend | We solved the mystery together. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
+
+Scene: Home Again
+Action: ci_actor | walks across the stage | 1
+Action: ci_friend | looks around | 1
+Dialogue: ci_actor | What an adventure that was. | 1
+Dialogue: ci_friend | And tomorrow we explore again. | 1
+Action: ci_actor | points toward the old gate | 1
+Action: ci_friend | looks surprised and gasps | 1
+Action: ci_actor | offers the book to ci_friend | 1
+Action: ci_friend | receives the book from ci_actor | 1
+Action: ci_actor | nods to show agreement | 1
+Action: ci_friend | waves goodbye | 1
