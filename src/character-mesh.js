@@ -58,7 +58,7 @@ export async function refineCharacterMeshes(client, options = {}) {
     if (Array.isArray(validation.issues) && validation.issues.length) throw new Error("Mesh refinement validation failed: " + JSON.stringify(validation.issues));
     toolText(await client.callTool({ name: "save_project", arguments: { path: output } }));
     const [pose, stats] = await Promise.all([call(client, "inspect_pose", {}), call(client, "get_stats", {})]);
-    textOf(await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } }));
+    toolText(await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } }));
     const exported = await call(client, "export_file", { format: "png", out: preview, transparent: false });
     return { project: output, preview: exported.path ?? preview, meshes, validation, pose, stats };
   } catch (error) {
