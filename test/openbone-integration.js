@@ -192,7 +192,7 @@ try {
       state.animation === scenarioOverlayReport.animation &&
       (state.layer === additiveLayer.id || state.layer === additiveLayer.name || state.layer === additiveLayer.id?.name)
     ) ?? machineStates.find(state => state.animation === scenarioOverlayReport.animation);
-    assert.ok(overlayState, "the sparse dialogue animation must be present in the persisted state machine");
+    assert.ok(overlayState, `the sparse dialogue animation must be present in the persisted state machine; animation=${scenarioOverlayReport.animation}; machine=${JSON.stringify(scenarioMachine)}`);
     const neutralState = machineStates.find(state => state.name === "neutral_scene_1_beat_2");
     assert.ok(neutralState, "the state machine must contain a neutral state after the dialogue gesture");
     assert.equal(overlayState.onComplete, neutralState.name,
