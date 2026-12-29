@@ -144,7 +144,7 @@ try {
       preview: customCharacterPreviewPath
     });
     assert.equal(customCreated.name, "Elder Sage");
-    assert.equal(customCreated.bones, 19, "the cane must be a separate rigged prop bone");
+    assert.equal(customCreated.bones, 21, "the long-hair rig needs two secondary-motion bones and the cane needs its own prop bone");
     assert.equal(customCreated.designSpec.body.build, "stocky");
     assert.ok(customCreated.validation?.issues?.length === 0, "custom design must pass native OpenBone validation");
     assert.ok((await stat(customCharacterPath)).size > 1000, "custom character project must be saved");
