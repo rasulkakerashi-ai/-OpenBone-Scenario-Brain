@@ -82,7 +82,9 @@ export async function importLayeredCharacter(client, options={}) {
     const preview=output.replace(/\.obone$/iu,"-preview.png");
     const rendered = await client.callTool({ name: "render_frame", arguments: { animation: previewAnimation, time: 0, showBones: false, showBoundingBoxes: false } });
     if (rendered?.isError) throw new Error(`OpenBone failed while rendering imported character preview: ${toolText(rendered).slice(0, 240)}`);
-    await call(client,"export_file",{format:"png",out:preview,transparent:true},"exporting imported character preview");
+    // export_file reports a human-readable saved-path message, not JSON.
+    const exported = await client.callTool({ name: "export_file", arguments: { format: "png", out: preview, transparent: true } });
+    if (exported?.isError) throw new Error(`OpenBone failed while exporting imported character preview: ${toolText(exported).slice(0, 240)}`);
     await call(client,"save_project",{path:output},"saving imported character");
     return {name:options.name.trim(),project:output,assetsDir,parts:prepared.map(({name,size})=>({name,...size})),autoRig:{plan,rig},validation,stats,pose,preview};
   } catch (error) {
