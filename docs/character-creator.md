@@ -10,7 +10,7 @@ Use the local Ollama model to translate a free-form description into a validated
 node src/cli.js character create --prompt "A tall, stocky elderly man with long white hair, a long white beard, traditional brown clothes and a wooden cane" --out characters/old-sage.obone --model qwen2.5:3b
 ```
 
-The interpreter validates all generated fields before OpenBone is modified. Supported variation includes body build (slim, average, athletic, stocky, heavy), height, head size, hair style (short, spiky, long, curly, bald), facial hair, palette colours and simple accessories (glasses, hat, backpack or cane). The generated body proportions affect bone lengths and torso/head geometry; facial hair, hair variants and accessories are separate native slots/shapes. The original description and structured spec are returned to the caller for traceability. If Ollama is unavailable or returns invalid data, creation stops instead of silently generating a default character.
+The interpreter validates all generated fields before OpenBone is modified. Supported variation includes body build (slim, average, athletic, stocky, heavy) with distinct tapered shoulder/chest/waist/hip silhouettes, height, head size, hair style (short, spiky, long, curly, bald), facial hair, palette colours and simple accessories (glasses, hat, backpack or cane). The generated body proportions affect bone lengths and torso/head geometry; facial hair, hair variants and accessories are separate native slots/shapes. The original description and structured spec are returned to the caller for traceability. If Ollama is unavailable or returns invalid data, creation stops instead of silently generating a default character.
 
 ## Create a character
 
@@ -31,7 +31,7 @@ Optional palette flags:
 - `--accent #e6b84d`
 - `--background #f4f1e8`
 
-This is a modular flat-vector character generator with a validated natural-language design path, not yet a high-detail illustrated character. The design vocabulary is intentionally bounded so every generated property maps to a known native rig/shape operation. The current generated artwork is front-facing; side/back turnarounds, more outfit variants, a complete expression library, custom imported-part editor and a drag-and-drop visual character builder remain future work. Existing user-supplied `.obone` rigs remain preferred and are not overwritten by auto-generation.
+This is a modular flat-vector character generator with a validated natural-language design path, not yet a high-detail illustrated character. The design vocabulary is intentionally bounded so every generated property maps to a known native rig/shape operation. The torso now uses five distinct editable polygon silhouettes (slim, average, athletic, stocky and heavy), and outfit skins preserve the exact body geometry. The current generated artwork is still front-facing; side/back turnarounds, more outfit variants, a complete expression library, custom imported-part editor and a drag-and-drop visual character builder remain future work. Existing user-supplied `.obone` rigs remain preferred and are not overwritten by auto-generation.
 
 The implementation uses native OpenBone operations, including `new_project`, `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, `add_skin`, `create_animation`, `set_keys`, `get_stats`, `validate`, `render_frame` and `export_file`. Scenario Brain orchestrates these operations; it does not create a parallel rig format or renderer.
 
