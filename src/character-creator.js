@@ -277,8 +277,8 @@ export async function createProceduralCharacter(client, options = {}) {
     }
   }
   await animation("Blink", 0.18, [
-    [slots["left-eye-white"], "attachment", [[0, "eye-white"], [0.45, "eye-closed"], [1, "eye-white"]], "slot", "stepped"],
-    [slots["right-eye-white"], "attachment", [[0, "eye-white"], [0.45, "eye-closed"], [1, "eye-white"]], "slot", "stepped"]
+    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.45, "eye-closed"], [1, "left-eye-white"]], "slot", "stepped"],
+    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.45, "eye-closed"], [1, "right-eye-white"]], "slot", "stepped"]
   ]);
   await animation("Idle", 2, [
     [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
