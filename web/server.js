@@ -128,8 +128,11 @@ async function handleApi(req,res,url) {
     try { report=JSON.parse(result.stdout); }
     catch { throw new Error("Character creation returned an unreadable OpenBone report: "+String(result.stdout||"").slice(0,500)); }
     const workspaceFile=absolute=>absolute?absolute.slice(WORK.length+1).split(sep).join("/"):null;
-    const files=[report.project,report.preview,report.walkPreview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})]
-      .filter(Boolean).map(path=>({path:workspaceFile(path),name:basename(path),size:existsSync(path)?statSync(path).size:0}));
+    const files=[];
+    for(const path of [report.project,report.preview,report.walkPreview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})].filter(Boolean)) {
+      const info=existsSync(path)?await stat(path):null;
+      files.push({path:workspaceFile(path),name:basename(path),size:info?.size??0});
+    }
     return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),walkPreview:workspaceFile(report.walkPreview),files,report,log:result.stdout});
   }
   if(req.method==="POST" && url.pathname==="/api/plan") {
