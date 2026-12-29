@@ -188,7 +188,7 @@ try {
     assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive layer");
     const neutralState = additiveLayer.states.find(state => state.name === "neutral_scene_1_beat_2");
     assert.ok(neutralState, "the additive layer must contain a neutral state after the dialogue gesture");
-    assert.equal(overlayState.onComplete, neutralState.id ?? neutralState.name,
+    assert.equal(overlayState.onComplete, neutralState.name,
       "the dialogue gesture must hand off to a neutral additive state when it completes");
     assert.ok(scenarioOverlayResult.duration >= walkTalkPlan.duration + 0.1,
       "the rendered preview must include the short neutralization tail");
