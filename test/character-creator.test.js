@@ -79,6 +79,11 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && call.args.skin === "Adventure"));
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && call.args.skin === "Formal"));
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "gif" && call.args.animation === "Walk"));
+  assert.ok(calls.some(call => call.name === "mirror_keys" && call.args.animation === "Walk-Profile" && call.args.flip === false && call.args.offset === 0.5),
+    "profile gait must use OpenBone's native side-view mirroring rules");
+  assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "gif" && call.args.animation === "Walk-Profile"),
+    "profile gait must be rendered as a real OpenBone GIF preview");
+  assert.match(result.profileWalkPreview, /-walk-profile\\.gif$/u);
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && call.args.skin === "Happy"));
   assert.deepEqual(Object.keys(result.outfitPreviews), ["Adventure", "Formal"]);
   assert.match(result.walkPreview, /-walk\.gif$/u);
