@@ -178,7 +178,8 @@ test("uses OpenBone lip_sync when a WAV and mouth slot are explicitly configured
   const result = await buildSequenceWithClient(client, "character.obone", plan, {
     previewPath: "voice-lipsync-preview.gif",
     dialogueAudio: { "scene-1-beat-2": "voices/sara.wav" },
-    mouthSlots: { sara: "Mouth" }
+    mouthSlots: { sara: "Mouth" },
+    mouthMappings: { sara: { rest: "mouth_rest", closed: "mouth_closed", small: "mouth_small", open: "mouth_open", wide: "mouth_wide", round: "mouth_round" } }
   });
   assert.ok(client.calls.some(call => call.name === "lip_sync"));
   assert.equal(client.calls.some(call => call.name === "add_audio_key"), false);
