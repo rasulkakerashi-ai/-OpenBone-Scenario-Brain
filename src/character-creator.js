@@ -388,8 +388,13 @@ export async function createProceduralCharacter(client, options = {}) {
     [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.45, "eye-closed"], [1, "right-eye-white"]], "slot", "stepped"]
   ]);
   await animation("Idle", 2, [
-    [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
-    [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
+    [torso, "y", [[0, 0], [0.25, 1.5], [0.5, 2], [0.75, 1.5], [1, 0]]],
+    [torso, "rotation", [[0, 0], [0.5, 0.6], [1, 0]]],
+    [head, "rotation", [[0, 0], [0.25, -0.8], [0.5, -1.5], [0.75, -0.8], [1, 0]]],
+    [bones["left-upper-arm"], "rotation", [[0, 0], [0.5, 1.2], [1, 0]]],
+    [bones["right-upper-arm"], "rotation", [[0, 0], [0.5, -1.2], [1, 0]]],
+    [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
+    [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]]
   ]);
   // Four alternating stride phases: one foot supports while the other swings.
   // The left/right targets move in opposite directions and trade lift every half-cycle.
@@ -400,6 +405,12 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.25, -82 * heightScale], [0.5, -73 * heightScale], [0.75, -82 * heightScale], [1, -73 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 16], [0.25, -4], [0.5, -16], [0.75, 4], [1, 16]]],
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
+    [bones["left-forearm"], "rotation", [[0, 3], [0.25, -5], [0.5, -3], [0.75, 5], [1, 3]]],
+    [bones["right-forearm"], "rotation", [[0, -3], [0.25, 5], [0.5, 3], [0.75, -5], [1, -3]]],
+    [bones["left-hand"], "rotation", [[0, 0], [0.25, 4], [0.5, 0], [0.75, -4], [1, 0]]],
+    [bones["right-hand"], "rotation", [[0, 0], [0.25, -4], [0.5, 0], [0.75, 4], [1, 0]]],
+    [torso, "rotation", [[0, -2], [0.25, 1], [0.5, 2], [0.75, -1], [1, -2]]],
+    [head, "rotation", [[0, 1], [0.25, -1], [0.5, -1], [0.75, 1], [1, 1]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
   // Let OpenBone's native foot-contact solver pin stance phases in place,
