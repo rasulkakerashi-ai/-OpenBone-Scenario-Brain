@@ -63,7 +63,7 @@ test("rejects mismatched part names or canvas sizes before opening OpenBone",asy
  } finally {await rm(dir,{recursive:true,force:true});}
 });
 
-test("opt-in native mesh tracing targets front-view regions without changing the default path",async()=>{
+test("opt-in native mesh tracing converts default front regions before AutoRig without changing the default path",async()=>{
  const dir=await mkdtemp(join(tmpdir(),"ob-image-mesh-"));
  try {
   const views={};
@@ -79,10 +79,9 @@ test("opt-in native mesh tracing targets front-view regions without changing the
   const traces=calls.filter(c=>c.name==="trace_mesh");
   assert.equal(result.deformMeshes,true);
   assert.equal(traces.length,2,"each front-view part must be traced by native OpenBone");
-  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="add_region"&&c.args.skin==="Front"),"mesh tracing must target the actual visible Front-skin region after it is created");
-  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") > calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"the shared AutoRig must exist before mesh tracing");
-  assert.deepEqual(traces.map(c=>c.args.skin),["Front","Front"]);
-  assert.ok(traces.every(c=>!Object.hasOwn(c.args,"attachment")),"OpenBone resolves the active Front-skin attachment from the slot");
+  assert.ok(calls.findIndex(c=>c.name==="trace_mesh") < calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"trace the valid default-skin regions before AutoRig mutates slot attachments");
+  assert.ok(traces.every(c=>c.args.skin==="default"),"native tracing starts from the actual default-skin regions");
+  assert.ok(traces.every(c=>c.args.attachment==="torso"||c.args.attachment==="head"),"each trace targets the named default attachment");
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
   assert.equal(result.meshReports.length,2);
   assert.equal(result.stats.weightedVertexTransforms,9,"native tracing on Front skin must create weighted vertex transforms");
