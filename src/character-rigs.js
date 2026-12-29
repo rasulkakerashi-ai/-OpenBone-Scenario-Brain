@@ -157,7 +157,8 @@ export function planDialogueBlocking(plan, preferredOrder) {
       .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || String(a.id).localeCompare(String(b.id)));
     for (let index = 0; index < dialogue.length; index += 1) {
       const current = dialogue[index];
-      const recipients = Array.isArray(current.targetCharacterIds) && current.targetCharacterIds.length
+      const hasExplicitRecipients = Array.isArray(current.targetCharacterIds) && current.targetCharacterIds.length > 0;
+      const recipients = hasExplicitRecipients
         ? current.targetCharacterIds
         : plan.characters.length === 2
           ? plan.characters.filter(character => character.id !== current.characterId).map(character => character.id)
@@ -172,7 +173,7 @@ export function planDialogueBlocking(plan, preferredOrder) {
         existing.count += 1;
         exchanges.set(key, existing);
       }
-      if (recipients.length) continue;
+      if (hasExplicitRecipients) continue;
       const next = dialogue[index + 1];
       if (!next || !current.characterId || !next.characterId || current.characterId === next.characterId) continue;
       const gap = (next.start ?? 0) - ((current.start ?? 0) + (current.duration ?? 0));
