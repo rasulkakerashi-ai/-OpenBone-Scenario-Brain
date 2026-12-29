@@ -230,3 +230,43 @@ test("auto-rigs a copied user project with native OpenBone tools and preserves t
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("removes the copied rig and partial preview when native validation fails", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-validation-failure-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  const preview = join(directory, "parts-preview.png");
+  await writeFile(source, "original user character project");
+  const client = {
+    async callTool({ name, arguments: args }) {
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso"], parts: ["torso"] }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [{ message: "broken attachment" }] }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(autoRigCharacter(client, { project: source, output, preview }), /validation failed/i);
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+    await assert.rejects(readFile(preview), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects preview path collisions before opening or modifying a project copy", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-preview-collision-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  await writeFile(source, "original user character project");
+  let called = false;
+  try {
+    await assert.rejects(autoRigCharacter({
+      callTool: async () => { called = true; return { content: [{ type: "text", text: "{}" }] }; }
+    }, { project: source, output, preview: output }), /preview must be a separate file/i);
+    assert.equal(called, false);
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
