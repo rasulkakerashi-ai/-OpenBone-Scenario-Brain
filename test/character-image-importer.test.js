@@ -13,7 +13,7 @@ test("imports separate PNG art parts and delegates rigging to native OpenBone Au
  const dir=await mkdtemp(join(tmpdir(),"ob-image-import-"));
  try {
   const torso=join(dir,"torso.png"),head=join(dir,"head.png"),out=join(dir,"hero.obone");
-  await writeFile(torso,png(120,180)); await writeFile(head,png(80,90));
+  await writeFile(torso,png(120,180)); await writeFile(head,png(120,180));
   const calls=[];
   const client={async callTool({name,arguments:args}) {
    calls.push({name,args});
@@ -38,6 +38,8 @@ test("rejects malformed or duplicate imported part names before opening OpenBone
   const client={async callTool(){opened=true;return {content:[{type:"text",text:"{}"}]};}};
   await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"x.obone"),parts:[{name:"head",path:p},{name:"head",path:p}]}),/Duplicate part name/);
   await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"x.obone"),parts:[{name:"head",path:p},{name:"torso",path:join(dir,"missing.png")}]}),/ENOENT/);
+  const other=join(dir,"other.png"); await writeFile(other,png(12,10));
+  await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"x.obone"),parts:[{name:"head",path:p},{name:"torso",path:other}]}),/same full-canvas dimensions/);
   assert.equal(opened,false);
  } finally {await rm(dir,{recursive:true,force:true});}
 });

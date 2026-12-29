@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import { dirname, basename, extname, join, relative, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
 
@@ -44,22 +44,28 @@ export async function importLayeredCharacter(client, options={}) {
     const size=pngSize(bytes);
     prepared.push({name,source,size});
   }
+  const canvas=prepared[0].size;
+  if (prepared.some(part => part.size.width !== canvas.width || part.size.height !== canvas.height)) {
+    throw new Error("All part PNGs must use the same full-canvas dimensions with transparent padding so their artwork stays aligned.");
+  }
   await mkdir(dirname(output),{recursive:true});
+  try { await stat(output); throw new Error(`Output project already exists: ${output}`); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
   const assetsDir=join(dirname(output),`${basename(output, ".obone")}-parts`);
-  await mkdir(assetsDir,{recursive:true});
+  await mkdir(assetsDir);
   const project=await call(client,"new_project",{name:options.name.trim(),path:output,width:480,height:480,background:null},"creating imported character project");
   const root=project.rootBone ?? "root";
   try {
     for (const part of prepared) {
       const fileName=`${part.name}.png`;
       const target=join(assetsDir,fileName);
-      await copyFile(part.source,target);
+      await copyFile(part.source,target, 1);
       const src=relative(dirname(output),target).split("\\").join("/");
       const image=await call(client,"add_image",{name:part.name,src,width:part.size.width,height:part.size.height},`registering ${part.name} image`);
       const imageId=image.id ?? image.image?.id ?? part.name;
       const slot=await call(client,"add_slot",{name:part.name,bone:root},`creating ${part.name} slot`);
       const slotId=slot.id ?? slot.slot?.id ?? part.name;
-      await call(client,"add_region",{slot:slotId,name:part.name,image:imageId,x:0,y:0,width:part.size.width,height:part.size.height},"attaching imported image part");
+      await call(client,"add_region",{slot:slotId,name:part.name,image:imageId,x:0,y:0,width:canvas.width,height:canvas.height},"attaching imported image part");
     }
     const plan=await call(client,"auto_rig",{ik:options.ik !== false,details:"share",dryRun:true},"planning native AutoRig");
     const planned=Array.isArray(plan.parts)?plan.parts:[];
