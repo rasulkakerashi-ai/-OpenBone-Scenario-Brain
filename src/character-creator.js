@@ -82,6 +82,12 @@ export async function createProceduralCharacter(client, options = {}) {
     background: options.background ?? "#f4f1e8"
   }, "creating the character project");
 
+  const spec = options.spec ?? {};
+  const bodySpec = spec.body ?? {};
+  const appearance = spec.appearance ?? {};
+  const buildScale = ({ slim:0.88, average:1, athletic:1.04, stocky:1.16, heavy:1.28 })[bodySpec.build] ?? 1;
+  const heightScale = ({ short:0.9, average:1, tall:1.12 })[bodySpec.height] ?? 1;
+  const headScale = ({ small:0.88, average:1, large:1.16 })[bodySpec.headSize] ?? 1;
   const root = project.rootBone ?? "root";
   const palette = {
     skin: options.skin ?? "#e8aa78",
@@ -92,7 +98,7 @@ export async function createProceduralCharacter(client, options = {}) {
     accent: options.accent ?? "#e6b84d",
     outline: "#24242b",
     white: "#fffaf0",
-    iris: "#3d6575",
+    iris: options.iris ?? "#3d6575",
     mouth: "#813f42"
   };
 
@@ -115,19 +121,23 @@ export async function createProceduralCharacter(client, options = {}) {
     return slotId;
   }
 
+  const legLength = 39 * heightScale, shinLength = 35 * heightScale;
+  const hipWidth = 13 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
+  const headWidth = 59 * headScale, headHeight = 69 * headScale;
+
   // Legs: independent thigh, shin and foot chains.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const thigh = await bone(`${side}-thigh`, root, sign * 13, -4, 39, 0);
-    const shin = await bone(`${side}-shin`, thigh, 0, -39, 35, 0);
-    const foot = await bone(`${side}-foot`, shin, 0, -35, 18, 0);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * 13, -78, 0, 0);
+    const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
+    const shin = await bone(`${side}-shin`, thigh, 0, -39 * heightScale, shinLength, 0);
+    const foot = await bone(`${side}-foot`, shin, 0, -shinLength, 18 * heightScale, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -78 * heightScale, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "right", softness: 4, stretch: false
     }, `adding ${side} leg inverse kinematics`);
-    await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, palette.trousers);
-    await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, palette.trousers);
+    await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19 * buildScale, height: 43 * heightScale, radius: 8 }, palette.trousers);
+    await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16 * buildScale, height: 36 * heightScale, radius: 7 }, palette.trousers);
     await part(`${side}-shoe`, foot, "ellipse", { x: sign * 7, y: -2, width: 30, height: 15 }, palette.shoes);
   }
 
@@ -142,8 +152,8 @@ export async function createProceduralCharacter(client, options = {}) {
     await part(`${side}-palm`, hand, "ellipse", { x: 0, y: -3, width: 18, height: 17 }, palette.skin);
   }
 
-  const torso = await bone("torso", root, 0, 0, 74);
-  await part("shirt-body", torso, "rect", { x: 0, y: 34, width: 53, height: 72, radius: 13 }, palette.shirt);
+  const torso = await bone("torso", root, 0, 0, 74 * heightScale);
+  await part("shirt-body", torso, "rect", { x: 0, y: 34 * heightScale, width: torsoWidth, height: torsoHeight, radius: 13 }, palette.shirt);
   await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
   await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
@@ -151,12 +161,18 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("belt", torso, "rect", { x: 0, y: 1, width: 39, height: 7, radius: 2 }, "#5b4034", palette.outline, 1.5);
   await part("belt-buckle", torso, "rect", { x: 0, y: 1, width: 8, height: 8, radius: 1 }, palette.accent, palette.outline, 1);
 
-  const neck = await bone("neck", torso, 0, 72, 12);
+  const neck = await bone("neck", torso, 0, 72 * heightScale, 12 * heightScale);
   await part("neck-skin", neck, "rect", { x: 0, y: 1, width: 17, height: 22, radius: 5 }, palette.skin);
 
-  const head = await bone("head", neck, 0, 18, 48);
-  await part("face", head, "ellipse", { x: 0, y: 18, width: 59, height: 69 }, palette.skin);
-  await part("hair-cap", head, "ellipse", { x: 0, y: 43, width: 62, height: 31 }, palette.hair);
+  const head = await bone("head", neck, 0, 18 * heightScale, 48 * headScale);
+  await part("face", head, "ellipse", { x: 0, y: 18 * headScale, width: headWidth, height: headHeight }, palette.skin);
+  const hairStyle = appearance.hairStyle ?? "short";
+  if (hairStyle !== "bald") {
+    const hairGeometry = hairStyle === "long" ? { x:0,y:31,width:68*headScale,height:58*headScale } : hairStyle === "curly" ? { x:0,y:45,width:68*headScale,height:39*headScale } : { x:0,y:43,width:62*headScale,height:31*headScale };
+    await part("hair-cap", head, "ellipse", hairGeometry, palette.hair);
+    if (hairStyle !== "long") await part("hair-fringe", head, "polygon", { points: hairStyle === "spiky" ? [-27,38,-20,58,-10,43,0,60,10,43,24,55,25,30,-25,28] : [-27,38,-18,53,-4,42,8,54,25,39,24,30,-25,28] }, palette.hair);
+    if (hairStyle === "long") for (const side of ["left","right"]) await part(side+"-long-hair",head,"rect",{x:side==="left"?-27:27,y:4,width:12,height:48},palette.hair);
+  }
   await part("hair-fringe", head, "polygon", { points: [-27, 38, -18, 53, -4, 42, 8, 54, 25, 39, 24, 30, -25, 28] }, palette.hair);
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
@@ -178,6 +194,19 @@ export async function createProceduralCharacter(client, options = {}) {
 
   // Native mouth attachments follow the same naming contract used by the
   // dialogue/lip-sync pipeline: one rest shape plus five phoneme-friendly poses.
+  const beardStyle = appearance.beard ?? "none";
+  if (beardStyle !== "none") {
+    const beard = await invoke(client,"add_slot",{name:"facial-hair",bone:head},"adding facial-hair slot");
+    const beardSlot = beard.id ?? beard.slot?.id ?? "facial-hair";
+    const beardShape = beardStyle === "mustache" ? {x:0,y:2,width:27,height:7} : beardStyle === "stubble" ? {x:0,y:-8,width:35,height:17} : {x:0,y:-11,width:37,height:beardStyle==="long"?34:22};
+    await invoke(client,"add_shape",{slot:beardSlot,name:"facial-hair",shape:"ellipse",...beardShape,fill:palette.hair,stroke:palette.outline,strokeWidth:1},"drawing facial hair");
+  }
+  const accessory = String(appearance.accessory ?? "none").toLowerCase();
+  if(accessory.includes("glass")) for(const side of ["left","right"]) await part(side+"-glasses",head,"ellipse",{x:side==="left"?-12:12,y:17,width:14,height:17},"none","#24242b",2);
+  else if(accessory.includes("hat")) await part("hat",head,"ellipse",{x:0,y:60,width:72,height:13},palette.accent);
+  else if(accessory.includes("backpack")) await part("backpack",torso,"rect",{x:-29,y:22,width:15,height:48,radius:6},palette.accent);
+  else if(accessory.includes("cane")) { const cane=await bone("cane-prop",root,43,3,74); await part("cane-shaft",cane,"rect",{x:0,y:35,width:4,height:70,radius:2},"#76502f"); await part("cane-handle",cane,"ellipse",{x:0,y:72,width:13,height:8},"#76502f"); }
+
   await bone("jaw", head, 0, -2, 10);
   const mouthSlot = await invoke(client, "add_slot", { name: "Mouth", bone: head }, "adding the dialogue mouth slot");
   const mouthShapes = [
