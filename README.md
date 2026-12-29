@@ -168,3 +168,11 @@ The character builder first interprets a free-form description with the optional
 Outfit skins are appearance alternatives, not alternate skeletons. Their attachments must preserve the base rig's local geometry: body silhouette, limb lengths, limb-axis rotations, and shoe offsets are reused from the selected character proportions. This prevents a tall, heavy, or traditionally dressed character from snapping to a generic 43-pixel template when the user switches outfits.
 
 For user-supplied layered image characters, the separate native AutoRig path is used only when OpenBone reports actual image/mesh parts. Vector-only projects are not silently passed to AutoRig; they remain on the native vector-rig path. Every generated or imported result still requires a real OpenBone render and pose review before it is treated as production-ready.
+
+## Browser studio developer console
+
+Launch the local browser interface with `npm run studio` (or `start-studio.sh` / `start-studio.bat`). The server binds to `127.0.0.1` by default.
+
+The **کنسول توسعه** view shows the Node.js, Ollama and FFmpeg checks, recent server request events, browser JavaScript errors and failed promise events. The server keeps a bounded in-memory ring buffer of the latest 300 events; the browser keeps up to 100 client-side events. Logs can be copied for troubleshooting. Clearing the view clears only browser-side entries; it does not erase the server log buffer.
+
+OpenBone is reported as available on demand, not as permanently connected: the MCP process is launched by project CLI operations. This distinction avoids presenting an unverified connection as healthy. The diagnostics endpoint is read-only and does not run an animation or modify project files.
