@@ -195,7 +195,7 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const emphasisNod = emphatic ? 2 : 0;
     // A speaker keeps their attention on the listener, with small head-led
     // phrasing accents rather than a metronomic head bob.
-    add(g.head, "rotation", () => [[0, 0], [0.16, gaze * 0.35], [0.38, gaze * 0.75 + emphasisNod], [0.62, gaze * 0.55 + questionTilt], [0.82, gaze + questionTilt], [1, gaze * 0.7 + questionTilt]]);
+    add(g.head, "rotation", () => [[0, 0], [0.16, gaze * 0.35], [0.38, gaze * 0.75 + emphasisNod], [0.62, gaze * 0.55 + questionTilt], [0.82, gaze * 0.85 + questionTilt], [1, gaze + questionTilt]]);
     add(g.torso, "rotation", () => [[0, 0], [0.18, 0.7 + gaze * 0.1], [0.4, -0.8 + gaze * 0.1], [0.66, 1.1 + gaze * 0.1], [0.86, 0.2], [1, 0]]);
     // One restrained, asymmetric hand beat makes speech feel conversational.
     // It is intentionally optional for minimal rigs and never forces both arms.
