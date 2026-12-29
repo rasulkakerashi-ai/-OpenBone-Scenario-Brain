@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
+import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
 
@@ -19,6 +20,42 @@ function parseToolJson(result, label) {
 
 async function invoke(client, name, args, label = name) {
   return parseToolJson(await client.callTool({ name, arguments: args }), label);
+}
+
+/**
+ * Auto-rig a user's already-imported, separated character parts with OpenBone's
+ * native AutoRig tool. The source project is copied first and never modified.
+ */
+export async function autoRigCharacter(client, options = {}) {
+  const input = resolve(String(options.project ?? ""));
+  if (!options.project) throw new Error("An input .obone project is required.");
+  const output = resolve(options.output ?? input.replace(/\\.obone$/iu, "-rigged.obone"));
+  if (input === output) throw new Error("Auto-rig output must differ from the source project; the source is preserved.");
+  await mkdir(dirname(output), { recursive: true });
+  await copyFile(input, output, constants.COPYFILE_EXCL);
+  await invoke(client, "open_project", { path: output }, "opening the copied character-parts project");
+  const before = await invoke(client, "get_summary", {}, "inspecting imported character parts");
+  const rigged = await invoke(client, "auto_rig", {
+    ...(Array.isArray(options.slots) && options.slots.length ? { slots: options.slots } : {}),
+    ik: options.ik !== false,
+    details: options.details ?? "share",
+    ...(options.root ? { root: options.root } : {}),
+    dryRun: options.dryRun === true
+  }, "building the native character skeleton");
+  if (options.dryRun === true) return { project: output, before, rigged, dryRun: true };
+  const validation = await invoke(client, "validate", { hints: true }, "validating the auto-rigged character");
+  if (Array.isArray(validation.issues) && validation.issues.length) {
+    throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
+  }
+  await invoke(client, "save_project", { path: output }, "saving the auto-rigged character copy");
+  const previewPath = resolve(options.preview ?? output.replace(/\\.obone$/iu, "-preview.png"));
+  const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
+  if (rendered?.isError) throw new Error(toolText(rendered));
+  const preview = await invoke(client, "export_file", {
+    format: "png", out: previewPath, transparent: false
+  }, "exporting the auto-rigged character preview");
+  const stats = await invoke(client, "get_stats", {}, "measuring the auto-rigged character");
+  return { project: output, preview: preview.path ?? previewPath, before, rigged, validation, stats };
 }
 
 /**
