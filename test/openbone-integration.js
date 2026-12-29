@@ -35,6 +35,33 @@ async function addStageEnvironment(client, rootBone) {
   }
 }
 
+function createSpokenDialogueWav(path) {
+  const spokenLine = "Hello! I found the map. Do you see it?";
+  if (process.platform === "win32") {
+    // Use the built-in Windows speech synthesizer; no network or paid API.
+    const escapedPath = path.replaceAll("'", "''");
+    const script = [
+      "Add-Type -AssemblyName System.Speech",
+      "$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+      "$speaker.Rate = 0",
+      "$speaker.SetOutputToWaveFile('" + escapedPath + "')",
+      "$speaker.Speak('" + spokenLine.replaceAll("'", "''") + "')",
+      "$speaker.Dispose()"
+    ].join("; ");
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], {
+      encoding: "utf8", windowsHide: true
+    });
+    assert.equal(result.status, 0, result.stderr || "Windows speech synthesis should create the spoken WAV fixture");
+    return { engine: "Windows System.Speech", text: spokenLine };
+  }
+  // eSpeak is a lightweight offline TTS engine installed by the Linux CI job.
+  const result = spawnSync("espeak", ["-v", "en-us", "-s", "145", "-w", path, spokenLine], {
+    encoding: "utf8"
+  });
+  assert.equal(result.status, 0, result.stderr || "eSpeak should create the spoken WAV fixture");
+  return { engine: "eSpeak", text: spokenLine };
+}
+
 function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
   const sampleCount = Math.floor(duration * sampleRate);
   const dataBytes = sampleCount * 2;
@@ -362,8 +389,10 @@ try {
 
 
   // Exercise the real OpenBone WAV analyser and animation audio track on a
-  // temporary mouth rig. The fixture tone is only a CI signal, not story audio.
-  await writeFile(audioWavPath, makeWavTone());
+  // temporary mouth rig. Offline synthesized speech exercises phonemes and phrasing.
+  const spokenFixture = createSpokenDialogueWav(audioWavPath);
+  const spokenWavInfo = await stat(audioWavPath);
+  assert.ok(spokenWavInfo.size > 12000, "real synthesized speech must be present, not a short tone fixture");
   const audioStage = JSON.parse(toolText(await client.callTool({
     name: "new_project",
     arguments: { name: "Scenario Brain Dialogue Audio Stage", path: audioStagePath, width: 480, height: 240 }
@@ -372,7 +401,7 @@ try {
   const audioScenario = parseScenario([
     "Character: ci_actor | Test actor | integration fixture",
     "Scene: Native WAV dialogue",
-    "Dialogue: ci_actor | Hello from native OpenBone lip sync | 1.5"
+    "Dialogue: ci_actor | Hello! I found the map. Do you see it? | 3.5"
   ].join("\n"));
   const audioPlan = compileScenario(audioScenario, { fps: 24 });
   const audioBeat = audioPlan.scenes.flatMap(scene => scene.beats).find(beat => beat.kind === "dialogue");
@@ -392,6 +421,7 @@ try {
   assert.equal(audioResult.status, "preview-rendered");
   assert.equal(audioResult.dialogueLipSync.length, 1);
   assert.equal(audioResult.dialogueLipSync[0].status, "applied");
+  assert.ok(spokenFixture.engine && spokenFixture.text.includes("Do you see it?"));
   const audioTrack = audioResult.dialogueAudioTracks.find(item => item.beatId === audioBeat.id);
   assert.equal(audioTrack.status, "applied");
   assert.equal(audioTrack.lipSync, true);
@@ -411,6 +441,7 @@ try {
   }
   if (process.env.GITHUB_WORKSPACE) {
     await copyFile(audioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio-preview.gif"));
+    await copyFile(audioWavPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-speech.wav"));
     if (audioStreamVerified) await copyFile(audioVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio.mp4"));
   }
 
