@@ -122,7 +122,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }
 
   const legLength = 43 * heightScale, shinLength = 39 * heightScale;
-  const hipWidth = 18 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
+  const hipWidth = 25 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
   const headWidth = 59 * headScale, headHeight = 69 * headScale;
 
   // Legs: independent thigh, shin and foot chains.
@@ -131,10 +131,10 @@ export async function createProceduralCharacter(client, options = {}) {
     const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
     const shin = await bone(`${side}-shin`, thigh, 0, -39 * heightScale, shinLength, 0);
     const foot = await bone(`${side}-foot`, shin, 0, -shinLength, 18 * heightScale, 0);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -72 * heightScale, 0, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, sign * (hipWidth + 3), -72 * heightScale, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
-      mix: 1, bendPositive: side === "right", softness: 4, stretch: false
+      mix: 1, bendPositive: side === "left", softness: 2, stretch: false
     }, `adding ${side} leg inverse kinematics`);
     await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19 * buildScale, height: 43 * heightScale, radius: 8 }, palette.trousers);
     await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16 * buildScale, height: 36 * heightScale, radius: 7 }, palette.trousers);
@@ -176,7 +176,16 @@ export async function createProceduralCharacter(client, options = {}) {
     const hairGeometry = hairStyle === "long" ? { x:0,y:31,width:68*headScale,height:58*headScale } : hairStyle === "curly" ? { x:0,y:45,width:68*headScale,height:39*headScale } : { x:0,y:43,width:62*headScale,height:31*headScale };
     await part("hair-cap", head, "ellipse", hairGeometry, palette.hair);
     if (hairStyle !== "long") await part("hair-fringe", head, "polygon", { points: hairStyle === "spiky" ? [-27,38,-20,58,-10,43,0,60,10,43,24,55,25,30,-25,28] : [-27,38,-18,53,-4,42,8,54,25,39,24,30,-25,28] }, palette.hair);
-    if (hairStyle === "long") for (const side of ["left","right"]) await part(side+"-long-hair",head,"rect",{x:side==="left"?-27:27,y:4,width:12,height:48},palette.hair);
+    if (hairStyle === "long") for (const side of ["left","right"]) {
+      const sign = side === "left" ? -1 : 1;
+      const hairBone = await bone(side + "-hair-swing", head, sign * 24, 20, 42, sign * -3);
+      await part(side + "-long-hair", hairBone, "rect", { x: 0, y: -18, width: 12, height: 48, radius: 5 }, palette.hair);
+      await invoke(client, "add_physics_constraint", {
+        name: side + "-hair-secondary-motion", bone: hairBone,
+        rotate: 0.24, inertia: 0.72, strength: 34, damping: 7.5,
+        mass: 1, gravity: -18, wind: 0, mix: 0.7, fps: 30
+      }, "adding native secondary motion to " + side + " hair");
+    }
   }
 
   for (const side of ["left", "right"]) {
@@ -404,7 +413,7 @@ export async function createProceduralCharacter(client, options = {}) {
   return {
     name, designSpec: spec, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath,
-    bones: Object.keys(bones).length, constraints: 2,
+    bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
     animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
