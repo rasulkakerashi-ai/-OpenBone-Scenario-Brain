@@ -4,41 +4,79 @@ function normalize(value) {
 }
 
 /**
- * Build a conservative native slot-attachment expression for rigs that
- * actually expose the required mouth variants. Never changes skin sets,
- * clothing, or slots that are absent from the imported character.
+ * Build native, attachment-based facial acting only from variants present in
+ * the imported rig. Mouth emotion and eye blinks use separate slots, so they
+ * can coexist without changing skins, outfits, or the character's design.
  */
 export function planNativeFacialActingPass(beat, facialSlots, duration = 1) {
-  const mouth = facialSlots?.mouth;
-  if (!mouth?.id || !Array.isArray(mouth.attachments)) return [];
-  const available = new Set(mouth.attachments);
-  const content = normalize(beat?.content);
-  let expression = null;
-
-  if (/(?:surpris|astonish|gasp|really|wow|چی[؟?!]|واقعاً|عجب)/u.test(content)) expression = "mouth_round";
-  else if (/(?:nod|agree|yes|exactly|happy|smil|خوشحال|موافق|درسته|آره|بله)/u.test(content)) expression = "mouth_wide";
-  else if (/(?:sad|sorry|cry|upset|ناراحت|گریه|متأسف)/u.test(content)) expression = "mouth_small";
-  else if (/(?:angry|furious|mad|عصبانی|خشمگین)/u.test(content)) expression = "mouth_closed";
-  else return [];
-
-  const neutral = ["mouth_rest", "mouth_closed"].find(name => available.has(name));
-  if (!available.has(expression) || !neutral || expression === neutral) return [];
   const end = Math.max(0.08, Number(duration) || 1);
-  const hold = Math.min(end * 0.72, Math.max(0.18, end * 0.48));
-  return [{
-    tool: "set_keys",
-    arguments: {
-      target: "slot",
-      id: mouth.id,
-      property: "attachment",
-      keys: [
-        { time: 0, value: neutral, curve: "easeInOut" },
-        { time: Number((end * 0.16).toFixed(4)), value: expression, curve: "easeInOut" },
-        { time: Number(hold.toFixed(4)), value: expression, curve: "easeInOut" },
-        { time: end, value: neutral, curve: "easeInOut" }
-      ],
-      replace: true
-    },
-    expression
-  }];
+  const content = normalize(beat?.content);
+  const tasks = [];
+  const mouth = facialSlots?.mouth;
+  if (mouth?.id && Array.isArray(mouth.attachments)) {
+    const available = new Set(mouth.attachments);
+    let expression = null;
+
+    if (/(?:surpris|astonish|gasp|really|wow|چی[؟?!]|واقعاً|عجب)/u.test(content)) expression = "mouth_round";
+    else if (/(?:nod|agree|yes|exactly|happy|smil|خوشحال|موافق|درسته|آره|بله)/u.test(content)) expression = "mouth_wide";
+    else if (/(?:sad|sorry|cry|upset|ناراحت|گریه|متأسف)/u.test(content)) expression = "mouth_small";
+    else if (/(?:angry|furious|mad|عصبانی|خشمگین)/u.test(content)) expression = "mouth_closed";
+
+    const neutral = ["mouth_rest", "mouth_closed"].find(name => available.has(name));
+    if (expression && available.has(expression) && neutral && expression !== neutral) {
+      const hold = Math.min(end * 0.72, Math.max(0.18, end * 0.48));
+      tasks.push({
+        tool: "set_keys",
+        arguments: {
+          target: "slot",
+          id: mouth.id,
+          property: "attachment",
+          keys: [
+            { time: 0, value: neutral, curve: "easeInOut" },
+            { time: Number((end * 0.16).toFixed(4)), value: expression, curve: "easeInOut" },
+            { time: Number(hold.toFixed(4)), value: expression, curve: "easeInOut" },
+            { time: end, value: neutral, curve: "easeInOut" }
+          ],
+          replace: true
+        },
+        expression
+      });
+    }
+  }
+
+  // Two short, asynchronous-looking blinks on the eye-white slots. The
+  // imported default skin must explicitly contain both open and closed art.
+  for (const eye of facialSlots?.eyes ?? []) {
+    if (!eye?.id || !Array.isArray(eye.attachments)) continue;
+    const closed = eye.attachments.includes("eye-closed") ? "eye-closed" : null;
+    const open = eye.attachments.find(name => name !== closed);
+    if (!closed || !open) continue;
+    const blinkA = end * 0.34;
+    const blinkB = end * 0.73;
+    const closeA = Math.min(end, blinkA + Math.min(0.075, end * 0.06));
+    const openA = Math.min(end, blinkA + Math.min(0.15, end * 0.12));
+    const closeB = Math.min(end, blinkB + Math.min(0.075, end * 0.06));
+    const openB = Math.min(end, blinkB + Math.min(0.15, end * 0.12));
+    tasks.push({
+      tool: "set_keys",
+      arguments: {
+        target: "slot",
+        id: eye.id,
+        property: "attachment",
+        keys: [
+          { time: 0, value: open, curve: "easeInOut" },
+          { time: Number(blinkA.toFixed(4)), value: open, curve: "easeInOut" },
+          { time: Number(closeA.toFixed(4)), value: closed, curve: "easeInOut" },
+          { time: Number(openA.toFixed(4)), value: open, curve: "easeInOut" },
+          { time: Number(blinkB.toFixed(4)), value: open, curve: "easeInOut" },
+          { time: Number(closeB.toFixed(4)), value: closed, curve: "easeInOut" },
+          { time: Number(openB.toFixed(4)), value: open, curve: "easeInOut" },
+          { time: end, value: open, curve: "easeInOut" }
+        ],
+        replace: true
+      },
+      expression: "blink"
+    });
+  }
+  return tasks;
 }
