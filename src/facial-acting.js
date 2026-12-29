@@ -130,7 +130,8 @@ export function planNativeFacialActingForMatches({ plan, matching, characterRigs
   const beats = new Map((plan?.scenes ?? []).flatMap(scene => scene.beats ?? []).map(beat => [beat.id, beat]));
   return (matching?.matches ?? []).flatMap(match => {
     const beat = beats.get(match.beatId);
-    if (!beat || (beat.kind !== "dialogue" && beat.kind !== "action")) return [];
+    const expressiveAction = beat?.kind === "action" && /(?:surpris|astonish|gasp|nod|agree|yes|exactly|happy|smil|sad|sorry|cry|upset|angry|furious|mad|wow|چی[؟?!]|واقعاً|عجب|ناراحت|گریه|متأسف|عصبانی|خشمگین|خوشحال|موافق|درسته|آره|بله)/u.test(normalize(beat.content));
+    if (!beat || (beat.kind !== "dialogue" && !expressiveAction)) return [];
     const slots = characterRigs?.[beat.characterId]?.facialSlots;
     if (!slots) return [];
     return planNativeFacialActingPass(beat, slots, match.animationDuration).map(task => ({
