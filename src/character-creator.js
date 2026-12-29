@@ -128,7 +128,7 @@ export async function createProceduralCharacter(client, options = {}) {
   // Legs: independent thigh, shin and foot chains.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, 0);
+    const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, -90);
     // OpenBone bones extend along their local +X axis. Place each child at
     // its parent's endpoint so the native two-bone IK chain is contiguous.
     const shin = await bone(`${side}-shin`, thigh, legLength, 0, shinLength, 0);
@@ -138,20 +138,20 @@ export async function createProceduralCharacter(client, options = {}) {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "left", softness: 2, stretch: false
     }, `adding ${side} leg inverse kinematics`);
-    await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19 * buildScale, height: 43 * heightScale, radius: 8 }, palette.trousers);
-    await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16 * buildScale, height: 36 * heightScale, radius: 7 }, palette.trousers);
-    await part(`${side}-shoe`, foot, "ellipse", { x: sign * 7, y: -2, width: 30, height: 15 }, palette.shoes);
+    await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: 19 * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
+    await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: 16 * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
+    await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: 15 * buildScale }, palette.shoes);
   }
 
   // Arms are behind the torso; forearms and hands remain independently poseable.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const upper = await bone(`${side}-upper-arm`, root, sign * 23 * buildScale, 55 * heightScale, 31 * heightScale, sign * 8);
-    const fore = await bone(`${side}-forearm`, upper, 0, -31 * heightScale, 28 * heightScale, sign * -5);
-    const hand = await bone(`${side}-hand`, fore, 0, -28 * heightScale, 12 * heightScale, 0);
-    await part(`${side}-sleeve`, upper, "ellipse", { x: 0, y: -14, width: 20, height: 39 }, palette.shirt);
-    await part(`${side}-forearm-skin`, fore, "ellipse", { x: 0, y: -13, width: 15, height: 32 }, palette.skin);
-    await part(`${side}-palm`, hand, "ellipse", { x: 0, y: -3, width: 18, height: 17 }, palette.skin);
+    const upper = await bone(`${side}-upper-arm`, root, sign * 23 * buildScale, 55 * heightScale, 31 * heightScale, -90 + sign * 10);
+    const fore = await bone(`${side}-forearm`, upper, 31 * heightScale, 0, 28 * heightScale, sign * -3);
+    const hand = await bone(`${side}-hand`, fore, 28 * heightScale, 0, 12 * heightScale, 90);
+    await part(`${side}-sleeve`, upper, "ellipse", { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 }, palette.shirt);
+    await part(`${side}-forearm-skin`, fore, "ellipse", { x: 14 * heightScale, y: 0, width: 15, height: 28 * heightScale, rotation: 90 }, palette.skin);
+    await part(`${side}-palm`, hand, "ellipse", { x: 5 * heightScale, y: 0, width: 18, height: 17 }, palette.skin);
   }
 
   const torso = await bone("torso", root, 0, 0, 74 * heightScale);
