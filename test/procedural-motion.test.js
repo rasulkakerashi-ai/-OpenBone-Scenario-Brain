@@ -283,7 +283,7 @@ test("adds restrained anticipation and settle to gestures without duplicating ex
 
 test("uses the actual root bone for stage travel when a rig has no separate pelvis", () => {
   const rootOnlyRig = [
-    { id: "root", name: "root", x: 0, y: 0 },
+    { id: "root", name: "root-bone", x: 0, y: 0 },
     { id: "left-foot-target", name: "left-foot-target", x: -20, y: -80 },
     { id: "right-foot-target", name: "right-foot-target", x: 20, y: -80 },
     { id: "left-arm", name: "left-arm", rotation: 0 },
