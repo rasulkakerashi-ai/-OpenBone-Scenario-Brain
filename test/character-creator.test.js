@@ -54,7 +54,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-collar"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-eyebrow"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "jaw"));
-  assert.deepEqual(calls.filter(call => call.name === "add_shape" && /^mouth_/.test(call.args.name)).map(call => call.args.name),
+  assert.deepEqual(calls.filter(call => call.name === "add_shape" && /^mouth_/.test(call.args.name) && !call.args.skin).map(call => call.args.name),
     ["mouth_rest", "mouth_closed", "mouth_small", "mouth_open", "mouth_wide", "mouth_round"]);
   assert.ok(calls.some(call => call.name === "validate"));
   assert.ok(calls.some(call => call.name === "export_file" && call.args.format === "png" && !call.args.skin));
