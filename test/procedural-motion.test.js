@@ -402,5 +402,5 @@ test("uses a stage-gap travel distance for approach and retreat without changing
   const stop = buildProceduralMotion(beat, bones, "Meeting", { travelDirection: 1, travelDistance: 0 });
   assert.equal(stop.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 0);
   const retreat = buildProceduralMotion({ kind: "action", content: "backs away" }, bones, "Meeting", { travelDirection: -1, travelDistance: 72 });
-  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 72);
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -72);
 });
