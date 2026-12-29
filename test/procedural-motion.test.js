@@ -35,6 +35,32 @@ test("builds walk keyframes from named leg and arm bones using absolute values",
   assert.equal(stationary.timelines.some(item => item.boneId === "hip" && item.property === "x"), false);
 });
 
+test("uses native IK foot targets instead of fighting thigh and shin constraints", () => {
+  const rig = [
+    ...bones,
+    { id: "left-foot-target", name: "left-foot-target", x: -25, y: -82 },
+    { id: "right-foot-target", name: "right-foot-target", x: 25, y: -73 },
+    { id: "left-forearm", name: "left-forearm", rotation: 0 },
+    { id: "right-forearm", name: "right-forearm", rotation: 0 },
+    { id: "left-hand", name: "left-hand", rotation: 0 },
+    { id: "right-hand", name: "right-hand", rotation: 0 }
+  ];
+  const walk = buildProceduralMotion({ kind: "action", content: "walks in place" }, rig, "IK Walk");
+  assert.ok(walk.timelines.some(track => track.boneId === "left-foot-target" && track.property === "x"));
+  assert.ok(walk.timelines.some(track => track.boneId === "right-foot-target" && track.property === "y"));
+  assert.equal(walk.timelines.some(track => /thigh|shin/.test(track.boneId) && track.property === "rotation"), false,
+    "IK-owned leg bones must not receive competing direct rotation keys");
+  assert.ok(walk.timelines.some(track => track.boneId === "left-forearm"), "forearms should counter-swing with the upper arms");
+  assert.ok(walk.timelines.some(track => track.boneId === "left-hand"), "hands should have subtle follow-through");
+  assert.equal(walk.timelines.some(track => track.boneId === "hip" && track.property === "x"), false,
+    "an in-place walk must not translate the character root");
+
+  const jump = buildProceduralMotion({ kind: "action", content: "jumps" }, rig, "IK Jump");
+  assert.ok(jump.timelines.some(track => track.boneId === "left-foot-target" && track.property === "y"));
+  assert.equal(jump.timelines.some(track => /thigh|shin/.test(track.boneId) && track.property === "rotation"), false,
+    "jump must leave IK-owned leg rotations to OpenBone");
+});
+
 test("builds a wave only when an arm bone is identifiable", () => {
   const motion = buildProceduralMotion({ kind: "action", content: "waves hello" }, bones, "Greeting");
   assert.equal(motion.type, "wave");
