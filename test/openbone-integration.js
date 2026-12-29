@@ -30,6 +30,9 @@ function makeLayerPng(width, height, rect, color) {
     raw[row] = 0;
     if (y < rect.y || y >= rect.y + rect.height) continue;
     for (let x = rect.x; x < rect.x + rect.width; x += 1) {
+      const nx = (x + 0.5 - (rect.x + rect.width / 2)) / Math.max(1, rect.width / 2);
+      const ny = (y + 0.5 - (rect.y + rect.height / 2)) / Math.max(1, rect.height / 2);
+      if (nx * nx + ny * ny > 1) continue;
       const offset = row + 1 + x * 4;
       raw[offset] = color[0]; raw[offset + 1] = color[1];
       raw[offset + 2] = color[2]; raw[offset + 3] = 255;
