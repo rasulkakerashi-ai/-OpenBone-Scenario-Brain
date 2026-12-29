@@ -61,3 +61,9 @@ test("allows dialogue reactions to be disabled explicitly for scenario compilati
   const options = parseOptions(["build", "story.txt", "--no-dialogue-reactions"], 2);
   assert.equal(options.autoDialogueReactions, false);
 });
+
+test("parses automatic scenario character generation and output directory", () => {
+  const options = parseOptions(["build", "story.txt", "--auto-characters", "--character-dir", "assets/generated"], 2);
+  assert.equal(options.autoCharacters, true);
+  assert.equal(options.characterOutputDir, "assets/generated");
+});

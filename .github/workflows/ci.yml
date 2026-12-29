@@ -95,6 +95,15 @@ jobs:
           name: openbone-preview-linux
           path: |
             openbone-generated-preview.gif
+            openbone-character-creator-preview.png
+            openbone-character-adventure-preview.png
+            openbone-character-formal-preview.png
+            openbone-character-walk-preview.gif
+            openbone-character-happy-expression.png
+            openbone-character-sad-expression.png
+            openbone-character-surprised-expression.png
+            openbone-character-angry-expression.png
+            openbone-character-custom-design-preview.png
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
@@ -117,6 +126,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install FFmpeg for MP4 integration coverage
+        run: choco install ffmpeg -y --no-progress
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Create a temporary rig, build a sequence and render a GIF

@@ -510,6 +510,18 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       handoffByBeat.set(check.fromBeatId, record);
       generatedPoseHandoffs.push(record);
     }
+    // A raw clip boundary may exceed the direct continuity tolerance while a
+    // measured, verified handoff bridges it in the actual state-machine track.
+    // Report those separately instead of calling a successfully bridged cut
+    // an unresolved discontinuity.
+    const verifiedHandoffPairs = new Set(generatedPoseHandoffs
+      .filter(item => item.verified)
+      .map(item => item.fromBeatId + "\\u0000" + item.toBeatId));
+    poseContinuity.bridgedTransitions = poseContinuity.checks.filter(check =>
+      verifiedHandoffPairs.has(check.fromBeatId + "\\u0000" + check.toBeatId)
+    ).length;
+    poseContinuity.unresolvedTransitions = poseContinuity.discontinuousTransitions - poseContinuity.bridgedTransitions;
+    poseContinuity.continuousAfterHandoffs = poseContinuity.continuousTransitions + poseContinuity.bridgedTransitions;
 
     const characterTracks = concurrent
       ? plan.characters.map(character => ({
