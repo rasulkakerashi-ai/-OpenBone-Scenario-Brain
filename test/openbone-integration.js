@@ -232,6 +232,8 @@ try {
       status: "passed", parts: imported.parts.map(part => part.name),
       tracedMeshes: imported.meshReports.length, meshVertices: imported.stats.vertices,
       autoRigBones: imported.autoRig.rig.bones?.length ?? null,
+      autoRigBoneRecords: imported.autoRig.rig.bones ?? null,
+      meshVertexTransforms: imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? null,
       projectBytes: importedProjectFile.size,
       previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
     };
