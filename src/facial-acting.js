@@ -44,6 +44,45 @@ export function planNativeFacialActingPass(beat, facialSlots, duration = 1) {
     }
   }
 
+  // Animate brows only when the imported default skin contains explicit
+  // neutral and emotional variants. Never switch whole skins or infer artwork.
+  const browAttachments = (facialSlots?.brows ?? []).flatMap(brow => {
+    if (!brow?.id || !Array.isArray(brow.attachments)) return [];
+    const names = brow.attachments;
+    const find = (patterns) => names.find(name => patterns.some(pattern => pattern.test(String(name).toLocaleLowerCase())));
+    const neutral = find([/^(?:eyebrow|brow)[_-]?(?:rest|neutral|normal)$/u]);
+    if (!neutral) return [];
+    let emotional = null;
+    if (/(?:surpris|astonish|gasp|wow|چی[؟?!]|واقعاً|عجب)/u.test(content)) {
+      emotional = find([/(?:raised|up|surpris|astonish)/u]);
+    } else if (/(?:sad|sorry|cry|upset|ناراحت|گریه|متأسف)/u.test(content)) {
+      emotional = find([/(?:sad|inner[_-]?up|concern)/u]);
+    } else if (/(?:angry|furious|mad|عصبانی|خشمگین)/u.test(content)) {
+      emotional = find([/(?:angry|furrow|down|frown)/u]);
+    } else if (/(?:agree|yes|exactly|happy|smil|خوشحال|موافق|درسته|آره|بله)/u.test(content)) {
+      emotional = find([/(?:happy|soft|raised)/u]);
+    }
+    if (!emotional || emotional === neutral) return [];
+    const hold = Math.min(end * 0.72, Math.max(0.18, end * 0.48));
+    return [{
+      tool: "set_keys",
+      arguments: {
+        target: "slot",
+        id: brow.id,
+        property: "attachment",
+        keys: [
+          { time: 0, value: neutral, curve: "easeInOut" },
+          { time: Number((end * 0.16).toFixed(4)), value: emotional, curve: "easeInOut" },
+          { time: Number(hold.toFixed(4)), value: emotional, curve: "easeInOut" },
+          { time: end, value: neutral, curve: "easeInOut" }
+        ],
+        replace: true
+      },
+      expression: "brow_" + emotional
+    }];
+  });
+  tasks.push(...browAttachments);
+
   // Two short, asynchronous-looking blinks on the eye-white slots. The
   // imported default skin must explicitly contain both open and closed art.
   for (const eye of facialSlots?.eyes ?? []) {
