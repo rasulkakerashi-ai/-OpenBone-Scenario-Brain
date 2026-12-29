@@ -193,6 +193,10 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
   await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
   await part("shirt-pocket-flap", torso, "polygon", { points: [9, 43, 21, 43, 15, 37] }, palette.accent, palette.outline, 1);
+  await part("shirt-left-seam", torso, "rect", { x: -18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
+  await part("shirt-right-seam", torso, "rect", { x: 18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
+  await part("shirt-button-1", torso, "ellipse", { x: 0, y: 27, width: 3, height: 3 }, palette.accent, palette.accent, 0);
+  await part("shirt-button-2", torso, "ellipse", { x: 0, y: 18, width: 3, height: 3 }, palette.accent, palette.accent, 0);
   await part("belt", torso, "rect", { x: 0, y: 1, width: 39, height: 7, radius: 2 }, "#5b4034", palette.outline, 1.5);
   await part("belt-buckle", torso, "rect", { x: 0, y: 1, width: 8, height: 8, radius: 1 }, palette.accent, palette.outline, 1);
 
@@ -201,11 +205,28 @@ export async function createProceduralCharacter(client, options = {}) {
 
   const head = await bone("head", neck, 0, 18 * heightScale, 48 * headScale);
   await part("face", head, "ellipse", { x: 0, y: 18 * headScale, width: headWidth, height: headHeight }, palette.skin);
+  await part("left-ear-inner", head, "ellipse", { x: -29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
+  await part("right-ear-inner", head, "ellipse", { x: 29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
+  await part("left-cheek", head, "ellipse", { x: -17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
+  await part("right-cheek", head, "ellipse", { x: 17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
   const hairStyle = appearance.hairStyle ?? "short";
   if (hairStyle !== "bald") {
     const hairGeometry = hairStyle === "long" ? { x:0,y:43,width:62*headScale,height:31*headScale } : hairStyle === "curly" ? { x:0,y:45,width:68*headScale,height:39*headScale } : { x:0,y:43,width:62*headScale,height:31*headScale };
     await part("hair-cap", head, "ellipse", hairGeometry, palette.hair);
     if (hairStyle !== "long") await part("hair-fringe", head, "polygon", { points: hairStyle === "spiky" ? [-27,38,-20,58,-10,43,0,60,10,43,24,55,25,30,-25,28] : [-27,38,-18,53,-4,42,8,54,25,39,24,30,-25,28] }, palette.hair);
+    if (hairStyle === "curly") {
+      // Distinct curl clusters keep curly-haired characters from collapsing into
+      // the same smooth cap silhouette as short-haired characters.
+      for (const [index, x, y, size] of [
+        [1,-25,49,15],[2,-13,57,16],[3,0,60,17],[4,14,55,16],[5,26,47,14]
+      ]) await part("hair-curl-" + index, head, "ellipse",
+        { x, y, width: size, height: size * 0.88 }, palette.hair, palette.outline, 1.4);
+    } else if (hairStyle === "spiky") {
+      await part("hair-side-tuft-left", head, "polygon",
+        { points: [-27,39,-34,50,-23,48,-18,42] }, palette.hair, palette.outline, 1.2);
+      await part("hair-side-tuft-right", head, "polygon",
+        { points: [27,39,34,50,23,48,18,42] }, palette.hair, palette.outline, 1.2);
+    }
     if (hairStyle === "long") for (const side of ["left","right"]) {
       const sign = side === "left" ? -1 : 1;
       const hairBone = await bone(side + "-hair-swing", head, sign * 24, 20, 42, sign * -3);
