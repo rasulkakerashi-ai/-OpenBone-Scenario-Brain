@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { buildProceduralMotion } from "./procedural-motion.js";
-import { planNativeFacialActingPass } from "./facial-acting.js";
+import { planNativeFacialActingForMatches } from "./facial-acting.js";
 import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
@@ -342,17 +342,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           });
           mutationCount += 1;
         }
-        const facialTasks = planNativeFacialActingPass(
-          beat, characterRigs?.[beat.characterId]?.facialSlots, motion.duration
-        );
-        for (const task of facialTasks) {
-          await call(client, task.tool, { animation: motion.name, ...task.arguments });
-          mutationCount += 1;
-          facialActing.push({
-            beatId: beat.id, characterId: beat.characterId,
-            animation: motion.name, expression: task.expression, status: "applied"
-          });
-        }
         generatedByType.set(motionKey, motion.name);
         generatedMapping[beat.id] = motion.name;
         generatedMotions.push({
@@ -387,6 +376,17 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     for (const item of facialActing) {
       const occurrenceAnimation = occurrenceByBeat.get(item.beatId);
       if (occurrenceAnimation) item.animation = occurrenceAnimation;
+    }
+    // Apply face acting to the exact per-beat occurrence clip used at runtime.
+    // This also covers imported/reused dialogue animations, not just generated clips.
+    const facialTasks = planNativeFacialActingForMatches({ plan, matching, characterRigs });
+    for (const task of facialTasks) {
+      await call(client, task.tool, { animation: task.animation, ...task.arguments });
+      mutationCount += 1;
+      facialActing.push({
+        beatId: task.beatId, characterId: task.characterId,
+        animation: task.animation, expression: task.expression, status: "applied"
+      });
     }
     // Use OpenBone's own foot-contact cleanup on per-beat copies only. Never
     // mutate a reusable source clip shared by another scene or character.
