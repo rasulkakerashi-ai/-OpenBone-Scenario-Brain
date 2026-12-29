@@ -246,11 +246,13 @@ try {
     assert.ok((await stat(imported.walkPreview)).size > 1000, "OpenBone must export the imported character walk GIF");
     const walkSetup = JSON.parse(toolText(await creatorClient.callTool({ name: "inspect_pose", arguments: { animation: "Walk-Imported", time: 0 } })));
     const walkMid = JSON.parse(toolText(await creatorClient.callTool({ name: "inspect_pose", arguments: { animation: "Walk-Imported", time: 0.5 } })));
-    const poseByName = pose => new Map((pose.bones ?? []).map(bone => [bone.name, bone]));
+    const poseByName = pose => new Map((Array.isArray(pose) ? pose : (pose.bones ?? [])).map(bone => [bone.bone ?? bone.name, bone]));
     const setupFeet = poseByName(walkSetup), midFeet = poseByName(walkMid);
     for (const foot of ["foot_target_l", "foot_target_r"]) {
       assert.ok(setupFeet.has(foot) && midFeet.has(foot), `native IK foot target ${foot} must be inspectable; setup=${JSON.stringify(walkSetup).slice(0,4000)}; mid=${JSON.stringify(walkMid).slice(0,4000)}`);
-      assert.notEqual(midFeet.get(foot).x, setupFeet.get(foot).x, `imported walk must move ${foot} horizontally`);
+      const setupX = setupFeet.get(foot).worldX ?? setupFeet.get(foot).x;
+      const midX = midFeet.get(foot).worldX ?? midFeet.get(foot).x;
+      assert.notEqual(midX, setupX, `imported walk must move ${foot} horizontally`);
     }
     assert.ok(imported.autoRig.plan.parts.length >= anatomy.length - 1, "native AutoRig dry-run should identify the character anatomy");
     assert.ok((imported.autoRig.rig.bones?.length ?? 0) >= 8, "native AutoRig should build a multi-limb skeleton");

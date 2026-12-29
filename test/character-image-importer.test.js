@@ -12,7 +12,7 @@ function png(width,height) {
 function fakeClient(calls) {
  return {async callTool({name,arguments:args}) {
   calls.push({name,args});
-  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head","foot_target_l","foot_target_r","upper_arm_l","upper_arm_r"].map(name=>({name})),warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:9}:name==="inspect_pose"?{bones:[{name:"root",x:0,y:0},{name:"foot_target_l",x:-12,y:-60},{name:"foot_target_r",x:12,y:-60},{name:"upper_arm_l",x:-10,y:20},{name:"upper_arm_r",x:10,y:20}]}:{};
+  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head","foot_target_l","foot_target_r","upper_arm_l","upper_arm_r"].map(name=>({name})),warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:9}:name==="inspect_pose"?[{bone:"root",worldX:0,worldY:0},{bone:"foot_target_l",worldX:-12,worldY:-60},{bone:"foot_target_r",worldX:12,worldY:-60},{bone:"upper_arm_l",worldX:-10,worldY:20},{bone:"upper_arm_r",worldX:10,worldY:20}]:{};
   return {content:[{type:"text",text:JSON.stringify(data)}]};
  }};
 }

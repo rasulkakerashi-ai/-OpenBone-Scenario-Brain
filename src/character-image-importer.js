@@ -110,13 +110,13 @@ export async function importLayeredCharacter(client, options={}) {
   let walkPreview=null;
   if(importedWalkTargets.length===2) {
     const setup=await call(client,"inspect_pose",{},"reading imported foot target setup positions");
-    const poseBones=Array.isArray(setup.bones)?setup.bones:[];
-    const byName=new Map(poseBones.map(bone=>[bone.name,bone]));
+    const poseBones=Array.isArray(setup)?setup:(Array.isArray(setup.bones)?setup.bones:[]);
+    const byName=new Map(poseBones.map(bone=>[bone.bone ?? bone.name,bone]));
     await call(client,"create_animation",{name:"Walk-Imported",duration:1},"creating native imported-character walk");
     for(const [name,side] of [["foot_target_l",-1],["foot_target_r",1]]) {
       const base=byName.get(name) ?? {};
-      const x=Number.isFinite(base.x)?base.x:0;
-      const y=Number.isFinite(base.y)?base.y:0;
+      const x=Number.isFinite(base.worldX)?base.worldX:(Number.isFinite(base.x)?base.x:0);
+      const y=Number.isFinite(base.worldY)?base.worldY:(Number.isFinite(base.y)?base.y:0);
       await call(client,"set_keys",{animation:"Walk-Imported",target:"bone",id:name,property:"x",keys:[
         {time:0,value:x-side*5,curve:"easeInOut"},{time:0.5,value:x+side*5,curve:"easeInOut"},{time:1,value:x-side*5}
       ]},`keying ${name} horizontal stride`);
