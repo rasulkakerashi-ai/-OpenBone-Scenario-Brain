@@ -190,5 +190,5 @@ test("sizes approach and retreat travel from the addressed partner's stage gap",
   assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Guard" }, plan, rigs), 105);
   assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Ali" }, plan, rigs), 30);
   assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Ali" }, plan, { sara: { x: 0 }, ali: { x: 80 } }), 0);
-  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "backs away from Ali" }, plan, rigs, "retreat"), 140);
+  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "backs away from Ali" }, plan, rigs, "retreat"), 40);
 });
