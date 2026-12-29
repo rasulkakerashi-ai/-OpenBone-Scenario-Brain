@@ -1,4 +1,3 @@
-import { } from "node:assert";
 const COLOR = /^#[0-9a-f]{6}$/iu;
 const ENUMS = { build: ["slim", "average", "stocky", "heavy", "athletic"], hairStyle: ["short", "spiky", "long", "curly", "bald"], beard: ["none", "stubble", "mustache", "short", "long"], outfit: ["casual", "formal", "adventure", "traditional", "work"] };
 const DEFAULTS = { build: "average", hairStyle: "short", beard: "none", outfit: "casual", height: "average", headSize: "average" };
