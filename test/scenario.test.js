@@ -245,7 +245,7 @@ test("routes English and Persian group dialogue reactions to explicit recipients
     "Dialogue: sara | No, I disagree. | 2 | 0 | to=ali,reza",
     "Dialogue: ali | I hear you. | 1 | 3",
     "Dialogue: reza | Let us discuss. | 1 | 3"
-  ].join("\\n"));
+  ].join("\n"));
   const englishPlan = compileScenario(english);
   const englishReactions = englishPlan.scenes[0].beats.filter(beat => beat.generated && beat.reactionForBeatId === "scene-1-beat-1");
   assert.deepEqual(englishReactions.map(beat => beat.characterId), ["ali", "reza"]);
@@ -259,7 +259,7 @@ test("routes English and Persian group dialogue reactions to explicit recipients
     "گفتگو: sara | واقعاً؟ | 2 | 0 | to=ali",
     "گفتگو: ali | بله | 1 | 3",
     "گفتگو: reza | من هم گوش می‌دهم | 1 | 3"
-  ].join("\\n"));
+  ].join("\n"));
   const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
   assert.deepEqual(persianReactions.map(beat => beat.characterId), ["ali"]);
   assert.equal(persianReactions[0].content, "looks surprised and gasps");
@@ -267,6 +267,6 @@ test("routes English and Persian group dialogue reactions to explicit recipients
 
 test("rejects undeclared or self-addressed dialogue recipients", () => {
   const prefix = ["Character: sara | Sara", "Character: ali | Ali", "Scene: Group"];
-  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=ghost"].join("\\n")), /recipients must be declared/);
-  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=sara"].join("\\n")), /recipients must be declared/);
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=ghost"].join("\n")), /recipients must be declared/);
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=sara"].join("\n")), /recipients must be declared/);
 });
