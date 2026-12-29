@@ -9,6 +9,7 @@ import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 import { createProceduralCharacter } from "../src/character-creator.js";
+import { characterSpecToOptions } from "../src/character-spec.js";
 
 
 async function addStageEnvironment(client, rootBone) {
@@ -69,6 +70,8 @@ const creatorSadPath = join(directory, "native-created-hero-sad-expression.png")
 const creatorSurprisedPath = join(directory, "native-created-hero-surprised-expression.png");
 const creatorAngryPath = join(directory, "native-created-hero-angry-expression.png");
 const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
+const customCharacterPath = join(directory, "native-created-elder-sage.obone");
+const customCharacterPreviewPath = join(directory, "native-created-elder-sage-preview.png");
 let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
 const audioStagePath = join(directory, "ci-audio-stage.obone");
@@ -124,6 +127,37 @@ try {
       expressionPreviewBytes: { Happy: happyPreview.size, Sad: sadPreview.size, Surprised: surprisedPreview.size, Angry: angryPreview.size },
       skinSets: created.skinSets, walkGifBytes: walkPreview.size
     };
+    const elderSpec = {
+      name: "Elder Sage",
+      description: "A tall stocky elderly man with long white hair, a long white beard, traditional brown clothes and a wooden cane.",
+      body: { build: "stocky", height: "tall", headSize: "large" },
+      appearance: {
+        hairStyle: "long", beard: "long", outfit: "traditional",
+        skin: "#d99b72", hairColor: "#eeeeee", shirt: "#72543a",
+        trousers: "#493c32", shoes: "#302820", accent: "#c5a15b",
+        iris: "#526b72", accessory: "cane", role: "wise elder"
+      }
+    };
+    const customCreated = await createProceduralCharacter(creatorClient, {
+      ...characterSpecToOptions(elderSpec),
+      output: customCharacterPath,
+      preview: customCharacterPreviewPath
+    });
+    assert.equal(customCreated.name, "Elder Sage");
+    assert.equal(customCreated.bones, 19, "the cane must be a separate rigged prop bone");
+    assert.equal(customCreated.designSpec.body.build, "stocky");
+    assert.ok(customCreated.validation?.issues?.length === 0, "custom design must pass native OpenBone validation");
+    assert.ok((await stat(customCharacterPath)).size > 1000, "custom character project must be saved");
+    assert.ok((await stat(customCharacterPreviewPath)).size > 1000, "custom character must render to a PNG");
+    characterCreatorSummary.customDesign = {
+      name: customCreated.name, bones: customCreated.bones,
+      build: customCreated.designSpec.body.build,
+      hairStyle: customCreated.designSpec.appearance.hairStyle,
+      beard: customCreated.designSpec.appearance.beard,
+      outfit: customCreated.designSpec.appearance.outfit,
+      accessory: customCreated.designSpec.appearance.accessory,
+      previewBytes: (await stat(customCharacterPreviewPath)).size
+    };
     if (process.env.GITHUB_WORKSPACE) {
       await Promise.all([
         copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
@@ -133,7 +167,8 @@ try {
         copyFile(creatorSadPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-sad-expression.png")),
         copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
-        copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif"))
+        copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
+        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png"))
       ]);
     }
   } finally {
