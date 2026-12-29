@@ -410,7 +410,7 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["left-hand"], "rotation", [[0, 0], [0.25, 4], [0.5, 0], [0.75, -4], [1, 0]]],
     [bones["right-hand"], "rotation", [[0, 0], [0.25, -4], [0.5, 0], [0.75, 4], [1, 0]]],
     [torso, "rotation", [[0, -2], [0.25, 1], [0.5, 2], [0.75, -1], [1, -2]]],
-    [head, "rotation", [[0, 1], [0.25, -1], [0.5, -1], [0.75, 1], [1, 1]],
+    [head, "rotation", [[0, 1], [0.25, -1], [0.5, -1], [0.75, 1], [1, 1]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
   // Let OpenBone's native foot-contact solver pin stance phases in place,
