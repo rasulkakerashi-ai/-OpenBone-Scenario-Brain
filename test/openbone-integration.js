@@ -249,7 +249,7 @@ try {
     const poseByName = pose => new Map((pose.bones ?? []).map(bone => [bone.name, bone]));
     const setupFeet = poseByName(walkSetup), midFeet = poseByName(walkMid);
     for (const foot of ["foot_target_l", "foot_target_r"]) {
-      assert.ok(setupFeet.has(foot) && midFeet.has(foot), `native IK foot target ${foot} must be inspectable`);
+      assert.ok(setupFeet.has(foot) && midFeet.has(foot), `native IK foot target ${foot} must be inspectable; setup=${JSON.stringify(walkSetup).slice(0,4000)}; mid=${JSON.stringify(walkMid).slice(0,4000)}`);
       assert.notEqual(midFeet.get(foot).x, setupFeet.get(foot).x, `imported walk must move ${foot} horizontally`);
     }
     assert.ok(imported.autoRig.plan.parts.length >= anatomy.length - 1, "native AutoRig dry-run should identify the character anatomy");
