@@ -37,7 +37,11 @@ test("imports a three-view character using one native rig, three skins and view 
   assert.equal(calls.filter(c=>c.name==="add_skin").length,3);
   assert.equal(calls.filter(c=>c.name==="add_region").length,8);
   assert.equal(calls.filter(c=>c.name==="set_keys"&&c.args.target==="skin").length,3);
-  assert.ok(calls.some(c=>c.name==="render_frame"&&c.args.animation==="View-Front"));
+  assert.deepEqual(Object.keys(result.previews),["front","profile","back"]);
+  assert.equal(result.preview,result.previews.front);
+  assert.equal(calls.filter(c=>c.name==="render_frame").length,3);
+  assert.equal(calls.filter(c=>c.name==="export_file").length,3);
+  assert.deepEqual(calls.filter(c=>c.name==="render_frame").map(c=>c.args.animation),["View-Front","View-Profile","View-Back"]);
   assert.ok(calls.some(c=>c.name==="save_project"));
   assert.deepEqual(png(120,180),await readFile(join(result.assetsDir,"front-torso.png")));
  } finally {await rm(dir,{recursive:true,force:true});}

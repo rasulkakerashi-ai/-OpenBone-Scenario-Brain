@@ -219,13 +219,16 @@ try {
     assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
     const importedProjectFile = await stat(importedCharacterPath);
-    const importedPreviewFile = await stat(imported.preview);
+    const importedPreviewFiles = await Promise.all(["front", "profile", "back"].map(view => stat(imported.previews[view])));
     assert.ok(importedProjectFile.size > 1000, "OpenBone must save the imported layered character project");
-    assert.ok(importedPreviewFile.size > 1000, "OpenBone must render a preview of the imported layered character");
+    for (const [index, view] of ["front", "profile", "back"].entries()) {
+      assert.ok(importedPreviewFiles[index].size > 1000, `OpenBone must export the ${view} view preview`);
+    }
     characterCreatorSummary.layeredImport = {
       status: "passed", parts: imported.parts.map(part => part.name),
       autoRigBones: imported.autoRig.rig.bones?.length ?? null,
-      projectBytes: importedProjectFile.size, previewBytes: importedPreviewFile.size
+      projectBytes: importedProjectFile.size,
+      previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
     };
     if (process.env.GITHUB_WORKSPACE) {
       await copyFile(imported.preview, join(process.env.GITHUB_WORKSPACE, "openbone-layered-import-preview.png"));

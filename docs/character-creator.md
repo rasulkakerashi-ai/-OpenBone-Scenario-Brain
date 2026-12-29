@@ -97,3 +97,11 @@ The multi-view importer accepts a JSON manifest with the same anatomical part na
 ```
 
 Save this as `art/story-hero-views.json`. Scenario Brain builds the rig once from the front view using OpenBone native AutoRig, then attaches the corresponding profile/back art to the same slots in native `Profile` and `Back` skins. It creates `Front`, `Profile` and `Back` skin sets plus `View-Front`, `View-Profile` and `View-Back` helper clips with native skin keys. The front attachments remain the setup-pose artwork. This does not invent side/back artwork: the artist must provide genuine turnarounds with matching part names and aligned canvas positions. The three views share one skeleton; complex perspective-specific bone offsets may still need manual tuning in OpenBone.
+
+
+The importer exports three independent transparent PNG previews beside the project:
+- `<name>-front.png`
+- `<name>-profile.png`
+- `<name>-back.png`
+
+These previews are rendered by OpenBone from the corresponding native view-switch clips, not assembled by the importer.

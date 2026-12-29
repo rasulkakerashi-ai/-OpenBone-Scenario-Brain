@@ -116,11 +116,16 @@ export async function importLayeredCharacter(client, options={}) {
   const validation=await call(client,"validate",{},"validating imported character");
   const stats=await call(client,"get_stats",{},"measuring imported character");
   const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
-  const preview=output.replace(/\.obone$/iu,"-preview.png");
-  const rendered=await client.callTool({name:"render_frame",arguments:{animation:"View-Front",time:0,showBones:false,showBoundingBoxes:false}});
-  if(rendered?.isError) throw new Error(`OpenBone failed while rendering imported character preview: ${toolText(rendered).slice(0,240)}`);
-  const exported=await client.callTool({name:"export_file",arguments:{format:"png",out:preview,transparent:true}});
-  if(exported?.isError) throw new Error(`OpenBone failed while exporting imported character preview: ${toolText(exported).slice(0,240)}`);
+  const previews={};
+  for(const viewName of ["front","profile","back"]) {
+    const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;
+    const previewPath=output.replace(/\\.obone$/iu,`-${viewName}.png`);
+    const rendered=await client.callTool({name:"render_frame",arguments:{animation,time:0,showBones:false,showBoundingBoxes:false}});
+    if(rendered?.isError) throw new Error(`OpenBone failed while rendering ${viewName} character preview: ${toolText(rendered).slice(0,240)}`);
+    const exported=await client.callTool({name:"export_file",arguments:{format:"png",out:previewPath,transparent:true}});
+    if(exported?.isError) throw new Error(`OpenBone failed while exporting ${viewName} character preview: ${toolText(exported).slice(0,240)}`);
+    previews[viewName]=previewPath;
+  }
   await call(client,"save_project",{path:output},"saving imported character");
-  return {name:options.name.trim(),project:output,assetsDir,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,preview};
+  return {name:options.name.trim(),project:output,assetsDir,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,previews,preview:previews.front};
 }
