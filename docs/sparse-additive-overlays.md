@@ -13,3 +13,8 @@ Scenario Brain's procedural motion generator emits absolute property values base
 This is deliberately a sparse allowlist, **not an OpenBone body-part mask**. The function only plans tracks; it does not mutate a project or claim the layer is playable. Integration must create the native state-machine layer with `blend: "add"`, attach a state/animation to that layer, then apply the returned deltas with native `set_keys`. That integration requires a separate end-to-end render acceptance test before it is enabled in scenario compilation.
 
 Run the unit tests with `npm test`.
+
+
+## Native adapter
+
+`src/sparse-overlay-native.js` materializes a validated plan with OpenBone's native MCP operations: it creates a dedicated animation, writes only selected bone/property delta tracks with `set_keys`, adds a state-machine layer using `blend: "add"`, and assigns the animation to that layer with `add_state`. The adapter preflights required tools and validates all tracks before its first mutation. It remains a low-level building block and is not yet enabled in scenario compilation; render-based acceptance and production one-shot scheduling are still required.
