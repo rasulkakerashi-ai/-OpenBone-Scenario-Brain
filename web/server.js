@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -60,6 +60,17 @@ async function ensureFile(path) {
   return path;
 }
 async function handleApi(req,res,url) {
+  if(req.method==="GET" && url.pathname==="/api/files") {
+    const entries=[];
+    for (const folder of [UPLOADS,OUTPUTS]) {
+      for (const name of await readdir(folder)) {
+        const path=join(folder,name);
+        const info=await stat(path);
+        if(info.isFile()) entries.push({name,path:path.slice(WORK.length+1).split(sep).join("/"),size:info.size});
+      }
+    }
+    return json(res,200,{files:entries.sort((a,b)=>a.name.localeCompare(b.name))});
+  }
   if(req.method==="GET" && url.pathname==="/api/status") {
     let ollama=false;
     try { const response=await fetch("http://127.0.0.1:11434/api/tags",{signal:AbortSignal.timeout(900)}); ollama=response.ok; } catch {}
@@ -117,6 +128,10 @@ async function handleApi(req,res,url) {
     const args=[mode,scenario,"--project",project];
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
+    if(input.character && mode==="build") {
+      const character=await ensureFile(safeWorkspacePath(input.character));
+      args.push("--character",safeId(input.characterId||"hero")+"="+character);
+    }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
     const result=await runCli(args,30*60*1000);
