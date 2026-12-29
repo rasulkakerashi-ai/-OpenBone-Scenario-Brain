@@ -10,7 +10,7 @@ node src/cli.js character create --name "Story Hero" --out characters/story-hero
 
 The built-in template creates an 18-bone rig with separate torso, neck, head, jaw, upper arms, forearms, hands, thighs, shins, feet and independent foot IK targets. Native two-bone IK constraints are added to both legs so the feet can be repositioned without manually solving the leg joints. Face details are separate vector attachments. The `Mouth` slot includes `mouth_rest`, `mouth_closed`, `mouth_small`, `mouth_open`, `mouth_wide` and `mouth_round` attachments, with a jaw bone for generated speaking gestures. This makes the starter rig compatible with the project's six-shape dialogue/lip-sync mapping. It creates seven editable native clips (`Idle`, `Walk`, `Run`, `Talk`, `Wave`, `Jump`, `Point`), validates the project, measures rig complexity with `get_stats` and exports a PNG preview. The face and outfit include ears, brows, eye highlights, collar, pocket, belt and buckle details, all as separate recolourable vector attachments.
 
-Two additional editable OpenBone outfit skins are included: `Adventure` and `Formal`. They reuse the existing garment slots and attachment names, so outfit switching does not alter the skeleton, mouth mapping or animation clips.
+Two additional editable OpenBone outfit skins are included: `Adventure` and `Formal`. They reuse the existing garment slots and attachment names, so outfit switching does not alter the skeleton, mouth mapping or animation clips. The creator exports three still previews (default, Adventure and Formal) plus a native one-second `Walk` GIF next to the `.obone` file. The result JSON reports the skin names, constraint count, rig statistics and preview paths.
 
 Optional palette flags:
 - `--skin #e8aa78`
