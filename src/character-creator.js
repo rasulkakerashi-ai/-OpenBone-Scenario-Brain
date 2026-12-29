@@ -46,9 +46,15 @@ export async function autoRigCharacter(client, options = {}) {
   // must not leave a misleading half-prepared output beside the user's project.
   try {
     const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
-    if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
+    if (opened?.isError) {
+      const detail = (opened.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\n");
+      throw new Error("OpenBone could not open the copied project: " + (detail || "OpenBone MCP tool call failed."));
+    }
     const summaryResponse = await client.callTool({ name: "get_summary", arguments: {} });
-    if (summaryResponse?.isError) throw new Error("OpenBone could not inspect the copied project: " + toolText(summaryResponse));
+    if (summaryResponse?.isError) {
+      const detail = (summaryResponse.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\n");
+      throw new Error("OpenBone could not inspect the copied project: " + (detail || "OpenBone MCP tool call failed."));
+    }
     const summaryText = toolText(summaryResponse);
     try { before = JSON.parse(summaryText); }
     catch { before = { summary: summaryText }; }
