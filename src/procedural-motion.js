@@ -181,10 +181,20 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
   } else if (type === "talk") {
     requireBones([...g.jaw, ...g.head, ...g.torso], "Speaking gesture requires a recognizable jaw, head or torso bone.");
     duration = 1.2;
-    add(g.jaw, "rotation", () => [[0, 0], [0.16, 10], [0.32, 1], [0.48, 12], [0.64, 0], [0.8, 8], [1, 0]]);
+    const line = normalize(beat.content);
+    const question = /[?؟]$/u.test(line);
+    const emphatic = /[!！]$/u.test(line);
+    const trailingPause = /(?:\\.\\.\\.|…|،|,)$/u.test(line);
+    const mouth = emphatic ? 15 : question ? 11 : 12;
+    const jawRhythm = trailingPause
+      ? [[0, 0], [0.14, mouth], [0.3, 1], [0.48, mouth * 0.85], [0.62, 0], [0.78, 0], [0.88, mouth * 0.55], [1, 0]]
+      : [[0, 0], [0.16, mouth], [0.32, 1], [0.48, mouth * 0.9], [0.64, 0], [0.8, mouth * 0.65], [1, 0]];
+    add(g.jaw, "rotation", () => jawRhythm);
     const gaze = Math.sign(options.gazeDirection ?? 0) * 10;
-    add(g.head, "rotation", () => [[0, 0], [0.2, gaze * 0.55], [0.45, gaze], [0.7, gaze * 0.8], [1, gaze]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5 + gaze * 0.12], [0.5, -1 + gaze * 0.12], [0.75, 1.5 + gaze * 0.12], [1, gaze * 0.12]]);
+    const questionTilt = question ? -2.5 : 0;
+    const emphasisNod = emphatic ? 2 : 0;
+    add(g.head, "rotation", () => [[0, 0], [0.2, gaze * 0.55], [0.45, gaze + emphasisNod], [0.7, gaze * 0.8 + questionTilt], [1, gaze + questionTilt]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5 + gaze * 0.12], [0.5, -1 + gaze * 0.12 + emphasisNod * 0.2], [0.75, 1.5 + gaze * 0.12], [1, gaze * 0.12]]);
   } else if (type === "look") {
     requireBones([...g.head, ...g.torso], "Look-around requires a recognizable head or torso bone.");
     duration = 1.25;
