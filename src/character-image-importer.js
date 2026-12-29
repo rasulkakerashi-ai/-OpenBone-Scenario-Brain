@@ -5,7 +5,7 @@ import { toolText } from "./openbone-client.js";
 function resultJson(response, label) {
   const text = toolText(response);
   try { return JSON.parse(text); }
-  catch { if (/^no issues found\\.?$/iu.test(text.trim())) return { issues: [] }; throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 200)}`); }
+  catch { if (/^no issues found\.?$/iu.test(text.trim())) return { issues: [] }; throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 200)}`); }
 }
 async function call(client, name, args, label=name) {
   const response = await client.callTool({ name, arguments: args });
@@ -82,7 +82,7 @@ export async function importLayeredCharacter(client, options={}) {
   for(const part of prepared.front) {
     const target=join(assetsDir,`front-${part.name}.png`);
     await copyFile(part.source,target,1);
-    const src=relative(dirname(output),target).split("\\\\").join("/");
+    const src=relative(dirname(output),target).split("\\").join("/");
     const image=await call(client,"add_image",{name:`front-${part.name}`,src,width:part.size.width,height:part.size.height},`registering front ${part.name} image`);
     imageIds[`front:${part.name}`]=image.id ?? image.image?.id ?? `front-${part.name}`;
     const slot=await call(client,"add_slot",{name:part.name,bone:root},`creating ${part.name} slot`);
@@ -101,7 +101,7 @@ export async function importLayeredCharacter(client, options={}) {
       if(!imageId) {
         const target=join(assetsDir,`${viewName}-${part.name}.png`);
         await copyFile(part.source,target,1);
-        const src=relative(dirname(output),target).split("\\\\").join("/");
+        const src=relative(dirname(output),target).split("\\").join("/");
         const image=await call(client,"add_image",{name:`${viewName}-${part.name}`,src,width:part.size.width,height:part.size.height},`registering ${viewName} ${part.name} image`);
         imageId=image.id ?? image.image?.id ?? `${viewName}-${part.name}`;
         imageIds[`${viewName}:${part.name}`]=imageId;
@@ -116,7 +116,7 @@ export async function importLayeredCharacter(client, options={}) {
   const validation=await call(client,"validate",{},"validating imported character");
   const stats=await call(client,"get_stats",{},"measuring imported character");
   const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
-  const preview=output.replace(/\\.obone$/iu,"-preview.png");
+  const preview=output.replace(/\.obone$/iu,"-preview.png");
   const rendered=await client.callTool({name:"render_frame",arguments:{animation:"View-Front",time:0,showBones:false,showBoundingBoxes:false}});
   if(rendered?.isError) throw new Error(`OpenBone failed while rendering imported character preview: ${toolText(rendered).slice(0,240)}`);
   const exported=await client.callTool({name:"export_file",arguments:{format:"png",out:preview,transparent:true}});

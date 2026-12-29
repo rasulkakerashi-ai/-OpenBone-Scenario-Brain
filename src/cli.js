@@ -163,22 +163,16 @@ function parseCharacterImportOptions(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === "--no-ik") options.ik = false;
-    else if (["--name", "--out", "--part", "--views"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+    else if (["--name", "--out", "--views"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
       const value = argv[++i];
       if (flag === "--name") options.name = value;
       else if (flag === "--out") options.output = value;
       else if (flag === "--views") options.viewsPath = value;
-      else {
-        const split = value.indexOf("=");
-        if (split < 1 || split === value.length - 1) throw new Error("--part format is slot-name=path/to/part.png.");
-        options.parts.push({ name: value.slice(0, split), path: value.slice(split + 1) });
-      }
     } else throw new Error(`Unknown or incomplete character import option: ${flag}`);
   }
   if (!options.name?.trim()) throw new Error('character import requires --name "Character Name".');
   if (!options.output) throw new Error("character import requires --out <new-project.obone>.");
-  if (options.viewsPath && options.parts.length) throw new Error("Use either --views or repeated --part options, not both.");
-  if (!options.viewsPath && options.parts.length < 2) throw new Error("character import needs --views <manifest.json> (front/profile/back) or at least two --part entries for the front view.");
+  if (!options.viewsPath) throw new Error("character import requires --views <manifest.json> with front, profile and back artwork.");
   return options;
 }
 
