@@ -43,6 +43,34 @@ export function inferCharacterTravelDirection(beat, plan, rigs) {
   return Math.sign(Number(target.rig.x) - currentX) || fallback;
 }
 
+/**
+ * Estimate a safe horizontal travel distance from the actor to the addressed
+ * or nearest staged partner. Approach stops short of the partner; retreat
+ * opens the gap without crossing the stage. Unknown layouts retain the
+ * conservative legacy distance.
+ */
+export function inferCharacterTravelDistance(beat, plan, rigs, type = "approach") {
+  const currentX = Number(rigs?.[beat?.characterId]?.x);
+  if (!Number.isFinite(currentX)) return type === "retreat" ? 105 : 105;
+  const content = normalizeCharacterText(beat?.content);
+  const candidates = (plan?.characters ?? [])
+    .filter(character => character.id !== beat.characterId)
+    .map(character => ({ character, x: Number(rigs?.[character.id]?.x) }))
+    .filter(item => Number.isFinite(item.x));
+  if (!candidates.length) return 105;
+  const named = candidates.find(({ character }) => [character.id, character.name].some(value => {
+    const token = normalizeCharacterText(value);
+    return token.length > 1 && content.includes(token);
+  }));
+  const target = named ?? candidates.sort((a, b) =>
+    Math.abs(a.x - currentX) - Math.abs(b.x - currentX)
+  )[0];
+  const gap = Math.abs(target.x - currentX);
+  if (type === "approach") return Number(Math.max(0, Math.min(105, gap - 110)).toFixed(2));
+  if (type === "retreat") return Number(Math.max(35, Math.min(140, 180 - gap)).toFixed(2));
+  return 105;
+}
+
 function descendantsOf(bones, rootId) {
   const found = new Set([rootId]);
   let changed = true;
