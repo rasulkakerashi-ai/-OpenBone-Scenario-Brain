@@ -176,3 +176,8 @@ Launch the local browser interface with `npm run studio` (or `start-studio.sh` /
 The **کنسول توسعه** view shows the Node.js, Ollama and FFmpeg checks, recent server request events, browser JavaScript errors and failed promise events. The server keeps a bounded in-memory ring buffer of the latest 300 events; the browser keeps up to 100 client-side events. Logs can be copied for troubleshooting. Clearing the view clears only browser-side entries; it does not erase the server log buffer.
 
 OpenBone is reported as available on demand, not as permanently connected: the MCP process is launched by project CLI operations. This distinction avoids presenting an unverified connection as healthy. The diagnostics endpoint is read-only and does not run an animation or modify project files.
+
+
+## Browser studio: native OpenBone project overview
+
+In **پروژه و ریگ**, choose an imported `.obone` file and run **بررسی پروژه**. The overview is populated by the existing CLI inspection workflow, which starts the OpenBone MCP server and invokes its native `open_project`, `get_summary`, `get_document` (skeleton and animations), and `validate` tools. The UI shows counts only when the returned native data exposes recognizable collections or count fields; the complete raw sections remain visible so an unfamiliar MCP response is not silently misrepresented. The tool count is the number advertised by the connected MCP server for that inspection, not a hard-coded catalog claim.
