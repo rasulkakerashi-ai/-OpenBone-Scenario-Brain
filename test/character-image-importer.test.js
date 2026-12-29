@@ -12,7 +12,7 @@ function png(width,height) {
 function fakeClient(calls) {
  return {async callTool({name,arguments:args}) {
   calls.push({name,args});
-  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head"],warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:9}:name==="inspect_pose"?{bones:[{name:"root",x:0,y:0},{name:"foot_target_l",x:-12,y:-60},{name:"foot_target_r",x:12,y:-60},{name:"upper_arm_l",x:-10,y:20},{name:"upper_arm_r",x:10,y:20}]}:{};
+  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head","foot_target_l","foot_target_r","upper_arm_l","upper_arm_r"].map(name=>({name})),warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:9}:name==="inspect_pose"?{bones:[{name:"root",x:0,y:0},{name:"foot_target_l",x:-12,y:-60},{name:"foot_target_r",x:12,y:-60},{name:"upper_arm_l",x:-10,y:20},{name:"upper_arm_r",x:10,y:20}]}:{};
   return {content:[{type:"text",text:JSON.stringify(data)}]};
  }};
 }
@@ -33,7 +33,7 @@ test("imports a three-view character using one native rig, three skins and view 
   assert.equal(result.walkAnimation,"Walk-Imported");
   assert.equal(result.walkPreview,join(dir,"hero-walk.gif"));
   assert.equal(calls.filter(c=>c.name==="create_animation"&&c.args.name==="Walk-Imported").length,1);
-  assert.equal(calls.filter(c=>c.name==="set_keys"&&c.args.animation==="Walk-Imported").length,8);
+  assert.equal(calls.filter(c=>c.name==="set_keys"&&c.args.animation==="Walk-Imported").length,6);
   assert.ok(calls.some(c=>c.name==="render_frame"&&c.args.animation==="Walk-Imported"&&c.args.time===0.5));
   assert.ok(calls.some(c=>c.name==="export_file"&&c.args.format==="gif"&&c.args.animation==="Walk-Imported"));
   assert.equal(result.deformMeshes,false);
