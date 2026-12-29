@@ -12,6 +12,7 @@ import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
 import { connectOpenBone } from "./openbone-client.js";
 import { createProceduralCharacter, autoRigCharacter } from "./character-creator.js";
+import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
   console.log("Usage:");
@@ -140,7 +141,7 @@ function parseCharacterCreateOptions(argv) {
     ["--name", "name"], ["--out", "output"], ["--preview", "preview"],
     ["--skin", "skin"], ["--hair", "hair"], ["--shirt", "shirt"],
     ["--trousers", "trousers"], ["--shoes", "shoes"],
-    ["--accent", "accent"], ["--background", "background"]
+    ["--accent", "accent"], ["--background", "background"], ["--prompt", "prompt"], ["--model", "model"], ["--ollama-url", "ollamaUrl"]
   ]);
   for (let i = 0; i < argv.length; i += 1) {
     const key = flags.get(argv[i]);
@@ -192,7 +193,8 @@ async function main(argv) {
     const options = parseCharacterCreateOptions(argv.slice(2));
     const client = await connectOpenBone();
     try {
-      const result = await createProceduralCharacter(client, options);
+      const design = options.prompt ? characterSpecToOptions(await interpretCharacterDescription(options.prompt, { model: options.model, baseUrl: options.ollamaUrl })) : options;
+      const result = await createProceduralCharacter(client, { ...options, ...design, output: options.output });
       console.log(JSON.stringify(result, null, 2));
       return result.validation?.issues?.length ? 1 : 0;
     } finally {
