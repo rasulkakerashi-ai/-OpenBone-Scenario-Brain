@@ -5,7 +5,7 @@ import { toolText } from "./openbone-client.js";
 function resultJson(response, label) {
   const text = toolText(response);
   try { return JSON.parse(text); }
-  catch { if (/^no issues found\\.?$/iu.test(text.trim())) return { issues: [] }; throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 200)}`); }
+  catch { if (/^no issues found\.?$/iu.test(text.trim())) return { issues: [] }; throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 200)}`); }
 }
 async function call(client, name, args, label=name) {
   const response = await client.callTool({ name, arguments: args });
@@ -68,7 +68,7 @@ export async function importLayeredCharacter(client, options={}) {
     const validation=await call(client,"validate",{},"validating imported character");
     const stats=await call(client,"get_stats",{},"measuring imported character");
     const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
-    const preview=output.replace(/\\.obone$/iu,"-preview.png");
+    const preview=output.replace(/\.obone$/iu,"-preview.png");
     await call(client,"render_frame",{showBones:false,showBoundingBoxes:false}, "rendering imported character preview");
     await call(client,"export_file",{format:"png",out:preview,transparent:true},"exporting imported character preview");
     await call(client,"save_project",{path:output},"saving imported character");
