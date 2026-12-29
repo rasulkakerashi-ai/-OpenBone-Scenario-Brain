@@ -424,6 +424,17 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
+  // Side-profile gait: OpenBone mirrors the near-side cycle without
+  // front-view reflection, then offsets the opposite side by half a cycle.
+  await animation("Walk-Profile", 1, [
+    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 9 * buildScale], [1, -hipWidth]]],
+    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -73 * heightScale], [1, -82 * heightScale]]],
+    [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
+    [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
+  ]);
+  await invoke(client, "mirror_keys", {
+    animation: "Walk-Profile", sides: "swap", flip: false, offset: 0.5
+  }, "mirroring the side-profile walk with native OpenBone gait rules");
   await animation("Run", 0.72, [
     [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 13], [1, -hipWidth]]],
     [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -58 * heightScale], [1, -82 * heightScale]]],
@@ -483,6 +494,11 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `exporting the ${expression.name} expression preview`);
     expressionPreviews[expression.name] = expressionExport.path ?? expressionPath;
   }
+  const profileWalkPreviewPath = output.replace(/\\.obone$/iu, "-walk-profile.gif");
+  const profileWalkExport = await invoke(client, "export_file", {
+    format: "gif", animation: "Walk-Profile", duration: 1, fps: 12,
+    out: profileWalkPreviewPath, transparent: false
+  }, "exporting the native profile Walk animation preview");
   const walkPreviewPath = output.replace(/\.obone$/iu, "-walk.gif");
   const walkExport = await invoke(client, "export_file", {
     format: "gif", animation: "Walk", duration: 1, fps: 12,
@@ -490,11 +506,11 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "exporting the native Walk animation preview");
   return {
     name, designSpec: spec, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
-    walkPreview: walkExport.path ?? walkPreviewPath,
+    walkPreview: walkExport.path ?? walkPreviewPath,\n    profileWalkPreview: profileWalkExport.path ?? profileWalkPreviewPath,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
-    animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
+    animations: ["Blink", "Idle", "Walk", "Walk-Profile", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, stats, exported
   };
 }
