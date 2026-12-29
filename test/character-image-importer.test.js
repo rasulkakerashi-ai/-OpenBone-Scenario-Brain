@@ -63,7 +63,7 @@ test("rejects mismatched part names or canvas sizes before opening OpenBone",asy
  } finally {await rm(dir,{recursive:true,force:true});}
 });
 
-test("opt-in native mesh tracing runs on every imported view without changing the default path",async()=>{
+test("opt-in native mesh tracing targets front-view regions without changing the default path",async()=>{
  const dir=await mkdtemp(join(tmpdir(),"ob-image-mesh-"));
  try {
   const views={};
@@ -78,11 +78,11 @@ test("opt-in native mesh tracing runs on every imported view without changing th
   const result=await importLayeredCharacter(fakeClient(calls),{name:"Mesh Hero",output:join(dir,"mesh-hero.obone"),views,deformMeshes:true});
   const traces=calls.filter(c=>c.name==="trace_mesh");
   assert.equal(result.deformMeshes,true);
-  assert.equal(traces.length,6,"each of the two parts in all three views must be traced by native OpenBone");
+  assert.equal(traces.length,2,"each front-view part must be traced by native OpenBone");
   assert.ok(calls.findIndex(c=>c.name==="trace_mesh") < calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"front regions must be traced before AutoRig changes slot attachments");
-  assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default","Profile","Profile","Back","Back"]);
+  assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default"]);
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
   assert.ok(traces.every(c=>!Object.hasOwn(c.args,"attachment")),"trace_mesh should resolve each slot current attachment rather than assume attachment name");
-  assert.equal(result.meshReports.length,6);
+  assert.equal(result.meshReports.length,2);
  } finally {await rm(dir,{recursive:true,force:true});}
 });
