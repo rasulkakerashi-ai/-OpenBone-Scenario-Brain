@@ -73,7 +73,13 @@ export function validateScenarioObject(value) {
       if (at !== undefined && (!Number.isFinite(at) || at < 0 || at > 3600)) {
         throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has an invalid start time (at).`);
       }
-      return { kind: beat.kind, characterId, content, ...(duration === undefined ? {} : { duration }), ...(at === undefined ? {} : { at }) };
+      const targetCharacterIds = beat.targetCharacterIds === undefined ? undefined : beat.targetCharacterIds;
+      if (targetCharacterIds !== undefined) {
+        if (beat.kind !== "dialogue" || !Array.isArray(targetCharacterIds) || targetCharacterIds.some(id => typeof id !== "string" || !ids.has(id) || id === characterId)) {
+          throw new Error(`Scene "${sceneTitle}" beat ${beatIndex + 1} has invalid dialogue recipients.`);
+        }
+      }
+      return { kind: beat.kind, characterId, content, ...(duration === undefined ? {} : { duration }), ...(at === undefined ? {} : { at }), ...(targetCharacterIds === undefined ? {} : { targetCharacterIds: [...new Set(targetCharacterIds)] }) };
     });
     return { id: `scene-${sceneIndex + 1}`, title: sceneTitle, beats };
   });
@@ -146,8 +152,18 @@ export function parseScenario(source) {
     const content = fields[1];
     const duration = parseNumber(fields[2], index + 1, "duration");
     const at = parseNumber(fields[3], index + 1, "start time (at)", true);
-    if (fields.length < 2 || !characterId || !content || fields.length > 4) {
-      throw new Error(`Line ${index + 1}: ${kind} format is "character_id | content | optional_duration | optional_start_time".`);
+    const recipientField = fields[4];
+    let targetCharacterIds;
+    if (recipientField !== undefined) {
+      const match = /^to=(.+)$/iu.exec(recipientField);
+      if (kind !== "dialogue" || !match) throw new Error(`Line ${index + 1}: the fifth field is only valid for dialogue and must be "to=character_id[,character_id]".`);
+      targetCharacterIds = [...new Set(match[1].split(",").map(id => id.trim()).filter(Boolean))];
+      if (!targetCharacterIds.length || targetCharacterIds.some(id => !characterIds.has(id) || id === characterId)) {
+        throw new Error(`Line ${index + 1}: dialogue recipients must be declared characters other than the speaker.`);
+      }
+    }
+    if (fields.length < 2 || !characterId || !content || fields.length > 5) {
+      throw new Error(`Line ${index + 1}: ${kind} format is "character_id | content | optional_duration | optional_start_time | optional_to=character_id[,character_id]".`);
     }
     if (!characterIds.has(characterId)) {
       throw new Error(`Line ${index + 1}: character "${characterId}" must be declared before use.`);
@@ -158,7 +174,8 @@ export function parseScenario(source) {
       characterId,
       content,
       ...(duration === undefined ? {} : { duration }),
-      ...(at === undefined ? {} : { at })
+      ...(at === undefined ? {} : { at }),
+      ...(targetCharacterIds === undefined ? {} : { targetCharacterIds })
     });
   }
 
