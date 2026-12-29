@@ -139,6 +139,22 @@ async function handleApi(req,res,url) {
     const result=await runCli(["inspect",project]);
     return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
   }
+  if(req.method==="POST" && url.pathname==="/api/refine-meshes") {
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
+    if(!Array.isArray(input.meshes) || !input.meshes.length) throw new Error("Provide at least one confirmed mesh mapping.");
+    const output=join(OUTPUTS,"character-refined-"+Date.now()+"-"+randomUUID().slice(0,6)+".obone");
+    const args=["character","mesh","--project",project,"--out",output];
+    for(const mesh of input.meshes) {
+      if(!mesh || typeof mesh.slot!=="string" || typeof mesh.attachment!=="string" || !Array.isArray(mesh.bones) || !mesh.bones.length || mesh.bones.some(b=>typeof b!=="string" || !b.trim())) throw new Error("Each mapping needs slot, attachment and one or more exact bone names.");
+      args.push("--mesh",mesh.slot+"="+mesh.attachment,"--bones",mesh.slot+"="+mesh.bones.join(","));
+      if(mesh.skin) args.push("--skin",mesh.slot+"="+String(mesh.skin));
+    }
+    const result=await runCli(args);
+    const report=JSON.parse(result.stdout),info=await stat(output);
+    const previewPath=report.preview;
+    const preview=previewPath && existsSync(previewPath) ? {name:basename(previewPath),path:previewPath.slice(WORK.length+1).split(sep).join("/"),size:(await stat(previewPath)).size} : null;
+    return json(res,200,{ok:true,result:report,file:{name:basename(output),path:output.slice(WORK.length+1).split(sep).join("/"),size:info.size},preview});
+  }
   if(req.method==="POST" && url.pathname==="/api/map-suggestions") {
     const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
     const result=await runCli(["character","map","--project",project]);
