@@ -63,6 +63,15 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_skin_set" && call.args.name === "Adventure-Happy"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "y"));
+  const leftWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x");
+  const rightWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "x");
+  assert.deepEqual(leftWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1], "walk stride must have four alternating phases and a seamless loop");
+  assert.deepEqual(rightWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1]);
+  assert.equal(leftWalkX.args.keys[1].value, -15, "left foot should swing forward during the first half stride");
+  assert.equal(rightWalkX.args.keys[1].value, 15, "right foot should counter-swing during the first half stride");
+  assert.equal(leftWalkX.args.keys[3].value, -35, "left foot should counter-swing during the second half stride");
+  assert.equal(rightWalkX.args.keys[3].value, 35, "right foot should swing forward during the second half stride");
+
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Run" && call.args.id === "left-foot-target" && call.args.property === "y"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && call.args.id === "right-foot-target" && call.args.property === "y"));
   assert.ok(!calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && /^(left|right)-thigh$/u.test(call.args.id)), "Jump must not key IK-controlled thigh rotations");
