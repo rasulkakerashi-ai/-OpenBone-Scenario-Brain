@@ -70,6 +70,7 @@ const creatorSadPath = join(directory, "native-created-hero-sad-expression.png")
 const creatorSurprisedPath = join(directory, "native-created-hero-surprised-expression.png");
 const creatorAngryPath = join(directory, "native-created-hero-angry-expression.png");
 const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
+const creatorProfileWalkPath = join(directory, "native-created-hero-walk-profile.gif");
 const customCharacterPath = join(directory, "native-created-elder-sage.obone");
 const customCharacterPreviewPath = join(directory, "native-created-elder-sage-preview.png");
 let characterCreatorSummary;
@@ -103,9 +104,9 @@ try {
     assert.deepEqual(created.skins, ["default", "Adventure", "Formal", "Happy", "Sad", "Surprised", "Angry"]);
     assert.equal(created.skinSets.length, 8, "outfits and expressions must be composable as native skin sets");
     assert.ok(created.stats, "native OpenBone rig statistics must be collected");
-    assert.deepEqual(created.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
+    assert.deepEqual(created.animations, ["Blink", "Idle", "Walk", "Walk-Profile", "Run", "Talk", "Wave", "Jump", "Point"]);
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
-    const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview] = await Promise.all([
+    const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview, profileWalkPreview] = await Promise.all([
       stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),
       stat(creatorFormalPath), stat(creatorHappyPath), stat(creatorSadPath),
       stat(creatorSurprisedPath), stat(creatorAngryPath), stat(creatorWalkPath)
@@ -119,13 +120,14 @@ try {
     assert.ok(surprisedPreview.size > 1000, "OpenBone must export the Surprised expression preview");
     assert.ok(angryPreview.size > 1000, "OpenBone must export the Angry expression preview");
     assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
+    assert.ok(profileWalkPreview.size > 1000, "OpenBone must export the native side-profile Walk GIF preview");
     characterCreatorSummary = {
       status: "passed", bones: created.bones, constraints: created.constraints,
       skins: created.skins, animations: created.animations, stats: created.stats,
       projectBytes: characterFile.size, previewBytes: characterPreview.size,
       adventureBytes: adventurePreview.size, formalBytes: formalPreview.size,
       expressionPreviewBytes: { Happy: happyPreview.size, Sad: sadPreview.size, Surprised: surprisedPreview.size, Angry: angryPreview.size },
-      skinSets: created.skinSets, walkGifBytes: walkPreview.size
+      skinSets: created.skinSets, walkGifBytes: walkPreview.size, profileWalkGifBytes: profileWalkPreview.size
     };
     const elderSpec = {
       name: "Elder Sage",
@@ -168,6 +170,7 @@ try {
         copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
         copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
         copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
+        copyFile(creatorProfileWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-profile-preview.gif")),
         copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png"))
       ]);
     }
