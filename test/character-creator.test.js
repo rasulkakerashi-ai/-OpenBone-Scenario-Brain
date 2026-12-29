@@ -91,7 +91,9 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop" && call.args.parent === "right-hand"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "facial-hair" && call.args.shape === "polygon"));
-  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));\n  assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "left-hair-secondary-motion"));\n  assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "right-hair-secondary-motion"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));
+  assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "left-hair-secondary-motion"));
+  assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "right-hair-secondary-motion"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 42));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
 });
