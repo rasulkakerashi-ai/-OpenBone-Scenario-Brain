@@ -124,6 +124,7 @@ export async function inspectOpenBoneProject(projectPath, options = {}) {
       client.callTool({ name: "get_summary", arguments: {} }),
       client.callTool({ name: "get_document", arguments: { section: "skeleton" } }),
       client.callTool({ name: "get_document", arguments: { section: "animations" } }),
+      client.callTool({ name: "get_document", arguments: { section: "all" } }),
       client.callTool({ name: "validate", arguments: { hints: false } })
     ]);
 
@@ -133,6 +134,8 @@ export async function inspectOpenBoneProject(projectPath, options = {}) {
       summary: parseJsonOrText(toolText(summary)),
       skeleton: parseJsonOrText(toolText(skeleton)),
       animations: parseJsonOrText(toolText(animations)),
+      document: parseJsonOrText(toolText(document)),
+      structure: summarizeOpenBoneStructure(parseJsonOrText(toolText(document))),
       validation: parseJsonOrText(toolText(validation))
     };
   } finally {
