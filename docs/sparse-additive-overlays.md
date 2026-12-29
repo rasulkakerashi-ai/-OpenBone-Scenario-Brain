@@ -10,7 +10,7 @@ Scenario Brain's procedural motion generator emits absolute property values base
 - Rejects unknown bones, unsupported properties, missing setup values, malformed/non-monotonic key times and overlays exceeding the configured track budget.
 - Reports every skipped track with a reason; it never silently broadens the mask.
 
-This is deliberately a sparse allowlist, **not an OpenBone body-part mask**. The function only plans tracks; it does not mutate a project or claim the layer is playable. Integration must create the native state-machine layer with `blend: "add"`, attach a state/animation to that layer, then apply the returned deltas with native `set_keys`. That integration requires a separate end-to-end render acceptance test before it is enabled in scenario compilation.
+This is deliberately a sparse allowlist, **not an OpenBone body-part mask**. The function only plans tracks; it does not mutate a project or claim the layer is playable. Integration must create the native state-machine layer with `blend: "add"`, attach a state/animation to that layer, then restore each track setup value to its delta keys before sending absolute values to native `set_keys`. OpenBone itself computes the additive difference from setup pose; sending raw deltas as absolute keys would shift the bone toward the origin. That integration requires a separate end-to-end render acceptance test before it is enabled in scenario compilation.
 
 Run the unit tests with `npm test`.
 
