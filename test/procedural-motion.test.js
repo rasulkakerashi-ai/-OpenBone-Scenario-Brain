@@ -205,3 +205,12 @@ test("approach and retreat travel toward or away from the staged partner directi
   assert.equal(retreatFromLeft.travelDirection, -1);
   assert.equal(retreatX.keys.at(-1).value, 105);
 });
+
+test("builds a native head-shake timeline for disagreement reactions", () => {
+  const beat = { kind: "action", content: "shakes head in disagreement" };
+  const motion = buildProceduralMotion(beat, bones);
+  assert.equal(inferMotionType(beat), "shake");
+  assert.ok(motion.timelines.some(item => item.boneId === "head" && item.property === "rotation"));
+  assert.ok(motion.timelines.some(item => item.boneId === "torso" && item.property === "rotation"));
+  assert.equal(motion.duration, 0.9);
+});
