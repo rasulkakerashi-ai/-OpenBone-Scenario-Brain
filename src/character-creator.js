@@ -31,7 +31,10 @@ export async function autoRigCharacter(client, options = {}) {
   if (!options.project) throw new Error("An input .obone project is required.");
   const defaultOutput = /\.obone$/iu.test(input) ? input.replace(/\.obone$/iu, "-rigged.obone") : `${input}-rigged.obone`;
   const output = resolve(options.output ?? defaultOutput);
+  const previewDefault = /\.obone$/iu.test(output) ? output.replace(/\.obone$/iu, "-preview.png") : `${output}-preview.png`;
+  const previewPath = resolve(options.preview ?? previewDefault);
   if (input === output) throw new Error("Auto-rig output must differ from the source project; the source is preserved.");
+  if (previewPath === input || previewPath === output) throw new Error("Auto-rig preview must be a separate file from the source and output projects.");
   await mkdir(dirname(output), { recursive: true });
   await copyFile(input, output, constants.COPYFILE_EXCL);
   let before;
@@ -42,8 +45,7 @@ export async function autoRigCharacter(client, options = {}) {
     details: options.details ?? "share",
     ...(options.root ? { root: options.root } : {})
   };
-  // Keep the copied source safe: failures during opening, inspection or planning
-  // must not leave a misleading half-prepared output beside the user's project.
+  let previewMayExist = false;
   try {
     const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
     if (opened?.isError) {
@@ -58,36 +60,34 @@ export async function autoRigCharacter(client, options = {}) {
     const summaryText = toolText(summaryResponse);
     try { before = JSON.parse(summaryText); }
     catch { before = { summary: summaryText }; }
-    // Ask OpenBone for its native joint/part plan before allowing it to alter the copy.
     plan = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: true }, "planning the native character skeleton");
+    if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
+    const noBones = Array.isArray(plan.bones) && plan.bones.length === 0;
+    const noParts = Array.isArray(plan.parts) && plan.parts.length === 0;
+    if (noBones && (noParts || !Array.isArray(plan.parts))) {
+      throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
+    }
+    const rigged = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: false }, "building the native character skeleton");
+    const validation = await invoke(client, "validate", { hints: true }, "validating the auto-rigged character");
+    if (Array.isArray(validation.issues) && validation.issues.length) {
+      throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
+    }
+    const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
+    if (saved?.isError) throw new Error("OpenBone could not save the auto-rigged project: " + toolText(saved));
+    const pose = await invoke(client, "inspect_pose", {}, "inspecting the native auto-rig setup pose");
+    const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
+    if (rendered?.isError) throw new Error(toolText(rendered));
+    previewMayExist = true;
+    const preview = await invoke(client, "export_file", {
+      format: "png", out: previewPath, transparent: false
+    }, "exporting the auto-rigged character preview");
+    const stats = await invoke(client, "get_stats", {}, "measuring the auto-rigged character");
+    return { project: output, preview: preview.path ?? previewPath, before, plan, rigged, pose, validation, stats };
   } catch (error) {
     await unlink(output).catch(() => {});
+    if (previewMayExist) await unlink(previewPath).catch(() => {});
     throw error;
   }
-  if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
-  const noBones = Array.isArray(plan.bones) && plan.bones.length === 0;
-  const noParts = Array.isArray(plan.parts) && plan.parts.length === 0;
-  if (noBones && (noParts || !Array.isArray(plan.parts))) {
-    await unlink(output).catch(() => {});
-    throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
-  }
-  const rigged = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: false }, "building the native character skeleton");
-  const validation = await invoke(client, "validate", { hints: true }, "validating the auto-rigged character");
-  if (Array.isArray(validation.issues) && validation.issues.length) {
-    throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
-  }
-  const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
-  if (saved?.isError) throw new Error("OpenBone could not save the auto-rigged project: " + toolText(saved));
-  const pose = await invoke(client, "inspect_pose", {}, "inspecting the native auto-rig setup pose");
-  const previewDefault = /\.obone$/iu.test(output) ? output.replace(/\.obone$/iu, "-preview.png") : `${output}-preview.png`;
-  const previewPath = resolve(options.preview ?? previewDefault);
-  const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
-  if (rendered?.isError) throw new Error(toolText(rendered));
-  const preview = await invoke(client, "export_file", {
-    format: "png", out: previewPath, transparent: false
-  }, "exporting the auto-rigged character preview");
-  const stats = await invoke(client, "get_stats", {}, "measuring the auto-rigged character");
-  return { project: output, preview: preview.path ?? previewPath, before, plan, rigged, pose, validation, stats };
 }
 
 /**
