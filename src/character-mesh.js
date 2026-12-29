@@ -6,8 +6,8 @@ import { toolText } from "./openbone-client.js";
 async function call(client, name, args) {
   const raw = toolText(await client.callTool({ name, arguments: args }));
   try { return JSON.parse(raw); } catch {
-    if (/^no issues found\\.?$/iu.test(raw.trim()) || /^validation (passed|successful)\\.?$/iu.test(raw.trim())) return { issues: [], message: raw.trim() };
-    const saved = raw.trim().match(/^Saved\\s+(.+?)\\s+\\(([\\d.]+)\\s*(B|KB|MB)\\)(?:\\s+.*)?$/iu);
+    if (/^no issues found\.?$/iu.test(raw.trim()) || /^validation (passed|successful)\.?$/iu.test(raw.trim())) return { issues: [], message: raw.trim() };
+    const saved = raw.trim().match(/^Saved\s+(.+?)\s+\(([\d.]+)\s*(B|KB|MB)\)(?:\s+.*)?$/iu);
     if (saved) return { path: saved[1], size: Number(saved[2]), unit: saved[3], message: raw.trim() };
     throw new Error("OpenBone returned an unreadable response from " + name + ": " + raw.slice(0, 240));
   }
@@ -18,7 +18,7 @@ export async function refineCharacterMeshes(client, options = {}) {
   if (!options.project) throw new Error("An input .obone project is required.");
   if (!Array.isArray(options.meshes) || !options.meshes.length) throw new Error("Supply explicit --mesh and --bones mappings.");
   const input = resolve(options.project);
-  const output = resolve(options.output ?? input.replace(/\.obone$/iu, "-deformed.obone"));
+  const output = resolve(options.output ?? (input.toLowerCase().endsWith(".obone") ? input.slice(0, -6) + "-deformed.obone" : input + "-deformed.obone"));
   const preview = resolve(options.preview ?? output.replace(/\.obone$/iu, "-preview.png"));
   if (new Set([input, output, preview]).size !== 3) throw new Error("Source, output and preview paths must be different.");
   const seen = new Set();
