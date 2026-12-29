@@ -38,7 +38,7 @@ export async function applySparseAdditiveOverlay(client, {
   const tracks = plan.tracks.map((track, index) => {
     if (!track || typeof track.boneId !== "string" || !track.boneId ||
         !["x", "y", "rotation"].includes(track.property) ||
-        !Array.isArray(track.keys) || track.keys.length < 2) {
+        !Number.isFinite(track.setupValue) || !Array.isArray(track.keys) || track.keys.length < 2) {
       throw new TypeError("Overlay track " + index + " is malformed.");
     }
     let previous = -Infinity;
@@ -48,7 +48,7 @@ export async function applySparseAdditiveOverlay(client, {
         throw new TypeError("Overlay track " + index + " has invalid key " + keyIndex + ".");
       }
       previous = key.time;
-      return { time: key.time, value: key.value, curve: key.curve ?? "linear" };
+      return { time: key.time, value: track.setupValue + key.value, curve: key.curve ?? "linear" };
     });
     return { boneId: track.boneId, property: track.property, keys };
   });
