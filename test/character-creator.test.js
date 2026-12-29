@@ -110,7 +110,7 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 42));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
   const customAdventureBody = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body");
-  assert.equal(customAdventureBody.args.width, undefined, "traditional polygon outfits should retain their polygon silhouette");
+  assert.ok(Array.isArray(customAdventureBody.args.points), "traditional polygon outfits should retain their polygon silhouette");
   const customAdventureTrouser = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-trouser");
   assert.ok(customAdventureTrouser.args.height > 43, "outfit changes must retain tall-character leg proportions");
   assert.ok(customAdventureTrouser.args.width > 19, "outfit changes must retain heavy-character limb width");
