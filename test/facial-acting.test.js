@@ -58,3 +58,29 @@ test("skips eye slots without an authored closed-eye attachment", () => {
   }, 2);
   assert.deepEqual(tasks, []);
 });
+
+test("uses authored eyebrow variants for surprise and anger without skin switching", () => {
+  const slots = {
+    brows: [
+      { id: "left-brow", attachments: ["brow_neutral", "brow_raised", "brow_furrowed"] },
+      { id: "right-brow", attachments: ["brow_neutral", "brow_raised", "brow_furrowed"] }
+    ]
+  };
+  const surprise = planNativeFacialActingPass({ content: "Wow! Really?" }, slots, 2);
+  assert.deepEqual(surprise.map(task => task.arguments.id), ["left-brow", "right-brow"]);
+  assert.ok(surprise.every(task => task.expression === "brow_brow_raised"));
+  assert.deepEqual(surprise[0].arguments.keys.map(key => key.value), [
+    "brow_neutral", "brow_raised", "brow_raised", "brow_neutral"
+  ]);
+  const anger = planNativeFacialActingPass({ content: "She is angry" }, slots, 2);
+  assert.ok(anger.every(task => task.expression === "brow_brow_furrowed"));
+});
+
+test("does not guess eyebrow variants when neutral or emotional art is missing", () => {
+  assert.deepEqual(planNativeFacialActingPass({ content: "Wow!" }, {
+    brows: [{ id: "brow", attachments: ["brow_base", "brow_raised"] }]
+  }), []);
+  assert.deepEqual(planNativeFacialActingPass({ content: "Wow!" }, {
+    brows: [{ id: "brow", attachments: ["brow_neutral"] }]
+  }), []);
+});
