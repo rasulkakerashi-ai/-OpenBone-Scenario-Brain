@@ -116,3 +116,21 @@ test("plans facial acting on matched imported dialogue and generated listener-re
   assert.ok(tasks.some(task => task.arguments.id === "mouth"));
   assert.equal(tasks.some(task => task.animation === "Imported_Walk"), false);
 });
+
+test("plans native facial acting for explicitly authored emotional action beats", async () => {
+  const { planNativeFacialActingForMatches } = await import("../src/facial-acting.js");
+  const plan = { scenes: [{ beats: [
+    { id: "surprise-action", kind: "action", characterId: "mira", content: "looks surprised and gasps", generated: false }
+  ] }] };
+  const characterRigs = { mira: { facialSlots: {
+    mouth: { id: "mouth", attachments: ["mouth_rest", "mouth_round"] }
+  } } };
+  const tasks = planNativeFacialActingForMatches({
+    plan,
+    matching: { matches: [
+      { beatId: "surprise-action", animationName: "Imported_Surprise_Action", animationDuration: 1.2 }
+    ] },
+    characterRigs
+  });
+  assert.ok(tasks.some(task => task.animation === "Imported_Surprise_Action" && task.expression === "mouth_round"));
+});
