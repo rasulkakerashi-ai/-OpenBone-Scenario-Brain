@@ -12,6 +12,28 @@ node src/cli.js character create --prompt "A tall, stocky elderly man with long 
 
 The interpreter validates all generated fields before OpenBone is modified. Supported variation includes body build (slim, average, athletic, stocky, heavy), height, head size, hair style (short, spiky, long, curly, bald), facial hair, palette colours and simple accessories (glasses, hat, backpack or cane). The generated body proportions affect bone lengths and torso/head geometry; facial hair, hair variants and accessories are separate native slots/shapes. The original description and structured spec are returned to the caller for traceability. If Ollama is unavailable or returns invalid data, creation stops instead of silently generating a default character.
 
+## Inspect and map an imported character
+
+First inspect the exact names supplied by the imported OpenBone document, then request conservative mapping suggestions:
+
+```bash
+node src/cli.js inspect imports/character.obone
+node src/cli.js character map --project imports/character.obone
+```
+
+The mapping assistant compares attachment and bone names already present in the document. It reports up to three candidates, a confidence band and an explicit confirmation requirement. It does not invent bones, rename parts, or apply a mapping automatically. Generic names such as `layer_07` remain unmapped until a person identifies them.
+
+After confirming the actual slot, attachment, optional skin and influencing bones, pass those exact names to the native mesh pipeline:
+
+```bash
+node src/cli.js character mesh --project imports/character.obone \
+  --mesh torso=shirt --bones torso=torso,neck \
+  --mesh left-arm=sleeve --bones left-arm=left-upper-arm,left-forearm \
+  --out outputs/character-refined.obone
+```
+
+The browser studio offers the same read-only **پیشنهاد نگاشت قطعات** action after selecting an imported project. It displays advisory results only; the native mesh refinement remains a separate, explicit action. Source projects are preserved and the mesh pipeline validates the output before saving.
+
 ## Create a character
 
 ```bash
