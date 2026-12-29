@@ -193,3 +193,6 @@ The browser studio can inspect an imported OpenBone project, display conservativ
 ### Browser studio: long-story segmented rendering
 
 The scenario build panel enables segmented rendering by default. It calls the existing `render-segments` CLI path, which renders each chunk through OpenBone on a copied stage project, measures and carries character root positions between segments, verifies the generated GIF/MP4 files, and joins the MP4 chunks with FFmpeg. Each segment is capped at 20 seconds and 12 beats; overlapping multi-character acting clusters remain atomic. Enable automatic character rigs for multi-character stories, or supply explicit per-character rigs through the CLI. This is a real render path, not a slideshow or a browser-side animation substitute.
+
+
+The browser storyboard now renders scene cards, per-beat timeline bars, character/dialogue labels, exact beat IDs with a copy action, and a collapsible raw JSON view. Timeline geometry is a visualization of the compiled plan; it does not pretend to edit or animate the OpenBone project.
