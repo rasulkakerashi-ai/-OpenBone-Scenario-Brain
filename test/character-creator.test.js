@@ -141,7 +141,8 @@ test("auto-rigs a copied user project with native OpenBone tools and preserves t
   const client = {
     async callTool({ name, arguments: args }) {
       calls.push({ name, args });
-      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso", "head"], warnings: [] }) }] };
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso", "head"], warnings: [], dryRun: args.dryRun }) }] };
+      if (name === "inspect_pose") return { content: [{ type: "text", text: JSON.stringify({ bones: [{ name: "root", x: 0, y: 0, rotation: 0 }] }) }] };
       if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
       if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
       if (name === "get_stats") return { content: [{ type: "text", text: JSON.stringify({ bones: 8, slots: 10 }) }] };
@@ -154,7 +155,12 @@ test("auto-rigs a copied user project with native OpenBone tools and preserves t
     assert.equal(await readFile(output, "utf8"), "original user character project");
     assert.equal(result.project, output);
     assert.equal(result.preview, preview);
+    assert.equal(calls.filter(call => call.name === "auto_rig").length, 2, "native AutoRig must plan first and then apply");
     assert.equal(calls.find(call => call.name === "auto_rig").args.ik, true);
+    assert.equal(calls.find(call => call.name === "auto_rig").args.dryRun, true);
+    assert.equal(calls.filter(call => call.name === "auto_rig")[1].args.dryRun, false);
+    assert.ok(calls.some(call => call.name === "inspect_pose"), "native setup pose must be inspected after rigging");
+    assert.ok(result.pose.bones.length > 0);
     assert.ok(calls.some(call => call.name === "get_summary"));
     assert.ok(calls.some(call => call.name === "save_project"));
     assert.ok(calls.some(call => call.name === "validate"));
