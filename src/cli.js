@@ -232,7 +232,7 @@ async function runCharacterMesh(argv) {
       const slot = value.slice(0, split), part = value.slice(split + 1);
       if (flag === "--mesh") options.meshes.push({ slot, attachment: part });
       else {
-        const mesh = options.meshes.find(item => item.slot === slot);
+        const mesh = [...options.meshes].reverse().find(item => item.slot === slot && (flag !== "--bones" || !item.bones));
         if (!mesh) throw new Error(flag + " must follow --mesh for that slot.");
         if (flag === "--bones") mesh.bones = part.split(",").map(x => x.trim()).filter(Boolean);
         else mesh.skin = part;
