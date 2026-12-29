@@ -10,6 +10,9 @@ import { buildSequenceOnProject } from "./state-machine-builder.js";
 import { interpretScenarioWithOllama } from "./ollama-interpreter.js";
 import { segmentScenarioPlan } from "./segment-planner.js";
 import { renderSegmentedSequenceOnProject } from "./segment-renderer.js";
+import { connectOpenBone } from "./openbone-client.js";
+import { createProceduralCharacter, autoRigCharacter } from "./character-creator.js";
+import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 
 function usage() {
   console.log("Usage:");
@@ -18,8 +21,11 @@ function usage() {
   console.log("  node src/cli.js segment <scenario.txt> [--max-seconds 20] [--max-beats 12] [--ollama] [--out segments.json]");
   console.log("  node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone [--max-seconds 20] [--max-beats 12] [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--no-dialogue-reactions] [--export-path story.mp4]");
   console.log("  node src/cli.js inspect <project.obone>");
+  console.log("  node src/cli.js character create --prompt \"A tall old man with a white beard and cane\" --out characters/old-man.obone [--model qwen2.5:3b]");
+  console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
+  console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> --character id=rig.obone [--dialogue-audio beat_id=voice.wav] [--mouth-slot character_id=slot] [--mouth-shape character_id=shape=attachment] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
@@ -85,6 +91,8 @@ export function parseOptions(argv, startIndex) {
       if (options.characterProjects[id]) throw new Error(`Character rig "${id}" was supplied more than once.`);
       options.characterProjects[id] = path;
     }
+    else if (argv[i] === "--auto-characters") options.autoCharacters = true;
+    else if (argv[i] === "--character-dir" && argv[i + 1]) options.characterOutputDir = argv[++i];
     else if (argv[i] === "--ollama") options.ollama = true;
     else throw new Error(`Unknown or incomplete option: ${argv[i]}`);
   }
@@ -99,6 +107,26 @@ async function loadScenario(input, fps = 24, options = {}) {
   return compileScenario(parsed, { fps, autoDialogueReactions: options.autoDialogueReactions });
 }
 
+async function ensureScenarioCharacterRigs(plan, options) {
+  const projects = { ...(options.characterProjects ?? {}) };
+  if (!options.autoCharacters) return projects;
+  const outputDir = options.characterOutputDir ?? "characters";
+  await mkdir(outputDir, { recursive: true });
+  for (const character of plan.characters) {
+    if (projects[character.id]) continue;
+    const safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || "character";
+    const output = join(outputDir, `${safeId}.obone`);
+    const client = await connectOpenBone();
+    try {
+      await createProceduralCharacter(client, { name: character.name || character.id, output });
+    } finally {
+      await client.close().catch(() => {});
+    }
+    projects[character.id] = output;
+  }
+  return projects;
+}
+
 async function loadMapping(path) {
   return path ? JSON.parse(await readFile(path, "utf8")) : {};
 }
@@ -108,7 +136,72 @@ async function writePlan(target, plan) {
   await writeFile(target, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
 }
 
+function parseCharacterCreateOptions(argv) {
+  const options = {};
+  const flags = new Map([
+    ["--name", "name"], ["--out", "output"], ["--preview", "preview"],
+    ["--skin", "skin"], ["--hair", "hair"], ["--shirt", "shirt"],
+    ["--trousers", "trousers"], ["--shoes", "shoes"],
+    ["--accent", "accent"], ["--background", "background"], ["--prompt", "prompt"], ["--model", "model"], ["--ollama-url", "ollamaUrl"]
+  ]);
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = flags.get(argv[i]);
+    if (!key || !argv[i + 1] || argv[i + 1].startsWith("--")) {
+      throw new Error(`Unknown or incomplete character option: ${argv[i]}`);
+    }
+    options[key] = argv[++i];
+  }
+  if (!options.name && !options.prompt) throw new Error('character create requires --name "Character Name" or --prompt "description".');
+  return options;
+}
+
+function parseCharacterRigOptions(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    if (flag === "--no-ik") options.ik = false;
+    else if (flag === "--dry-run") options.dryRun = true;
+    else if (["--project", "--out", "--preview", "--details", "--root", "--slots"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+      const value = argv[++i];
+      if (flag === "--project") options.project = value;
+      else if (flag === "--out") options.output = value;
+      else if (flag === "--preview") options.preview = value;
+      else if (flag === "--details") options.details = value;
+      else if (flag === "--root") options.root = value;
+      else if (flag === "--slots") options.slots = value.split(",").map(item => item.trim()).filter(Boolean);
+    } else {
+      throw new Error(`Unknown or incomplete character rig option: ${flag}`);
+    }
+  }
+  if (!options.project) throw new Error("character rig requires --project <layered-parts.obone>.");
+  if (options.details && !["share", "bones"].includes(options.details)) throw new Error("--details must be share or bones.");
+  return options;
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "rig") {
+    const options = parseCharacterRigOptions(argv.slice(2));
+    const client = await connectOpenBone();
+    try {
+      const result = await autoRigCharacter(client, options);
+      console.log(JSON.stringify(result, null, 2));
+      return result.validation?.issues?.length ? 1 : 0;
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
+  if (argv[0] === "character" && argv[1] === "create") {
+    const options = parseCharacterCreateOptions(argv.slice(2));
+    const client = await connectOpenBone();
+    try {
+      const design = options.prompt ? characterSpecToOptions(await interpretCharacterDescription(options.prompt, { model: options.model, baseUrl: options.ollamaUrl })) : options;
+      const result = await createProceduralCharacter(client, { ...options, ...design, output: options.output });
+      console.log(JSON.stringify(result, null, 2));
+      return result.validation?.issues?.length ? 1 : 0;
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
   if (argv[0] === "inspect") {
     if (!argv[1]) throw new Error("Usage: node src/cli.js inspect <project.obone>");
     const report = await inspectOpenBoneProject(argv[1]);
@@ -137,9 +230,10 @@ async function main(argv) {
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
+    const characterProjects = await ensureScenarioCharacterRigs(plan, options);
     const result = await renderSegmentedSequenceOnProject(options.project, plan, {
       mapping,
-      characterProjects: options.characterProjects,
+      characterProjects,
       maxSegmentDuration: options.maxSegmentDuration ?? 20,
       maxSegmentBeats: options.maxSegmentBeats ?? 12,
       outputDir: options.outputDir,
@@ -195,13 +289,14 @@ async function main(argv) {
       return matching.readyForExecution ? 0 : 1;
     }
 
+    const characterProjects = await ensureScenarioCharacterRigs(plan, options);
     const result = await buildSequenceOnProject(options.project, plan, {
       mapping,
       name: options.name,
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
       exportPath: options.exportPath,
-      characterProjects: options.characterProjects,
+      characterProjects,
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,
       mouthMappings: options.mouthMappings

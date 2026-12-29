@@ -135,3 +135,13 @@ node src/cli.js render-segments examples/bandit02-story.txt \
 The Bandit02 matcher tests use the exact animation names and IDs read from the supplied `.obone` file. **Important verification boundary:** the automated OpenBone MCP render workflow currently creates its own temporary test rigs; it does not yet import or render this Bandit02 asset. Run the `inspect` command above against the actual file first, then attempt the render command locally with the real MCP server before treating Bandit02 playback as accepted.
 
 The project contains no dialogue/talking clip, so dialogue beats are intentionally reported as unmatched rather than replaced with idle. Since the rig has only one root bone and a flattened sprite sequence, it can play its seven authored actions but cannot provide independent arm/leg IK, custom limb gestures, or generated phoneme lip-sync. Targeted approach/retreat choreography also needs an explicit clip mapping or a future sprite-sequence-aware movement pass. Use a separate skeletal rig when a story requires those capabilities.
+
+## Procedural character creator
+
+Create a complete, editable starter character directly with OpenBone's native vector shapes and rig tools:
+
+```bash
+node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
+```
+
+The native template now builds an 18-bone humanoid rig, two-leg IK, six dialogue mouth attachments, seven editable acting clips, Adventure/Formal outfit skins, three outfit PNG previews and a Walk GIF. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character.

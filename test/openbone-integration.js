@@ -8,6 +8,8 @@ import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
+import { createProceduralCharacter } from "../src/character-creator.js";
+import { characterSpecToOptions } from "../src/character-spec.js";
 
 
 async function addStageEnvironment(client, rootBone) {
@@ -59,6 +61,18 @@ function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
 }
 
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
+const creatorProjectPath = join(directory, "native-created-hero.obone");
+const creatorPreviewPath = join(directory, "native-created-hero.png");
+const creatorAdventurePath = join(directory, "native-created-hero-adventure.png");
+const creatorFormalPath = join(directory, "native-created-hero-formal.png");
+const creatorHappyPath = join(directory, "native-created-hero-happy-expression.png");
+const creatorSadPath = join(directory, "native-created-hero-sad-expression.png");
+const creatorSurprisedPath = join(directory, "native-created-hero-surprised-expression.png");
+const creatorAngryPath = join(directory, "native-created-hero-angry-expression.png");
+const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
+const customCharacterPath = join(directory, "native-created-elder-sage.obone");
+const customCharacterPreviewPath = join(directory, "native-created-elder-sage-preview.png");
+let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
 const audioStagePath = join(directory, "ci-audio-stage.obone");
 const audioPreviewPath = join(directory, "ci-audio-preview.gif");
@@ -75,6 +89,92 @@ const longStoryOutputDir = join(directory, "sixty-second-story");
 let client;
 
 try {
+  // Exercise the new character creator against the actual OpenBone MCP engine
+  // on a separate server instance so it cannot replace the scenario test rig.
+  const creatorClient = await connectOpenBone();
+  try {
+    const created = await createProceduralCharacter(creatorClient, {
+      name: "Scenario Brain Created Hero",
+      output: creatorProjectPath,
+      preview: creatorPreviewPath
+    });
+    assert.equal(created.bones, 18);
+    assert.equal(created.constraints, 2, "native two-leg IK constraints must be present");
+    assert.deepEqual(created.skins, ["default", "Adventure", "Formal", "Happy", "Sad", "Surprised", "Angry"]);
+    assert.equal(created.skinSets.length, 8, "outfits and expressions must be composable as native skin sets");
+    assert.ok(created.stats, "native OpenBone rig statistics must be collected");
+    assert.deepEqual(created.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
+    assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
+    const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview] = await Promise.all([
+      stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),
+      stat(creatorFormalPath), stat(creatorHappyPath), stat(creatorSadPath),
+      stat(creatorSurprisedPath), stat(creatorAngryPath), stat(creatorWalkPath)
+    ]);
+    assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
+    assert.ok(characterPreview.size > 1000, "OpenBone must export the character PNG preview");
+    assert.ok(adventurePreview.size > 1000, "OpenBone must export the Adventure outfit preview");
+    assert.ok(formalPreview.size > 1000, "OpenBone must export the Formal outfit preview");
+    assert.ok(happyPreview.size > 1000, "OpenBone must export the Happy expression preview");
+    assert.ok(sadPreview.size > 1000, "OpenBone must export the Sad expression preview");
+    assert.ok(surprisedPreview.size > 1000, "OpenBone must export the Surprised expression preview");
+    assert.ok(angryPreview.size > 1000, "OpenBone must export the Angry expression preview");
+    assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
+    characterCreatorSummary = {
+      status: "passed", bones: created.bones, constraints: created.constraints,
+      skins: created.skins, animations: created.animations, stats: created.stats,
+      projectBytes: characterFile.size, previewBytes: characterPreview.size,
+      adventureBytes: adventurePreview.size, formalBytes: formalPreview.size,
+      expressionPreviewBytes: { Happy: happyPreview.size, Sad: sadPreview.size, Surprised: surprisedPreview.size, Angry: angryPreview.size },
+      skinSets: created.skinSets, walkGifBytes: walkPreview.size
+    };
+    const elderSpec = {
+      name: "Elder Sage",
+      description: "A tall stocky elderly man with long white hair, a long white beard, traditional brown clothes and a wooden cane.",
+      body: { build: "stocky", height: "tall", headSize: "large" },
+      appearance: {
+        hairStyle: "long", beard: "long", outfit: "traditional",
+        skin: "#d99b72", hairColor: "#eeeeee", shirt: "#72543a",
+        trousers: "#493c32", shoes: "#302820", accent: "#c5a15b",
+        iris: "#526b72", accessory: "cane", role: "wise elder"
+      }
+    };
+    const customCreated = await createProceduralCharacter(creatorClient, {
+      ...characterSpecToOptions(elderSpec),
+      output: customCharacterPath,
+      preview: customCharacterPreviewPath
+    });
+    assert.equal(customCreated.name, "Elder Sage");
+    assert.equal(customCreated.bones, 21, "the long-hair rig needs two secondary-motion bones and the cane needs its own prop bone");
+    assert.equal(customCreated.designSpec.body.build, "stocky");
+    assert.ok(customCreated.validation?.issues?.length === 0, "custom design must pass native OpenBone validation");
+    assert.ok((await stat(customCharacterPath)).size > 1000, "custom character project must be saved");
+    assert.ok((await stat(customCharacterPreviewPath)).size > 1000, "custom character must render to a PNG");
+    characterCreatorSummary.customDesign = {
+      name: customCreated.name, bones: customCreated.bones,
+      build: customCreated.designSpec.body.build,
+      hairStyle: customCreated.designSpec.appearance.hairStyle,
+      beard: customCreated.designSpec.appearance.beard,
+      outfit: customCreated.designSpec.appearance.outfit,
+      accessory: customCreated.designSpec.appearance.accessory,
+      previewBytes: (await stat(customCharacterPreviewPath)).size
+    };
+    if (process.env.GITHUB_WORKSPACE) {
+      await Promise.all([
+        copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
+        copyFile(creatorAdventurePath, join(process.env.GITHUB_WORKSPACE, "openbone-character-adventure-preview.png")),
+        copyFile(creatorFormalPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-formal-preview.png")),
+        copyFile(creatorHappyPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-happy-expression.png")),
+        copyFile(creatorSadPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-sad-expression.png")),
+        copyFile(creatorSurprisedPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-surprised-expression.png")),
+        copyFile(creatorAngryPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-angry-expression.png")),
+        copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif")),
+        copyFile(customCharacterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-custom-design-preview.png"))
+      ]);
+    }
+  } finally {
+    await creatorClient.close().catch(() => {});
+  }
+
   client = await connectOpenBone();
   const project = JSON.parse(toolText(await client.callTool({
     name: "new_project",
@@ -206,6 +306,10 @@ try {
   assert.ok(result.matching.readyForExecution);
   assert.equal(result.poseContinuity.status, "measured");
   assert.ok(result.poseContinuity.checkedTransitions >= 1, "OpenBone should measure same-character clip boundaries");
+  assert.equal(result.poseContinuity.continuousAfterHandoffs + result.poseContinuity.unresolvedTransitions,
+    result.poseContinuity.checkedTransitions, "every measured transition must be continuous, bridged by a verified handoff, or explicitly unresolved");
+  assert.equal(result.poseContinuity.bridgedTransitions, result.poseHandoffs.filter(item => item.verified).length,
+    "only measured and verified handoffs count as continuity bridges");
   const preview = await stat(previewPath);
   assert.ok(preview.size > 100, "OpenBone should write a non-empty GIF preview");
   const artifactPath = process.env.GITHUB_WORKSPACE
@@ -406,6 +510,7 @@ try {
   console.log(JSON.stringify({
     poseDiagnostics: result.poseContinuity.checks.map(item => ({ from: item.fromAnimation, to: item.toAnimation, maxPositionDelta: item.maxPositionDelta, maxRotationDelta: item.maxRotationDelta, handoff: item.handoff ? { bones: item.handoff.bones.length, duration: item.handoff.duration } : null })),
     integration: "passed",
+    characterCreator: characterCreatorSummary,
     openBoneTools: "MCP stdio",
     generatedMotions: result.generatedMotions.map(item => item.type),
     nativeFootLocks: result.nativeQuality.map(item => ({ animation: item.animation, status: item.status })),
@@ -414,7 +519,7 @@ try {
     poseHandoffsCreated: result.poseHandoffsCreated,
     poseHandoffsVerified: result.poseHandoffs.filter(item => item.verified).length,
     rootMotionRebase: { status: result.rootMotionRebase.status, clonedOccurrences: result.rootMotionRebase.clonedOccurrences, verified: result.rootMotionRebase.verified?.length ?? 0, distinctRigRoots: new Set(result.rootMotionRebase.verified.map(item => item.rootBoneId)).size },
-    poseContinuity: { checked: result.poseContinuity.checkedTransitions, continuous: result.poseContinuity.continuousTransitions, discontinuous: result.poseContinuity.discontinuousTransitions },
+    poseContinuity: { checked: result.poseContinuity.checkedTransitions, rawContinuous: result.poseContinuity.continuousTransitions, bridged: result.poseContinuity.bridgedTransitions, unresolved: result.poseContinuity.unresolvedTransitions, continuousAfterHandoffs: result.poseContinuity.continuousAfterHandoffs },
     previewBytes: preview.size,
     nativeDialogueAudio: { status: audioTrack.status, lipSync: audioTrack.lipSync, audioStreamVerified },
     concurrentRender: {
