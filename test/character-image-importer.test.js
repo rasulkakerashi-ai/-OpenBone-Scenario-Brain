@@ -50,7 +50,7 @@ test("rejects mismatched part names or canvas sizes before opening OpenBone",asy
   const profile=[{name:"head",path:await mk("ph.png")},{name:"torso",path:await mk("pt.png")}];
   const back=[{name:"head",path:await mk("bh.png")},{name:"torso",path:await mk("bt.png")}];
   let opened=false; const client={async callTool(){opened=true;return {content:[{type:"text",text:"{}"}]};}};
-  await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"bad.obone"),views:{front,profile:[profile[0]],back}}),/exactly the same named parts/);
+  await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"bad.obone"),views:{front,profile:[profile[0],{name:"arm",path:profile[1].path}],back}}),/exactly the same named parts/);
   const wrong=await mk("wrong.png",12,10);
   await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"bad.obone"),views:{front,profile:[{name:"head",path:wrong},profile[1]],back}}),/identical full-canvas dimensions/);
   assert.equal(opened,false);
