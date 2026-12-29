@@ -3,6 +3,7 @@ import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { deflateSync } from "node:zlib";
 import { connectOpenBone, toolText } from "../src/openbone-client.js";
 import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
@@ -10,7 +11,42 @@ import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { renderSegmentedSequenceWithClient } from "../src/segment-renderer.js";
 import { createProceduralCharacter } from "../src/character-creator.js";
 import { characterSpecToOptions } from "../src/character-spec.js";
+import { importLayeredCharacter } from "../src/character-image-importer.js";
 
+
+
+function pngCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function makeLayerPng(width, height, rect, color) {
+  const raw = Buffer.alloc(height * (1 + width * 4));
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (1 + width * 4);
+    raw[row] = 0;
+    if (y < rect.y || y >= rect.y + rect.height) continue;
+    for (let x = rect.x; x < rect.x + rect.width; x += 1) {
+      const offset = row + 1 + x * 4;
+      raw[offset] = color[0]; raw[offset + 1] = color[1];
+      raw[offset + 2] = color[2]; raw[offset + 3] = 255;
+    }
+  }
+  const chunk = (type, data) => {
+    const name = Buffer.from(type);
+    const length = Buffer.alloc(4); length.writeUInt32BE(data.length);
+    const crcInput = Buffer.concat([name, data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(pngCrc32(crcInput));
+    return Buffer.concat([length, crcInput, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 async function addStageEnvironment(client, rootBone) {
   const shapes = [
@@ -160,6 +196,34 @@ try {
       accessory: customCreated.designSpec.appearance.accessory,
       previewBytes: (await stat(customCharacterPreviewPath)).size
     };
+
+    const importTorsoPath = join(directory, "import-torso.png");
+    const importHeadPath = join(directory, "import-head.png");
+    const importedCharacterPath = join(directory, "native-imported-layered-hero.obone");
+    await Promise.all([
+      writeFile(importTorsoPath, makeLayerPng(128, 128, { x: 43, y: 48, width: 42, height: 66 }, [65, 135, 190])),
+      writeFile(importHeadPath, makeLayerPng(128, 128, { x: 46, y: 14, width: 36, height: 38 }, [225, 170, 125]))
+    ]);
+    const imported = await importLayeredCharacter(creatorClient, {
+      name: "Native Imported Layered Hero",
+      output: importedCharacterPath,
+      parts: [{ name: "torso", path: importTorsoPath }, { name: "head", path: importHeadPath }]
+    });
+    assert.equal(imported.parts.length, 2, "native importer should preserve both named image layers");
+    assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
+    assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
+    const importedProjectFile = await stat(importedCharacterPath);
+    const importedPreviewFile = await stat(imported.preview);
+    assert.ok(importedProjectFile.size > 1000, "OpenBone must save the imported layered character project");
+    assert.ok(importedPreviewFile.size > 1000, "OpenBone must render a preview of the imported layered character");
+    characterCreatorSummary.layeredImport = {
+      status: "passed", parts: imported.parts.map(part => part.name),
+      autoRigBones: imported.autoRig.rig.bones?.length ?? null,
+      projectBytes: importedProjectFile.size, previewBytes: importedPreviewFile.size
+    };
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(imported.preview, join(process.env.GITHUB_WORKSPACE, "openbone-layered-import-preview.png"));
+    }
     if (process.env.GITHUB_WORKSPACE) {
       await Promise.all([
         copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
