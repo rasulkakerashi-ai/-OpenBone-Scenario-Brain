@@ -176,6 +176,22 @@ try {
     assert.equal(scenarioOverlayReport.blend, "add");
     assert.ok(scenarioOverlayReport.tracks >= 1, "dialogue overlay must contain sparse upper-body tracks");
     assert.equal(scenarioOverlayReport.bones.includes(created.boneIds.root), false, "dialogue overlay must not animate the locomotion root");
+    const scenarioMachines = JSON.parse(toolText(await creatorClient.callTool({
+      name: "get_document",
+      arguments: { section: "stateMachines" }
+    })));
+    const scenarioMachine = scenarioMachines.find(item => item.name === scenarioOverlayResult.stateMachine);
+    assert.ok(scenarioMachine, "OpenBone must persist the scenario state machine");
+    const additiveLayer = scenarioMachine.layers.find(layer => layer.blend === "add");
+    assert.ok(additiveLayer, "dialogue gesture must run on a native additive layer");
+    const overlayState = additiveLayer.states.find(state => state.animation === scenarioOverlayReport.animation);
+    assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive layer");
+    const neutralState = additiveLayer.states.find(state => state.name === "neutral_scene_1_beat_2");
+    assert.ok(neutralState, "the additive layer must contain a neutral state after the dialogue gesture");
+    assert.equal(overlayState.onComplete, neutralState.id ?? neutralState.name,
+      "the dialogue gesture must hand off to a neutral additive state when it completes");
+    assert.ok(scenarioOverlayResult.duration >= walkTalkPlan.duration + 0.1,
+      "the rendered preview must include the short neutralization tail");
     const scenarioOverlayFile = await stat(scenarioOverlayPreviewPath);
     assert.ok(scenarioOverlayFile.size > 1000, "OpenBone must render the compiler-generated walk-plus-dialogue preview");
     if (process.env.GITHUB_WORKSPACE) {
