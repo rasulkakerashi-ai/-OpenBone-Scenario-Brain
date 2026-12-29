@@ -1,7 +1,7 @@
 import { access, copyFile, mkdir, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { toolText } from "./openbone-client.js";
+import { toolText, summarizeOpenBoneStructure } from "./openbone-client.js";
 
 async function call(client, name, args) {
   const raw = toolText(await client.callTool({ name, arguments: args }));
@@ -45,6 +45,20 @@ export async function refineCharacterMeshes(client, options = {}) {
   await copyFile(input, output, constants.COPYFILE_EXCL);
   try {
     toolText(await client.callTool({ name: "open_project", arguments: { path: output } }));
+    const documentText = toolText(await client.callTool({ name: "get_document", arguments: { section: "all" } }));
+    let document;
+    try { document = JSON.parse(documentText); } catch { throw new Error("OpenBone returned an unreadable document during mesh mapping preflight."); }
+    const structure = summarizeOpenBoneStructure(document);
+    const slotNames = new Set(structure.slots.flatMap(item => [item.name, item.id]).filter(Boolean));
+    const boneNames = new Set(structure.bones.flatMap(item => [item.name, item.id]).filter(Boolean));
+    const skinNames = new Set(structure.skins);
+    for (const item of options.meshes) {
+      if (!slotNames.has(item.slot)) throw new Error("Mesh mapping references an unknown OpenBone slot: " + item.slot);
+      if (!item.bones.every(name => boneNames.has(name))) throw new Error("Mesh mapping references an unknown OpenBone bone: " + item.bones.filter(name => !boneNames.has(name)).join(", "));
+      if (item.skin && !skinNames.has(item.skin)) throw new Error("Mesh mapping references an unknown OpenBone skin: " + item.skin);
+      const exists = structure.attachments.some(attachment => attachment.slot === item.slot && attachment.name === item.attachment && (!item.skin || attachment.skin === item.skin));
+      if (!exists) throw new Error("Mesh mapping references an attachment not present in the selected slot/skin: " + item.slot + "/" + item.attachment);
+    }
     const meshes = [];
     for (const item of options.meshes) {
       const target = { slot: item.slot, attachment: item.attachment, ...(item.skin ? { skin: item.skin } : {}) };
