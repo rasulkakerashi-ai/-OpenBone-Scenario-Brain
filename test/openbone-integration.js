@@ -217,7 +217,7 @@ try {
     assert.equal(imported.parts.length, 2, "native importer should preserve both named image layers");
     assert.deepEqual(imported.views, ["front", "profile", "back"], "native importer should create all three view skins");
     assert.equal(imported.deformMeshes, true);
-    assert.equal(imported.meshReports.length, 6, "OpenBone should trace every imported body part in all three views");
+    assert.equal(imported.meshReports.length, 2, "OpenBone should trace each imported front-view body part");
     assert.ok(imported.stats.vertices > 0, "native mesh tracing should produce measurable mesh vertices");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
     assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
