@@ -270,3 +270,26 @@ test("rejects preview path collisions before opening or modifying a project copy
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("does not overwrite an existing preview file during native AutoRig", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-preview-exists-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  const preview = join(directory, "existing-preview.png");
+  await writeFile(source, "original user character project");
+  await writeFile(preview, "keep this preview");
+  const client = {
+    async callTool({ name }) {
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso"], parts: ["torso"] }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(autoRigCharacter(client, { project: source, output, preview }), { code: "EEXIST" });
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    assert.equal(await readFile(preview, "utf8"), "keep this preview");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
