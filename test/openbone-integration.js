@@ -62,6 +62,9 @@ function makeWavTone(duration = 0.8, sampleRate = 16000, frequency = 330) {
 const directory = await mkdtemp(join(tmpdir(), "openbone-scenario-brain-"));
 const creatorProjectPath = join(directory, "native-created-hero.obone");
 const creatorPreviewPath = join(directory, "native-created-hero.png");
+const creatorAdventurePath = join(directory, "native-created-hero-adventure.png");
+const creatorFormalPath = join(directory, "native-created-hero-formal.png");
+const creatorWalkPath = join(directory, "native-created-hero-walk.gif");
 let characterCreatorSummary;
 const projectPath = join(directory, "ci-character.obone");
 const audioStagePath = join(directory, "ci-audio-stage.obone");
@@ -88,15 +91,34 @@ try {
       output: creatorProjectPath,
       preview: creatorPreviewPath
     });
-    assert.equal(created.bones, 16);
+    assert.equal(created.bones, 18);
+    assert.equal(created.constraints, 2, "native two-leg IK constraints must be present");
+    assert.deepEqual(created.skins, ["default", "Adventure", "Formal"]);
+    assert.ok(created.stats, "native OpenBone rig statistics must be collected");
     assert.deepEqual(created.animations, ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
-    const [characterFile, characterPreview] = await Promise.all([stat(creatorProjectPath), stat(creatorPreviewPath)]);
+    const [characterFile, characterPreview, adventurePreview, formalPreview, walkPreview] = await Promise.all([
+      stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),
+      stat(creatorFormalPath), stat(creatorWalkPath)
+    ]);
     assert.ok(characterFile.size > 1000, "OpenBone must save the generated .obone character");
     assert.ok(characterPreview.size > 1000, "OpenBone must export the character PNG preview");
-    characterCreatorSummary = { status: "passed", bones: created.bones, animations: created.animations, projectBytes: characterFile.size, previewBytes: characterPreview.size };
+    assert.ok(adventurePreview.size > 1000, "OpenBone must export the Adventure outfit preview");
+    assert.ok(formalPreview.size > 1000, "OpenBone must export the Formal outfit preview");
+    assert.ok(walkPreview.size > 1000, "OpenBone must export the animated Walk GIF preview");
+    characterCreatorSummary = {
+      status: "passed", bones: created.bones, constraints: created.constraints,
+      skins: created.skins, animations: created.animations, stats: created.stats,
+      projectBytes: characterFile.size, previewBytes: characterPreview.size,
+      adventureBytes: adventurePreview.size, formalBytes: formalPreview.size, walkGifBytes: walkPreview.size
+    };
     if (process.env.GITHUB_WORKSPACE) {
-      await copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
+      await Promise.all([
+        copyFile(creatorPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png")),
+        copyFile(creatorAdventurePath, join(process.env.GITHUB_WORKSPACE, "openbone-character-adventure-preview.png")),
+        copyFile(creatorFormalPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-formal-preview.png")),
+        copyFile(creatorWalkPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-walk-preview.gif"))
+      ]);
     }
   } finally {
     await creatorClient.close().catch(() => {});
