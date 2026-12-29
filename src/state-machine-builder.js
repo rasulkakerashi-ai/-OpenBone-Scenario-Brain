@@ -362,6 +362,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           characterId: beat.characterId,
           type: motion.type,
           travelDirection: motion.travelDirection ?? null,
+          travelDistance: ["approach", "retreat"].includes(motion.type)
+            ? Number(motion.timelines.find(item => item.property === "x")?.keys.at(-1)?.value ?? 0)
+            : null,
           animation: motion.name,
           duration: motion.duration,
           boneTimelines: motion.timelines.length
