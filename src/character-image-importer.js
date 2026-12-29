@@ -116,7 +116,7 @@ export async function importLayeredCharacter(client, options={}) {
       if(options.deformMeshes && viewName==="front") {
         // Trace the exact Front-skin region that the character will display.
         // OpenBone's native trace_mesh replaces this region with a weighted mesh.
-        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,skin:skinNames.front,maxHull:48,interior:3,tolerance:1.5},`tracing and weighting displayed front ${part.name} artwork`);
+        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],skin:skinNames.front,maxHull:48,interior:3,tolerance:1.5},`tracing and weighting displayed front ${part.name} artwork`);
         meshReports.push({view:"front",part:part.name,result:mesh});
       }
       attachments.push({view:viewName,part:part.name});
