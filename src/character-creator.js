@@ -165,7 +165,10 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `adding ${side} leg inverse kinematics`);
     await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: 19 * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
     await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: 16 * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
+    await part(`${side}-trouser-stitch`, thigh, "rect", { x: legLength * 0.52, y: sign * 6, width: 1.4, height: legLength * 0.72, rotation: 90 }, "#596071", "#596071", 0);
+    await part(`${side}-shin-stitch`, shin, "rect", { x: shinLength * 0.52, y: sign * 5, width: 1.2, height: shinLength * 0.7, rotation: 90 }, "#596071", "#596071", 0);
     await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: 15 * buildScale }, palette.shoes);
+    await part(`${side}-shoe-sole`, foot, "ellipse", { x: 10 * heightScale, y: -8, width: 29 * buildScale, height: 3.2 }, "#17191f", "#17191f", 0);
   }
 
   // Arms are behind the torso; forearms and hands remain independently poseable.
@@ -192,6 +195,17 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("shirt-pocket-flap", torso, "polygon", { points: [9, 43, 21, 43, 15, 37] }, palette.accent, palette.outline, 1);
   await part("belt", torso, "rect", { x: 0, y: 1, width: 39, height: 7, radius: 2 }, "#5b4034", palette.outline, 1.5);
   await part("belt-buckle", torso, "rect", { x: 0, y: 1, width: 8, height: 8, radius: 1 }, palette.accent, palette.outline, 1);
+
+  // Small native vector details add material definition without raster art:
+  // a shirt placket, buttons, shoulder seams and hem; trouser stitching;
+  // and a contrasting shoe sole. These stay attached to their moving bones.
+  await part("shirt-placket", torso, "rect", { x: 0, y: 31, width: 2, height: 34, radius: 1 }, "#285b82", "#285b82", 0);
+  for (const [index, y] of [43, 33, 23].entries()) {
+    await part("shirt-button-" + (index + 1), torso, "ellipse", { x: 0, y, width: 3.2, height: 3.2 }, palette.accent, "#b18b3f", 0.6);
+  }
+  await part("left-shoulder-seam", torso, "rect", { x: -19, y: 59, width: 12, height: 1.5, rotation: -12 }, "#285b82", "#285b82", 0);
+  await part("right-shoulder-seam", torso, "rect", { x: 19, y: 59, width: 12, height: 1.5, rotation: 12 }, "#285b82", "#285b82", 0);
+  await part("shirt-hem-detail", torso, "rect", { x: 0, y: 5, width: 38 * buildScale, height: 1.5 }, "#285b82", "#285b82", 0);
 
   const neck = await bone("neck", torso, 0, 72 * heightScale, 12 * heightScale);
   await part("neck-skin", neck, "rect", { x: 0, y: 1, width: 17, height: 22, radius: 5 }, palette.skin);
