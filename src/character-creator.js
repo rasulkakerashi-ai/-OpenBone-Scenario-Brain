@@ -396,13 +396,14 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
     [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]]
   ]);
-  // Four alternating stride phases: one foot supports while the other swings.
-  // The left/right targets move in opposite directions and trade lift every half-cycle.
+  // Eight-phase grounded gait: stance holds the setup ground line (-85),
+  // while the opposite foot lifts, swings, lands and compresses before support swaps.
+  // The cycle starts and ends on the same asymmetric pose for a seamless loop.
   await animation("Walk", 1, [
-    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.25, -hipWidth + 10 * buildScale], [0.5, -hipWidth], [0.75, -hipWidth - 10 * buildScale], [1, -hipWidth]]],
-    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.25, -73 * heightScale], [0.5, -82 * heightScale], [0.75, -73 * heightScale], [1, -82 * heightScale]]],
-    [bones["right-foot-target"], "x", [[0, hipWidth], [0.25, hipWidth - 10 * buildScale], [0.5, hipWidth], [0.75, hipWidth + 10 * buildScale], [1, hipWidth]]],
-    [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.25, -82 * heightScale], [0.5, -73 * heightScale], [0.75, -82 * heightScale], [1, -73 * heightScale]]],
+    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.125, -hipWidth], [0.25, -hipWidth + 10 * buildScale], [0.375, -hipWidth + 12 * buildScale], [0.5, -hipWidth], [0.625, -hipWidth], [0.75, -hipWidth - 10 * buildScale], [0.875, -hipWidth - 12 * buildScale], [1, -hipWidth]]],
+    [bones["left-foot-target"], "y", [[0, -85 * heightScale], [0.125, -85 * heightScale], [0.25, -72 * heightScale], [0.375, -78 * heightScale], [0.5, -85 * heightScale], [0.625, -85 * heightScale], [0.75, -72 * heightScale], [0.875, -78 * heightScale], [1, -85 * heightScale]]],
+    [bones["right-foot-target"], "x", [[0, hipWidth], [0.125, hipWidth], [0.25, hipWidth - 10 * buildScale], [0.375, hipWidth - 12 * buildScale], [0.5, hipWidth], [0.625, hipWidth], [0.75, hipWidth + 10 * buildScale], [0.875, hipWidth + 12 * buildScale], [1, hipWidth]]],
+    [bones["right-foot-target"], "y", [[0, -72 * heightScale], [0.125, -78 * heightScale], [0.25, -85 * heightScale], [0.375, -85 * heightScale], [0.5, -72 * heightScale], [0.625, -78 * heightScale], [0.75, -85 * heightScale], [0.875, -85 * heightScale], [1, -72 * heightScale]]],
     [bones["left-upper-arm"], "rotation", [[0, 16], [0.25, -4], [0.5, -16], [0.75, 4], [1, 16]]],
     [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
     [bones["left-forearm"], "rotation", [[0, 3], [0.25, -5], [0.5, -3], [0.75, 5], [1, 3]]],
