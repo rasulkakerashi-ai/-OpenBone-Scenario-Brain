@@ -199,14 +199,30 @@ try {
 
     const importedCharacterPath = join(directory, "native-imported-layered-hero.obone");
     const importedViews = {};
+    const anatomy = [
+      ["torso", { x: 48, y: 48, width: 32, height: 48 }, [65, 135, 190]],
+      ["head", { x: 50, y: 12, width: 28, height: 32 }, [225, 170, 125]],
+      ["upper-arm-left", { x: 30, y: 51, width: 18, height: 26 }, [65, 135, 190]],
+      ["forearm-left", { x: 24, y: 74, width: 13, height: 25 }, [65, 135, 190]],
+      ["hand-left", { x: 20, y: 96, width: 17, height: 12 }, [225, 170, 125]],
+      ["upper-arm-right", { x: 80, y: 51, width: 18, height: 26 }, [65, 135, 190]],
+      ["forearm-right", { x: 91, y: 74, width: 13, height: 25 }, [65, 135, 190]],
+      ["hand-right", { x: 91, y: 96, width: 17, height: 12 }, [225, 170, 125]],
+      ["thigh-left", { x: 49, y: 92, width: 14, height: 18 }, [55, 95, 145]],
+      ["shin-left", { x: 48, y: 107, width: 13, height: 15 }, [55, 95, 145]],
+      ["foot-left", { x: 42, y: 118, width: 22, height: 8 }, [35, 65, 105]],
+      ["thigh-right", { x: 65, y: 92, width: 14, height: 18 }, [55, 95, 145]],
+      ["shin-right", { x: 67, y: 107, width: 13, height: 15 }, [55, 95, 145]],
+      ["foot-right", { x: 65, y: 118, width: 22, height: 8 }, [35, 65, 105]]
+    ];
     for (const [view, shift] of [["front", 0], ["profile", 5], ["back", -4]]) {
-      const torsoPath = join(directory, `import-${view}-torso.png`);
-      const headPath = join(directory, `import-${view}-head.png`);
-      await Promise.all([
-        writeFile(torsoPath, makeLayerPng(128, 128, { x: 43 + shift, y: 48, width: 42, height: 66 }, [65, 135, 190])),
-        writeFile(headPath, makeLayerPng(128, 128, { x: 46 + shift, y: 14, width: 36, height: 38 }, [225, 170, 125]))
-      ]);
-      importedViews[view] = [{ name: "torso", path: torsoPath }, { name: "head", path: headPath }];
+      const parts = [];
+      for (const [name, rect, color] of anatomy) {
+        const path = join(directory, `import-${view}-${name}.png`);
+        await writeFile(path, makeLayerPng(128, 128, { ...rect, x: rect.x + shift }, color));
+        parts.push({ name, path });
+      }
+      importedViews[view] = parts;
     }
     const imported = await importLayeredCharacter(creatorClient, {
       name: "Native Imported Layered Hero",
@@ -214,15 +230,16 @@ try {
       views: importedViews,
       deformMeshes: true
     });
-    assert.equal(imported.parts.length, 2, "native importer should preserve both named image layers");
+    assert.equal(imported.parts.length, anatomy.length, "native importer should preserve every named anatomical image layer");
     assert.deepEqual(imported.views, ["front", "profile", "back"], "native importer should create all three view skins");
     assert.equal(imported.deformMeshes, true);
-    assert.equal(imported.meshReports.length, 2, "OpenBone should trace each imported front-view body part");
-    assert.ok(imported.stats.vertices > 0, "native mesh tracing should produce measurable mesh vertices");
+    assert.equal(imported.meshReports.length, anatomy.length, "OpenBone should trace each imported front-view anatomical part");
+    assert.ok(imported.stats.vertices >= anatomy.length * 5, "native mesh tracing should produce meaningful vertices across the full character");
     assert.ok((imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
       "the visible Front-skin meshes must have native weighted vertex transforms");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
-    assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
+    assert.ok(imported.autoRig.plan.parts.length >= anatomy.length - 1, "native AutoRig dry-run should identify the character anatomy");
+    assert.ok((imported.autoRig.rig.bones?.length ?? 0) >= 8, "native AutoRig should build a multi-limb skeleton");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
     const importedProjectFile = await stat(importedCharacterPath);
     const importedPreviewFiles = await Promise.all(["front", "profile", "back"].map(view => stat(imported.previews[view])));
