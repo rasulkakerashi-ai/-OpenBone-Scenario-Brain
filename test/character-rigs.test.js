@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { importCharacterRigs, inferCharacterTravelDirection, matchPlanByCharacter } from "../src/character-rigs.js";
+import { importCharacterRigs, inferCharacterTravelDirection, inferCharacterTravelDistance, matchPlanByCharacter } from "../src/character-rigs.js";
 
 test("imports separate character rigs and preserves character-specific clip ownership", async () => {
   const directory = await mkdtemp(join(tmpdir(), "scenario-character-rigs-"));
@@ -180,4 +180,15 @@ test("aims each member of a three-character addressed conversation toward the co
   };
   const blocking = planDialogueBlocking(plan, ["sara", "ali", "reza"]);
   assert.deepEqual(blocking.gazeTargets, { sara: "ali", ali: "sara", reza: "sara" });
+});
+
+test("sizes approach and retreat travel from the addressed partner's stage gap", () => {
+  const plan = { characters: [
+    { id: "sara", name: "Sara" }, { id: "ali", name: "Ali" }, { id: "guard", name: "Guard" }
+  ] };
+  const rigs = { sara: { x: -140 }, ali: { x: 0 }, guard: { x: 260 } };
+  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Guard" }, plan, rigs), 105);
+  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Ali" }, plan, rigs), 30);
+  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "approaches Ali" }, plan, { sara: { x: 0 }, ali: { x: 80 } }), 0);
+  assert.equal(inferCharacterTravelDistance({ characterId: "sara", content: "backs away from Ali" }, plan, rigs, "retreat"), 140);
 });
