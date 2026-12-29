@@ -48,7 +48,7 @@ function classify(bones) {
     else if (/head|سر/u.test(n)) groups.head.push(bone);
     else if (/torso|chest|spine|body|سینه|تنه/u.test(n)) groups.torso.push(bone);
     else if (/hip|pelvis|لگن/u.test(n)) groups.hips.push(bone);
-    else if (/(^| )root($| )|skeleton root|character root/u.test(n)) groups.roots.push(bone);
+    else if (/(?:^| )(?:root|root bone|root motion|character root|skeleton root)(?: |$)/u.test(n)) groups.roots.push(bone);
   }
   return groups;
 }
