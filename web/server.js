@@ -169,7 +169,8 @@ const server=createServer(async(req,res)=>{
     if(url.pathname.startsWith("/api/")) {
       log("info", "API request started", {requestId,method:req.method,path:url.pathname});
       await handleApi(req,res,url);
-      log("success", "API request completed", {requestId,method:req.method,path:url.pathname,durationMs:Date.now()-started});
+      const statusCode=res.statusCode||200;
+      log(statusCode>=400?"error":"success",statusCode>=400?"API request returned an error":"API request completed",{requestId,method:req.method,path:url.pathname,statusCode,durationMs:Date.now()-started});
       return;
     }
     if(url.pathname.startsWith("/workspace/") && (req.method==="GET" || req.method==="HEAD")) {
