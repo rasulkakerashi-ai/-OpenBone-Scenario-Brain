@@ -114,6 +114,23 @@ test("builds a visibly distinct native character from structured AI design trait
   const customBaseBody = calls.find(call => call.name === "add_shape" && !call.args.skin && call.args.name === "shirt-body");
   assert.ok(Array.isArray(customBaseBody.args.points) && Math.max(...customBaseBody.args.points.map(Math.abs)) > 53,
     "traditional body silhouette should scale with the requested heavy build");
+  assert.equal(customBaseBody.args.shape, "polygon", "all body builds should use editable tapered native silhouettes");
+  const adventureBaseGeometry = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body");
+  assert.deepEqual(adventureBaseGeometry.args.points, customBaseBody.args.points,
+    "outfit skins must preserve the exact body silhouette");
+  const slimCalls = [];
+  const slimClient = { async callTool({ name, arguments: args }) {
+    slimCalls.push({ name, args });
+    if (name === "new_project") return { content: [{ type: "text", text: "{}" }] };
+    if (name === "add_bone" || name === "add_slot") return { content: [{ type: "text", text: JSON.stringify({ id: args.name }) }] };
+    if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+    if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+    return { content: [{ type: "text", text: "{}" }] };
+  }};
+  await createProceduralCharacter(slimClient, { name: "Slim", output: "/tmp/slim.obone", spec: { body: { build: "slim" } } });
+  const slimBody = slimCalls.find(call => call.name === "add_shape" && call.args.name === "shirt-body");
+  assert.ok(slimBody.args.points[0] > customBaseBody.args.points[0],
+    "slim shoulders should be narrower than heavy shoulders");
   const customAdventureBody = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body");
   assert.ok(Array.isArray(customAdventureBody.args.points), "traditional polygon outfits should retain their polygon silhouette");
   const customAdventureTrouser = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-trouser");
