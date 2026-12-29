@@ -49,7 +49,7 @@ export function planNativeFacialActingPass(beat, facialSlots, duration = 1) {
   const browAttachments = (facialSlots?.brows ?? []).flatMap(brow => {
     if (!brow?.id || !Array.isArray(brow.attachments)) return [];
     const names = brow.attachments;
-    const find = (patterns) => names.find(name => patterns.some(pattern => pattern.test(normalize(name))));
+    const find = (patterns) => names.find(name => patterns.some(pattern => pattern.test(String(name).toLocaleLowerCase())));
     const neutral = find([/^(?:eyebrow|brow)[_-]?(?:rest|neutral|normal)$/u]);
     if (!neutral) return [];
     let emotional = null;
