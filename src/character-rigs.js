@@ -197,7 +197,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       gazeTargetId: gazeTargetId ?? null,
       gazeDirection,
       facialSlots,
-      bones: rigBones,
+      // Keep the imported character container root in the motion rig: stage travel must move the entire character, not only its pelvis.
+      bones: [root, ...rigBones],
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []
     };
