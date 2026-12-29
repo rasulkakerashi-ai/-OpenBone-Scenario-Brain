@@ -84,3 +84,31 @@ test("does not guess eyebrow variants when neutral or emotional art is missing",
     brows: [{ id: "brow", attachments: ["brow_neutral"] }]
   }), []);
 });
+
+
+test("plans facial acting on matched imported dialogue occurrence clips", async () => {
+  const { planNativeFacialActingForMatches } = await import("../src/facial-acting.js");
+  const plan = { scenes: [{ beats: [
+    { id: "line-1", kind: "dialogue", characterId: "mira", content: "Wow!" },
+    { id: "move-1", kind: "action", characterId: "mira", content: "walks" }
+  ] }] };
+  const characterRigs = { mira: { facialSlots: {
+    mouth: { id: "mouth", attachments: ["mouth_rest", "mouth_round"] },
+    eyes: [
+      { id: "eye-left", attachments: ["eye-white", "eye-closed"] },
+      { id: "eye-right", attachments: ["eye-white", "eye-closed"] }
+    ]
+  } } };
+  const tasks = planNativeFacialActingForMatches({
+    plan,
+    matching: { matches: [
+      { beatId: "line-1", animationName: "Imported_Dialogue_beat_1", animationDuration: 2.4 },
+      { beatId: "move-1", animationName: "Imported_Walk", animationDuration: 1.2 }
+    ] },
+    characterRigs
+  });
+  assert.ok(tasks.length > 0);
+  assert.ok(tasks.every(task => task.animation === "Imported_Dialogue_beat_1"));
+  assert.ok(tasks.some(task => task.arguments.id === "mouth"));
+  assert.equal(tasks.some(task => task.animation === "Imported_Walk"), false);
+});
