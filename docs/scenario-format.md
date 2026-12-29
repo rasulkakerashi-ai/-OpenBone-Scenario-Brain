@@ -49,7 +49,7 @@ Persian labels are also accepted:
 - A scene starts with `Scene:` / `صحنه:`. If omitted, one default scene is created.
 - An action or dialogue duration is optional and is measured in seconds.
 - A fourth optional field sets an explicit scene-local start time in seconds: `character_id | content | duration | start_time`.
-- A fifth optional field on dialogue only sets an explicit audience: `to=character_id` or `to=character_id,other_id`. Every recipient must be declared and must differ from the speaker.
+- A fifth optional field on dialogue only sets an explicit audience: `to=character_id` or `to=character_id,other_id`. Every recipient must be declared and must differ from the speaker. The stage planner uses these audience links to aim each character toward their most relevant dialogue partner; in group conversations, each listener looks toward the speaker, while the speaker focuses on the most frequently addressed (or nearest tied) recipient.
 - Explicit start times may overlap, allowing actions and dialogue to be planned concurrently. A later beat without an explicit start time begins after the furthest scheduled end so far.
 - Default action duration: 2 seconds.
 - Default dialogue duration: 3 seconds.
