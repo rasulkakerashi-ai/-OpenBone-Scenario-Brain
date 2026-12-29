@@ -128,7 +128,7 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `adding ${side} leg inverse kinematics`);
     await part(`${side}-trouser`, thigh, "rect", { x: 0, y: -17, width: 19, height: 43, radius: 8 }, palette.trousers);
     await part(`${side}-shin-piece`, shin, "rect", { x: 0, y: -15, width: 16, height: 36, radius: 7 }, palette.trousers);
-    await part(`${side}-shoe`, foot, "ellipse", { x: 7, y: -2, width: 30, height: 15 }, palette.shoes);
+    await part(`${side}-shoe`, foot, "ellipse", { x: sign * 7, y: -2, width: 30, height: 15 }, palette.shoes);
   }
 
   // Arms are behind the torso; forearms and hands remain independently poseable.
