@@ -139,6 +139,11 @@ async function handleApi(req,res,url) {
     const result=await runCli(["inspect",project]);
     return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
   }
+  if(req.method==="POST" && url.pathname==="/api/map-suggestions") {
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
+    const result=await runCli(["character","map","--project",project]);
+    return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
+  }
   if(req.method==="POST" && url.pathname==="/api/prepare-image") {
     const source=await ensureWorkspaceFile(safeWorkspacePath(input.image));
     if(![".png",".jpg",".jpeg",".webp"].includes(extname(source).toLowerCase())) throw new Error("Choose a PNG, JPG or WebP source image.");
