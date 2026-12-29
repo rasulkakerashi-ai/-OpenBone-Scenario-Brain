@@ -44,7 +44,6 @@ export async function importLayeredCharacter(client, options={}) {
   const output=resolve(options.output);
   if (extname(output).toLowerCase() !== ".obone") throw new Error("Output must use the .obone extension.");
   const viewInput=options.views ?? {front:options.parts};
-  const viewNames=Object.keys(viewInput);
   for(const required of ["front","profile","back"]) if(!viewInput[required]) throw new Error(`Multi-view import requires a "${required}" view.`);
   const views={};
   for(const name of ["front","profile","back"]) views[name]=prepareView(name,viewInput[name]);
@@ -73,6 +72,12 @@ export async function importLayeredCharacter(client, options={}) {
   try { await stat(output); throw new Error(`Output project already exists: ${output}`); }
   catch(error){if(error.code!=="ENOENT") throw error;}
   const assetsDir=join(dirname(output),`${basename(output,".obone")}-parts`);
+  try {
+    await stat(assetsDir);
+    throw new Error(`Character asset folder already exists: ${assetsDir}. Choose a new output name; imported artwork is never overwritten.`);
+  } catch(error) {
+    if(error.code!=="ENOENT") throw error;
+  }
   await mkdir(assetsDir);
   const project=await call(client,"new_project",{name:options.name.trim(),path:output,width:480,height:480,background:null},"creating imported character project");
   const root=project.rootBone ?? "root";

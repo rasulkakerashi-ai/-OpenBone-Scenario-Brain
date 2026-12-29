@@ -60,19 +60,43 @@ By default, generated rigs are written to `characters/<character-id>.obone`. Cha
 Automatic creation requires the local OpenBone MCP server and writes new character project files before the scenario build begins. Review the generated rigs and keep backups of the stage project before rendering.
 
 
-## Import separated transparent PNG artwork
+## Import a character with front, profile and back artwork
 
-Create one transparent PNG per body part (for example `head`, `torso`, `left-upper-arm`, `left-forearm`, `left-thigh`, `left-shin`). Import them into a fresh OpenBone project:
+Prepare three aligned turnarounds. For each view, export one transparent PNG per anatomical part (for example `head`, `torso`, `left-upper-arm`, `left-forearm`, `left-thigh`, `left-shin`). The three views must use the same part names and the same full-canvas dimensions, with transparent padding preserving each part's position.
 
-```bash
-node src/cli.js character import --name "Story Hero" --out characters/story-hero.obone \\
-  --part torso=art/torso.png --part head=art/head.png \\
-  --part left-upper-arm=art/left-upper-arm.png --part left-forearm=art/left-forearm.png
+Create a JSON manifest such as `art/story-hero-views.json`:
+
+```json
+{
+  "front": [
+    { "name": "torso", "path": "art/front/torso.png" },
+    { "name": "head", "path": "art/front/head.png" }
+  ],
+  "profile": [
+    { "name": "torso", "path": "art/profile/torso.png" },
+    { "name": "head", "path": "art/profile/head.png" }
+  ],
+  "back": [
+    { "name": "torso", "path": "art/back/torso.png" },
+    { "name": "head", "path": "art/back/head.png" }
+  ]
+}
 ```
 
-The importer checks PNG headers and dimensions before connecting to OpenBone, copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks native `auto_rig` for a dry-run plan before applying it. It validates, measures and exports a preview. Original artwork files are not changed. Keep the generated assets folder beside the `.obone` project because image references are relative. Use clear anatomical slot names; AutoRig relies on names and pixel overlap. PNG import is the supported path in this first version; JPG/WebP and automatic cutting of a single flattened character image are not included.
+Import the manifest into a new native OpenBone project:
 
-**Alignment requirement:** every imported part PNG must have identical full-canvas dimensions and transparent padding. Keep each part in its original canvas position (do not tightly crop each limb independently); the importer places all full-canvas regions at the same origin before OpenBone AutoRig moves their slots onto bones. Existing output projects and asset folders are never overwritten.
+```bash
+node src/cli.js character import --name "Story Hero" --out characters/story-hero.obone --views art/story-hero-views.json
+```
+
+Scenario Brain checks every PNG and the matching part-name sets before connecting to OpenBone. It copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks OpenBone's native `auto_rig` for a dry-run plan before applying one shared skeleton from the front view. It creates native `Front`, `Profile` and `Back` skins and view-switch clips using skin keys. The importer validates, measures and saves the result, then exports one transparent PNG preview for each view.
+
+**Important:** this workflow does not invent side/back artwork or automatically cut a flattened image into limbs. The artist must supply genuine turnarounds with matching part names and aligned canvas positions. All part PNGs must use identical full-canvas dimensions; do not tightly crop limbs independently. PNG is the supported import format in this workflow. Existing project files and asset folders are never overwritten. Keep the generated assets folder beside the `.obone` project because image references are relative.
+
+The three preview files are written beside the project:
+- `story-hero-front.png`
+- `story-hero-profile.png`
+- `story-hero-back.png`
 
 
 ### True front / profile / back turnarounds
