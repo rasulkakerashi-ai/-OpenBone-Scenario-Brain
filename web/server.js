@@ -35,7 +35,7 @@ async function bodyJson(req) {
   for await (const chunk of req) { data+=chunk; if(Buffer.byteLength(data)>MAX_JSON) throw new Error("Request is too large."); }
   try { return JSON.parse(data||"{}"); } catch { throw new Error("Invalid JSON request."); }
 }
-function runCli(args, timeout=15*60*1000) {
+function runCli(args, timeout=15*60*1000, allowFailure=false) {
   return new Promise((resolvePromise,reject)=>{
     const child=spawn(process.execPath,["src/cli.js",...args],{cwd:ROOT,windowsHide:true,env:process.env});
     let stdout="",stderr="",settled=false;
@@ -44,7 +44,7 @@ function runCli(args, timeout=15*60*1000) {
     child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>2_000_000)stdout=stdout.slice(-2_000_000);});
     child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);});
     child.on("error",error=>finish(error));
-    child.on("close",code=>finish(code===0?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code}));
+    child.on("close",code=>finish(code===0||allowFailure?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code}));
   });
 }
 function safeId(value) { return String(value||"character").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"character"; }
@@ -126,6 +126,8 @@ async function handleApi(req,res,url) {
     const scenario=await saveScenario(input.scenario);
     const mode=url.pathname.endsWith("prepare")?"prepare":"build";
     const args=[mode,scenario,"--project",project];
+    const reportPath=join(OUTPUTS,"preparation-"+Date.now()+".json");
+    if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
     if(input.character && mode==="build") {
@@ -134,8 +136,9 @@ async function handleApi(req,res,url) {
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
-    const result=await runCli(args,30*60*1000);
+    const result=await runCli(args,30*60*1000,mode==="prepare");
     let data=null;
+    if(mode==="prepare" && existsSync(reportPath)) data=JSON.parse(await readFile(reportPath,"utf8"));
     const jsonLine=result.stdout.split("\n").reverse().find(line=>line.trim().startsWith("{"));
     if(jsonLine){try{data=JSON.parse(jsonLine);}catch{}}
     return json(res,200,{ok:true,mode,log:result.stdout,data});
@@ -146,6 +149,13 @@ const server=createServer(async(req,res)=>{
   const url=new URL(req.url,"http://127.0.0.1");
   try {
     if(url.pathname.startsWith("/api/")) return await handleApi(req,res,url);
+    if(url.pathname.startsWith("/workspace/") && (req.method==="GET" || req.method==="HEAD")) {
+      const relative=decodeURIComponent(url.pathname.slice("/workspace/".length));
+      const target=safeWorkspacePath(relative);
+      const data=await readFile(target);
+      res.writeHead(200,{"content-type":MIME[extname(target).toLowerCase()]||"application/octet-stream","cache-control":"no-store"});
+      return req.method==="HEAD"?res.end():res.end(data);
+    }
     if(req.method!=="GET" && req.method!=="HEAD"){res.writeHead(405);return res.end("Method not allowed");}
     const requested=url.pathname==="/"?"index.html":decodeURIComponent(url.pathname.slice(1));
     const target=resolve(WEB,requested);
