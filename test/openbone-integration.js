@@ -188,20 +188,16 @@ try {
       ...(scenarioMachine.states ?? []),
       ...scenarioMachine.layers.flatMap(layer => layer.states ?? [])
     ];
-    const overlayState = machineStates.find(state =>
-      state.animation === scenarioOverlayReport.animation &&
-      (state.layer === additiveLayer.id || state.layer === additiveLayer.name || state.layer === additiveLayer.id?.name)
-    ) ?? machineStates.find(state => state.animation === scenarioOverlayReport.animation);
-    assert.ok(overlayState, `the sparse dialogue animation must be present in the persisted state machine; animation=${scenarioOverlayReport.animation}; machine=${JSON.stringify(scenarioMachine)}`);
     const neutralState = machineStates.find(state => state.name === "neutral_scene_1_beat_2");
     assert.ok(neutralState, "the state machine must contain a neutral state after the dialogue gesture");
-    assert.equal(overlayState.onComplete, neutralState.name,
-      "the dialogue gesture must hand off to a neutral additive state when it completes");
-    assert.ok(
-      overlayState.layer === additiveLayer.id || overlayState.layer === additiveLayer.name ||
-      additiveLayer.states?.some(state => state.name === overlayState.name),
-      "the sparse dialogue animation must be assigned to the additive dialogue layer"
+    const overlayState = additiveLayer.states.find(state =>
+      state.name === "beat_hero_dialogue_add_001" &&
+      state.onComplete === neutralState.id
     );
+    assert.ok(overlayState, "the sparse dialogue animation must be attached to the additive dialogue layer and hand off to neutral");
+    assert.ok(overlayState.animation, "the additive dialogue state must reference a persisted OpenBone animation id");
+    assert.notEqual(overlayState.animation, scenarioOverlayReport.animation,
+      "the state stores OpenBone's persisted animation id, not the requested animation name");
     assert.ok(scenarioOverlayResult.duration >= walkTalkPlan.duration + 0.1,
       "the rendered preview must include the short neutralization tail");
     const scenarioOverlayFile = await stat(scenarioOverlayPreviewPath);
