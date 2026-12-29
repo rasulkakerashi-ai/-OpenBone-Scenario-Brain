@@ -450,3 +450,65 @@ export async function createProceduralCharacter(client, options = {}) {
     validation, stats, exported
   };
 }
+
+
+/**
+ * Apply a tracked body-motion file through OpenBone's native pose-track retargeter.
+ * Work on a copy so the user's source rig is never modified.
+ */
+export async function applyPoseTrack(client, options = {}) {
+  if (!options.project) throw new Error("An input .obone project is required.");
+  if (!options.track) throw new Error("A tracked .pose.json file is required.");
+  const input = resolve(String(options.project));
+  const track = resolve(String(options.track));
+  const output = resolve(options.output ?? (input.replace(/\\.obone$/iu, "") + "-motion.obone"));
+  if (input === output) throw new Error("Motion output must differ from the source project; the source is preserved.");
+  const animation = String(options.animation ?? "Motion Capture").trim();
+  if (!animation) throw new Error("Animation name cannot be empty.");
+  const at = Number(options.at ?? 0);
+  if (!Number.isFinite(at) || at < 0) throw new Error("Motion start time must be a non-negative number.");
+  const smoothing = Number(options.smoothing ?? 0.5);
+  if (!Number.isFinite(smoothing) || smoothing < 0 || smoothing > 1) throw new Error("Motion smoothing must be between 0 and 1.");
+  const mode = options.mode ?? "direction";
+  if (!["direction", "relative"].includes(mode)) throw new Error("Motion mode must be direction or relative.");
+  const rootMotion = options.rootMotion ?? "full";
+  if (!["full", "inPlace", "off"].includes(rootMotion)) throw new Error("Root motion must be full, inPlace or off.");
+  const fps = Number(options.fps ?? 24);
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error("Preview FPS must be an integer from 1 to 60.");
+
+  const defaultPreview = input.replace(/\\.obone$/iu, "") + "-motion.gif";
+  const preview = resolve(options.preview ?? defaultPreview);
+  if (preview === input || preview === output || preview === track) throw new Error("Motion preview must use a separate path.");
+  await mkdir(dirname(output), { recursive: true });
+  await copyFile(input, output, constants.COPYFILE_EXCL);
+  try {
+    const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
+    if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
+    const args = {
+      path: track,
+      animation,
+      at,
+      smoothing,
+      mode,
+      rootMotion,
+      ...(options.mirror === true ? { mirror: true } : {}),
+      ...(options.mapping && Object.keys(options.mapping).length ? { mapping: options.mapping } : {}),
+      ...(options.frontSide ? { frontSide: options.frontSide } : {})
+    };
+    const motion = await invoke(client, "animate_from_pose_track", args, "retargeting the tracked body motion");
+    const validation = await invoke(client, "validate", { hints: true }, "validating the retargeted motion");
+    if (Array.isArray(validation.issues) && validation.issues.length) {
+      throw new Error("Retargeted motion validation failed: " + JSON.stringify(validation.issues));
+    }
+    const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
+    if (saved?.isError) throw new Error("OpenBone could not save the retargeted project: " + toolText(saved));
+    const pose = await invoke(client, "inspect_pose", { animation, time: at }, "inspecting the retargeted setup pose");
+    const rendered = await invoke(client, "export_file", {
+      format: "gif", out: preview, animation, fps, transparent: false
+    }, "rendering the retargeted motion preview");
+    return { project: output, track, animation, motion, validation, pose, preview: rendered.path ?? preview };
+  } catch (error) {
+    await unlink(output).catch(() => {});
+    throw error;
+  }
+}
