@@ -18,9 +18,16 @@ test("creates a complete native OpenBone character with editable body parts and 
     name: "Test Hero", output: "/tmp/test-hero.obone", preview: "/tmp/test-hero.png"
   });
   assert.equal(result.name, "Test Hero");
-  assert.equal(result.bones, 16);
+  assert.equal(result.bones, 18);
+  assert.equal(result.constraints, 2);
+  assert.deepEqual(result.skins, ["default", "Adventure", "Formal"]);
   assert.deepEqual(result.animations, ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
-  assert.equal(calls.filter(call => call.name === "add_shape").length, 40);
+  assert.equal(calls.filter(call => call.name === "add_shape").length, 60);
+  assert.equal(calls.filter(call => call.name === "add_ik_constraint").length, 2);
+  assert.equal(calls.filter(call => call.name === "add_skin").length, 2);
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Formal" && call.args.name === "left-shoe"));
+  assert.ok(calls.some(call => call.name === "get_stats"));
   assert.equal(calls.filter(call => call.name === "create_animation").length, 7);
   assert.equal(calls.filter(call => call.name === "set_keys").length, 27);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
