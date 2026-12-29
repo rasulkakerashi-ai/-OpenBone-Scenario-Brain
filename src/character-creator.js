@@ -184,10 +184,31 @@ export async function createProceduralCharacter(client, options = {}) {
 
   const torso = await bone("torso", root, 0, 0, 74 * heightScale);
   const outfitStyle = appearance.outfit ?? "casual";
-  const torsoShape = outfitStyle === "traditional" ? "polygon" : "rect";
-  const torsoGeometry = outfitStyle === "traditional"
-    ? { points: [-torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.62, -3, -torsoWidth * 0.62, -3] }
-    : { x: 0, y: 34 * heightScale, width: outfitStyle === "formal" ? torsoWidth * 0.92 : torsoWidth, height: torsoHeight, radius: outfitStyle === "work" ? 5 : 13 };
+  // Give each body build its own shoulder/waist/hip silhouette instead of
+  // merely scaling the same rectangle. These are native OpenBone polygon
+  // attachments, so the profile remains editable and follows the torso bone.
+  const bodyProfiles = {
+    slim: { shoulder: 0.78, chest: 0.72, waist: 0.62, hip: 0.72 },
+    average: { shoulder: 0.94, chest: 0.88, waist: 0.76, hip: 0.86 },
+    athletic: { shoulder: 1.12, chest: 1.02, waist: 0.72, hip: 0.84 },
+    stocky: { shoulder: 1.04, chest: 1.08, waist: 1.00, hip: 1.06 },
+    heavy: { shoulder: 1.12, chest: 1.18, waist: 1.16, hip: 1.14 }
+  };
+  const profile = bodyProfiles[bodySpec.build] ?? bodyProfiles.average;
+  const half = (factor) => torsoWidth * factor * 0.5;
+  const torsoShape = "polygon";
+  const torsoGeometry = {
+    points: [
+      -half(profile.shoulder), 69 * heightScale,
+      half(profile.shoulder), 69 * heightScale,
+      half(profile.chest), 47 * heightScale,
+      half(profile.waist), 20 * heightScale,
+      half(profile.hip), -3,
+      -half(profile.hip), -3,
+      -half(profile.waist), 20 * heightScale,
+      -half(profile.chest), 47 * heightScale
+    ]
+  };
   await part("shirt-body", torso, torsoShape, torsoGeometry, palette.shirt);
   await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
