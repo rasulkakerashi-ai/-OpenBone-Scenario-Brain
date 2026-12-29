@@ -178,7 +178,7 @@ export async function createProceduralCharacter(client, options = {}) {
     if (hairStyle !== "long") await part("hair-fringe", head, "polygon", { points: hairStyle === "spiky" ? [-27,38,-20,58,-10,43,0,60,10,43,24,55,25,30,-25,28] : [-27,38,-18,53,-4,42,8,54,25,39,24,30,-25,28] }, palette.hair);
     if (hairStyle === "long") for (const side of ["left","right"]) await part(side+"-long-hair",head,"rect",{x:side==="left"?-27:27,y:4,width:12,height:48},palette.hair);
   }
-  await part("hair-fringe", head, "polygon", { points: [-27, 38, -18, 53, -4, 42, 8, 54, 25, 39, 24, 30, -25, 28] }, palette.hair);
+
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
     const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
@@ -203,8 +203,14 @@ export async function createProceduralCharacter(client, options = {}) {
   if (beardStyle !== "none") {
     const beard = await invoke(client,"add_slot",{name:"facial-hair",bone:head},"adding facial-hair slot");
     const beardSlot = beard.id ?? beard.slot?.id ?? "facial-hair";
-    const beardShape = beardStyle === "mustache" ? {x:0,y:2,width:27,height:7} : beardStyle === "stubble" ? {x:0,y:-8,width:35,height:17} : {x:0,y:-11,width:37,height:beardStyle==="long"?34:22};
-    await invoke(client,"add_shape",{slot:beardSlot,name:"facial-hair",shape:"ellipse",...beardShape,fill:palette.hair,stroke:palette.outline,strokeWidth:1},"drawing facial hair");
+    const beardShape = beardStyle === "mustache"
+      ? { shape: "ellipse", x: 0, y: 2, width: 27, height: 7 }
+      : beardStyle === "stubble"
+        ? { shape: "ellipse", x: 0, y: -8, width: 35, height: 17 }
+        : beardStyle === "long"
+          ? { shape: "polygon", points: [-18, 2, -17, -10, -12, -24, 0, -39, 12, -24, 17, -10, 18, 2, 10, -5, 0, -9, -10, -5] }
+          : { shape: "polygon", points: [-18, 2, -17, -10, -11, -20, 0, -25, 11, -20, 17, -10, 18, 2, 9, -4, 0, -7, -9, -4] };
+    await invoke(client,"add_shape",{slot:beardSlot,name:"facial-hair",...beardShape,fill:palette.hair,stroke:palette.outline,strokeWidth:1},"drawing facial hair");
   }
   const accessory = String(appearance.accessory ?? "none").toLowerCase();
   if(accessory.includes("glass")) for(const side of ["left","right"]) await part(side+"-glasses",head,"ellipse",{x:side==="left"?-12:12,y:17,width:14,height:17},"none","#24242b",2);
