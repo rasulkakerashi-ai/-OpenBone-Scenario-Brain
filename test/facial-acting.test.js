@@ -28,3 +28,33 @@ test("skips rigs without a mouth slot or without the requested attachment", () =
   }), []);
   assert.deepEqual(planNativeFacialActingPass({ content: "writes a letter" }, mouth), []);
 });
+
+test("adds native eye blinks without changing mouth or outfit slots", () => {
+  const slots = {
+    ...mouth,
+    eyes: [
+      { id: "left-eye-white", attachments: ["left-eye-white", "eye-closed"] },
+      { id: "right-eye-white", attachments: ["right-eye-white", "eye-closed"] },
+      { id: "left-iris", attachments: ["iris"] }
+    ]
+  };
+  const tasks = planNativeFacialActingPass({ content: "Wow! That is surprising!" }, slots, 3.5);
+  assert.equal(tasks.filter(task => task.expression === "mouth_round").length, 1);
+  const blinks = tasks.filter(task => task.expression === "blink");
+  assert.equal(blinks.length, 2);
+  assert.deepEqual(blinks.map(task => task.arguments.id), ["left-eye-white", "right-eye-white"]);
+  for (const task of blinks) {
+    assert.equal(task.tool, "set_keys");
+    assert.equal(task.arguments.target, "slot");
+    assert.equal(task.arguments.property, "attachment");
+    assert.ok(task.arguments.keys.some(key => key.value === "eye-closed"));
+    assert.equal(task.arguments.keys.at(-1).time, 3.5);
+  }
+});
+
+test("skips eye slots without an authored closed-eye attachment", () => {
+  const tasks = planNativeFacialActingPass({ content: "speaks calmly" }, {
+    eyes: [{ id: "eye", attachments: ["eye-open"] }]
+  }, 2);
+  assert.deepEqual(tasks, []);
+});
