@@ -172,3 +172,8 @@ Example:
 ```
 
 The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on the matched per-beat occurrence animation. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
+
+
+## Long-story segmented rendering from the browser studio
+
+The **رندر بخش‌بندی‌شده برای سناریوی بلند** option uses the existing native `render-segments` pipeline. It splits a story into render-sized chunks (up to 20 seconds and 12 beats), renders every chunk through OpenBone on a fresh copy of the stage, measures and carries character root positions between chunks, validates non-empty GIF/MP4 outputs, and joins MP4 files with FFmpeg. Simultaneous acting by different characters stays in the same segment. FFmpeg must be installed and available on PATH. The final video and per-segment files are kept in the local workspace outputs folder. This option is separate from the single-pass build path.
