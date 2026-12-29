@@ -1,9 +1,13 @@
 const $=id=>document.getElementById(id);
 const files=[];
 let toastTimer;
+const localLogs=[];
+function clientLog(level,message){localLogs.push({time:new Date().toISOString(),level,message:String(message)});if(localLogs.length>100)localLogs.shift();renderConsole();}
+window.addEventListener("error",event=>clientLog("error",event.message));
+window.addEventListener("unhandledrejection",event=>clientLog("error","Promise: "+(event.reason?.message||String(event.reason))));
 function notify(message,error=false){const el=$("toast");el.textContent=message;el.classList.toggle("error",error);el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),4200);}
 function setBusy(button,busy,label){button.disabled=busy;if(busy){button.dataset.old=button.textContent;button.textContent=label||"در حال اجرا...";}else if(button.dataset.old){button.textContent=button.dataset.old;delete button.dataset.old;}}
-async function api(path,body){const response=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const data=await response.json().catch(()=>({error:"پاسخ سرور قابل خواندن نیست."}));if(!response.ok||data.error)throw new Error(data.error||"عملیات انجام نشد.");return data;}
+async function api(path,body){const started=Date.now();clientLog("info","شروع "+path);try{const response=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const data=await response.json().catch(()=>({error:"پاسخ سرور قابل خواندن نیست."}));if(!response.ok||data.error)throw new Error(data.error||"عملیات انجام نشد.");clientLog("success",path+" · "+(Date.now()-started)+"ms");return data;}catch(error){clientLog("error",path+" · "+error.message);throw error;}}
 function showResult(id,title,content){const box=$(id);box.classList.remove("hidden");box.innerHTML="<div class='section-head'><h2></h2></div><pre></pre>";box.querySelector("h2").textContent=title;box.querySelector("pre").textContent=typeof content==="string"?content:JSON.stringify(content,null,2);}
 function addFile(file){if(!files.some(item=>item.path===file.path))files.push(file);refreshSelectors();renderFiles();}
 function refreshSelectors(){
@@ -28,4 +32,9 @@ $("rig-project").addEventListener("click",e=>rig(false,e.currentTarget));$("rig-
 async function storyAction(mode,button){try{const scenario=$("scenario-text").value.trim(),project=$("stage-project").value;if(!scenario)throw new Error("ابتدا سناریو را وارد کن.");if(!project)throw new Error("ابتدا فایل صحنه را بارگذاری و انتخاب کن.");setBusy(button,true,mode==="build"?"در حال ساخت انیمیشن...":"در حال آماده‌سازی...");const character=$("character-project").value;const data=await api("/api/"+mode,{scenario,project,ai:$("scenario-ai").checked,model:$("scenario-model").value,autoCharacters:$("auto-characters").checked,exportVideo:$("export-video").checked,character});showResult("story-result",mode==="build"?"نتیجهٔ ساخت انیمیشن":"گزارش آماده‌سازی",data.log||data.data||data);notify(mode==="build"?"فرایند ساخت پایان یافت.":"آماده‌سازی انجام شد.");}catch(e){notify(e.message,true);}finally{setBusy(button,false);}}
 $("prepare-story").addEventListener("click",e=>storyAction("prepare",e.currentTarget));$("build-story").addEventListener("click",e=>storyAction("build",e.currentTarget));
 $("refresh-files").addEventListener("click",renderFiles);
-refreshStatus();
+function renderConsole(serverEntries=[]){const box=$("console-log-list");if(!box)return;const entries=[...serverEntries.map(e=>({...e,source:"server"})),...localLogs.map(e=>({...e,source:"browser"}))].sort((a,b)=>String(a.time).localeCompare(String(b.time)));box.innerHTML="";entries.slice(-200).reverse().forEach(entry=>{const row=document.createElement("div");row.className="console-log "+(entry.level||"info");const time=document.createElement("time");time.textContent=new Date(entry.time).toLocaleTimeString();const level=document.createElement("b");level.textContent=(entry.level||"info").toUpperCase();const message=document.createElement("span");message.textContent=entry.message||"";row.append(time,level,message);box.append(row);});$("log-count").textContent=entries.length+" رخداد";}
+async function refreshConsole(){try{const [status,logs]=await Promise.all([fetch("/api/status").then(r=>r.json()),fetch("/api/logs").then(r=>r.json())]);$("console-node").textContent=status.node;$("console-ollama").textContent=status.ollama?"آماده":"خاموش";$("console-ffmpeg").textContent=status.ffmpeg?"آماده":"یافت نشد";renderConsole(logs.logs||[]);}catch(error){clientLog("error",error.message);}}
+$("refresh-console").addEventListener("click",refreshConsole);
+$("copy-logs").addEventListener("click",async()=>{try{await navigator.clipboard.writeText([...document.querySelectorAll(".console-log")].map(row=>row.innerText).join(String.fromCharCode(10)));notify("گزارش کپی شد.");}catch{notify("کپی در این مرورگر در دسترس نیست.",true);}});
+$("clear-logs").addEventListener("click",()=>{localLogs.length=0;renderConsole([]);});
+refreshStatus();refreshConsole();setInterval(refreshConsole,4000);
