@@ -121,10 +121,13 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     for (const sourceSlot of source.skeleton.slots ?? []) {
       const importedSlot = addedSlots.find(slot => slot.id === sourceSlot.id) ??
         addedSlots.find(slot => slot.name === sourceSlot.name);
-      if (!importedSlot) continue;
+      // OpenBone currently preserves source slot IDs on import. Some MCP
+      // builds omit slots from get_document("skeleton"), so fall back to that
+      // stable source ID rather than silently disabling facial acting.
+      const importedSlotId = importedSlot?.id ?? sourceSlot.id;
       const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
       if (/mouth|دهان/u.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
-        if (attachments.length) facialSlots.mouth = { id: importedSlot.id, name: importedSlot.name, attachments };
+        if (attachments.length) facialSlots.mouth = { id: importedSlotId, name: importedSlot?.name ?? sourceSlot.name, attachments };
       }
     }
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
