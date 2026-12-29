@@ -119,7 +119,7 @@ export async function importLayeredCharacter(client, options={}) {
   const previews={};
   for(const viewName of ["front","profile","back"]) {
     const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;
-    const previewPath=output.replace(/\\.obone$/iu,`-${viewName}.png`);
+    const previewPath=output.slice(0,-extname(output).length)+`-${viewName}.png`;
     const rendered=await client.callTool({name:"render_frame",arguments:{animation,time:0,showBones:false,showBoundingBoxes:false}});
     if(rendered?.isError) throw new Error(`OpenBone failed while rendering ${viewName} character preview: ${toolText(rendered).slice(0,240)}`);
     const exported=await client.callTool({name:"export_file",arguments:{format:"png",out:previewPath,transparent:true}});
