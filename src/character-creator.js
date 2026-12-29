@@ -239,8 +239,22 @@ export async function createProceduralCharacter(client, options = {}) {
   const exported = await invoke(client, "export_file", {
     format: "png", out: previewPath, transparent: false, showBones: false
   }, "exporting the character preview");
+  const outfitPreviews = {};
+  for (const outfit of outfitSkins) {
+    const outfitPath = output.replace(/\.obone$/iu, `-${outfit.toLowerCase()}.png`);
+    const outfitExport = await invoke(client, "export_file", {
+      format: "png", out: outfitPath, skin: outfit, transparent: false
+    }, `exporting the ${outfit} outfit preview`);
+    outfitPreviews[outfit] = outfitExport.path ?? outfitPath;
+  }
+  const walkPreviewPath = output.replace(/\.obone$/iu, "-walk.gif");
+  const walkExport = await invoke(client, "export_file", {
+    format: "gif", animation: "Walk", duration: 1, fps: 12,
+    out: walkPreviewPath, transparent: false
+  }, "exporting the native Walk animation preview");
   return {
-    name, project: output, preview: exported.path ?? previewPath,
+    name, project: output, preview: exported.path ?? previewPath, outfitPreviews,
+    walkPreview: walkExport.path ?? walkPreviewPath,
     bones: Object.keys(bones).length, constraints: 2, skins: ["default", ...outfitSkins],
     animations: ["Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, stats, exported
