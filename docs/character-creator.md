@@ -145,15 +145,15 @@ The command returns OpenBone's measured `box` (the prepared image's position in 
 
 ## Attach real dialogue recordings and native lip-sync
 
-The browser studio's **صدای واقعی دیالوگ و هماهنگی لب‌ها** panel accepts three JSON maps. Upload each audio file into the local workspace first, then use its workspace-relative path in the dialogue map. Beat IDs must match the compiled scenario beat IDs exactly.
+The browser studio's **صدای واقعی دیالوگ و هماهنگی لب‌ها** panel accepts three JSON maps. Upload each audio file into the same workspace folder as the stage project first, then use its path relative to the stage project's folder in the dialogue map (for example, `hero.wav`). Beat IDs must match the compiled scenario beat IDs exactly.
 
 Example:
 
 ```json
 {
   "dialogueAudio": {
-    "scene1-dialogue1": "voices/hero.wav",
-    "scene1-dialogue2": "voices/friend.mp3"
+    "scene1-dialogue1": "hero.wav",
+    "scene1-dialogue2": "friend.mp3"
   },
   "mouthSlots": {
     "hero": "Mouth"
@@ -171,4 +171,4 @@ Example:
 }
 ```
 
-The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV plus an explicitly supplied mouth slot, it uses native `lip_sync`, which analyses the recording and keys the six supplied mouth attachments on the matched per-beat occurrence animation. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
+The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on the matched per-beat occurrence animation. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
