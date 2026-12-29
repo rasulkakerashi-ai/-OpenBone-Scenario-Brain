@@ -183,7 +183,7 @@ async function handleApi(req,res,url) {
   if(req.method==="POST" && (url.pathname==="/api/prepare" || url.pathname==="/api/build")) {
     const project=await ensureFile(safeWorkspacePath(input.project));
     const scenario=await saveScenario(input.scenario);
-    const mode=url.pathname.endsWith("prepare")?"prepare":"build";
+    const mode=url.pathname.endsWith("prepare")?"prepare":input.segmented?"render-segments":"build";
     const args=[mode,scenario,"--project",project];
     const reportPath=join(OUTPUTS,"preparation-"+Date.now()+".json");
     if(mode==="prepare")args.push("--out",reportPath);
@@ -195,7 +195,12 @@ async function handleApi(req,res,url) {
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
-    if(mode==="build") {
+    if(mode==="render-segments") {
+      const outDir=join(OUTPUTS,"story-segments-"+Date.now()+"-"+randomUUID().slice(0,6));
+      args.push("--out-dir",outDir,"--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
+      args.push("--max-seconds","20","--max-beats","12");
+    }
+    if(mode==="build" || mode==="render-segments") {
       const parseObject=(value,label)=>{if(value==null||value==="")return {};let parsed;try{parsed=typeof value==="string"?JSON.parse(value):value;}catch{throw new Error(label+" باید JSON معتبر باشد.");}if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error(label+" باید یک شیء JSON باشد.");return parsed;};
       const dialogueAudio=parseObject(input.dialogueAudio,"نگاشت صدای دیالوگ");
       for(const [beatId,rawPath] of Object.entries(dialogueAudio)) {
