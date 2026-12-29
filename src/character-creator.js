@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
@@ -52,6 +52,7 @@ export async function autoRigCharacter(client, options = {}) {
   const plan = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: true }, "planning the native character skeleton");
   if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
   if (Array.isArray(plan.bones) && plan.bones.length === 0) {
+    await unlink(output).catch(() => {});
     throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
   }
   const rigged = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: false }, "building the native character skeleton");
