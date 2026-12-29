@@ -93,6 +93,10 @@ export async function importLayeredCharacter(client, options={}) {
     const slot=await call(client,"add_slot",{name:part.name,bone:root},`creating ${part.name} slot`);
     slotIds[part.name]=slot.id ?? slot.slot?.id ?? part.name;
     await call(client,"add_region",{slot:slotIds[part.name],name:part.name,image:imageIds[`front:${part.name}`],x:0,y:0,width:canvas.width,height:canvas.height},"attaching front artwork");
+    if(options.deformMeshes) {
+      const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,skin:"default",maxHull:48,interior:3,tolerance:1.5},`tracing default-skin ${part.name} before native AutoRig`);
+      meshReports.push({view:"front",part:part.name,result:mesh});
+    }
     attachments.push({view:"front",part:part.name});
   }
   const plan=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:true},"planning native AutoRig");
@@ -113,18 +117,6 @@ export async function importLayeredCharacter(client, options={}) {
         imageIds[`${viewName}:${part.name}`]=imageId;
       }
       await call(client,"add_region",{slot:slotIds[part.name],name:part.name,skin:skinNames[viewName],image:imageId,x:0,y:0,width:canvas.width,height:canvas.height,activate:viewName==="front"},`attaching ${viewName} ${part.name} artwork`);
-      if(options.deformMeshes && viewName==="front") {
-        // Trace the exact Front-skin region that the character will display.
-        // OpenBone's native trace_mesh replaces this region with a weighted mesh.
-        let mesh;
-        try {
-          mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],skin:skinNames.front,maxHull:48,interior:3,tolerance:1.5},`tracing and weighting displayed front ${part.name} artwork`);
-        } catch(error) {
-          const document=await call(client,"get_document",{},"diagnosing failed native mesh trace");
-          throw new Error(`${error.message}; OpenBone document snapshot: ${JSON.stringify(document).slice(0,7000)}`);
-        }
-        meshReports.push({view:"front",part:part.name,result:mesh});
-      }
       attachments.push({view:viewName,part:part.name});
           }
     const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;
