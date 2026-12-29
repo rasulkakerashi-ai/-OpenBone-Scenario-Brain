@@ -279,3 +279,27 @@ test("adds restrained anticipation and settle to gestures without duplicating ex
   assert.ok(torsoTracks[0].keys.length >= 5, "torso should anticipate and settle rather than snap");
   assert.equal(torsoTracks[0].keys.at(-1).value, 0);
 });
+
+
+test("uses the actual root bone for stage travel when a rig has no separate pelvis", () => {
+  const rootOnlyRig = [
+    { id: "root", name: "root", x: 0, y: 0 },
+    { id: "left-foot-target", name: "left-foot-target", x: -20, y: -80 },
+    { id: "right-foot-target", name: "right-foot-target", x: 20, y: -80 },
+    { id: "left-arm", name: "left-arm", rotation: 0 },
+    { id: "right-arm", name: "right-arm", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 }
+  ];
+  const walk = buildProceduralMotion(
+    { kind: "action", content: "walks across the stage" }, rootOnlyRig, "Root Travel"
+  );
+  const rootX = walk.timelines.find(track => track.boneId === "root" && track.property === "x");
+  assert.ok(rootX, "a root-only rig must receive horizontal stage travel");
+  assert.equal(rootX.keys[0].value, 0);
+  assert.equal(rootX.keys.at(-1).value, 85);
+  const inPlace = buildProceduralMotion(
+    { kind: "action", content: "walks in place" }, rootOnlyRig, "Stationary Walk"
+  );
+  assert.equal(inPlace.timelines.some(track => track.boneId === "root" && track.property === "x"), false);
+});
