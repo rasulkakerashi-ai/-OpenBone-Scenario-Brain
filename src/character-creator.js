@@ -370,13 +370,15 @@ export async function createProceduralCharacter(client, options = {}) {
     [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
     [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
   ]);
+  // Four alternating stride phases: one foot supports while the other swings.
+  // The left/right targets move in opposite directions and trade lift every half-cycle.
   await animation("Walk", 1, [
-    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 9 * buildScale], [1, -hipWidth]]],
-    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -73 * heightScale], [1, -82 * heightScale]]],
-    [bones["right-foot-target"], "x", [[0, hipWidth], [0.5, hipWidth + 9 * buildScale], [1, hipWidth]]],
-    [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.5, -82 * heightScale], [1, -73 * heightScale]]],
-    [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
-    [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
+    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.25, -hipWidth + 10 * buildScale], [0.5, -hipWidth], [0.75, -hipWidth - 10 * buildScale], [1, -hipWidth]]],
+    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.25, -73 * heightScale], [0.5, -82 * heightScale], [0.75, -73 * heightScale], [1, -82 * heightScale]]],
+    [bones["right-foot-target"], "x", [[0, hipWidth], [0.25, hipWidth - 10 * buildScale], [0.5, hipWidth], [0.75, hipWidth + 10 * buildScale], [1, hipWidth]]],
+    [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.25, -82 * heightScale], [0.5, -73 * heightScale], [0.75, -82 * heightScale], [1, -73 * heightScale]]],
+    [bones["left-upper-arm"], "rotation", [[0, 16], [0.25, -4], [0.5, -16], [0.75, 4], [1, 16]]],
+    [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
   await animation("Run", 0.72, [
