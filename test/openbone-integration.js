@@ -234,7 +234,7 @@ try {
     assert.deepEqual(imported.views, ["front", "profile", "back"], "native importer should create all three view skins");
     assert.equal(imported.deformMeshes, true);
     assert.equal(imported.meshReports.length, anatomy.length, "OpenBone should trace each imported front-view anatomical part");
-    assert.ok(imported.stats.vertices >= anatomy.length * 5, "native mesh tracing should produce meaningful vertices across the full character");
+    assert.ok(imported.stats.vertices >= anatomy.length * 5, `native mesh tracing should produce meaningful vertices across the full character; stats=${JSON.stringify(imported.stats)} reports=${JSON.stringify(imported.meshReports.map(item => ({ part: item.part, result: item.result })))}`);
     assert.ok((imported.stats.vertexTransforms ?? imported.stats.weightedVertexTransforms ?? 0) > 0,
       "the visible Front-skin meshes must have native weighted vertex transforms");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
