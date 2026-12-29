@@ -393,3 +393,14 @@ test("keeps speaking motion usable on a minimal face-and-body rig", () => {
   assert.equal(motion.timelines.some(track => track.boneId === "jaw"), true);
   assert.equal(motion.timelines.some(track => track.boneId.includes("arm")), false);
 });
+
+test("uses a stage-gap travel distance for approach and retreat without changing gait", () => {
+  const beat = { kind: "action", content: "Sara approaches Ali" };
+  const approach = buildProceduralMotion(beat, bones, "Meeting", { travelDirection: 1, travelDistance: 28 });
+  assert.equal(approach.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 28);
+  assert.ok(approach.timelines.some(track => track.boneId === "thigh-front"), "approach retains the walk cycle");
+  const stop = buildProceduralMotion(beat, bones, "Meeting", { travelDirection: 1, travelDistance: 0 });
+  assert.equal(stop.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 0);
+  const retreat = buildProceduralMotion({ kind: "action", content: "backs away" }, bones, "Meeting", { travelDirection: -1, travelDistance: 72 });
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -72);
+});
