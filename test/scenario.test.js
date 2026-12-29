@@ -235,3 +235,38 @@ test("compiles English and Persian disagreement cues into native head-shake reac
   const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
   assert.equal(persianReactions[0].content, "shakes head in disagreement");
 });
+
+test("routes English and Persian group dialogue reactions to explicit recipients", () => {
+  const english = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Character: reza | Reza",
+    "Scene: Group conversation",
+    "Dialogue: sara | No, I disagree. | 2 | 0 | to=ali,reza",
+    "Dialogue: ali | I hear you. | 1 | 3",
+    "Dialogue: reza | Let us discuss. | 1 | 3"
+  ].join("\\n"));
+  const englishPlan = compileScenario(english);
+  const englishReactions = englishPlan.scenes[0].beats.filter(beat => beat.generated && beat.reactionForBeatId === "scene-1-beat-1");
+  assert.deepEqual(englishReactions.map(beat => beat.characterId), ["ali", "reza"]);
+  assert.ok(englishReactions.every(beat => beat.content === "shakes head in disagreement"));
+
+  const persian = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "شخصیت: reza | رضا",
+    "صحنه: گفتگو",
+    "گفتگو: sara | واقعاً؟ | 2 | 0 | to=ali",
+    "گفتگو: ali | بله | 1 | 3",
+    "گفتگو: reza | من هم گوش می‌دهم | 1 | 3"
+  ].join("\\n"));
+  const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(persianReactions.map(beat => beat.characterId), ["ali"]);
+  assert.equal(persianReactions[0].content, "looks surprised and gasps");
+});
+
+test("rejects undeclared or self-addressed dialogue recipients", () => {
+  const prefix = ["Character: sara | Sara", "Character: ali | Ali", "Scene: Group"];
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=ghost"].join("\\n")), /recipients must be declared/);
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=sara"].join("\\n")), /recipients must be declared/);
+});
