@@ -31,8 +31,8 @@ The upstream MCP documentation describes these capability families. The exact av
 | Import and art preparation | Import images/audio; process/trace image assets; import skeleton data | Reuse native import/preparation before adding external image-processing code |
 | Rigging | Bones, slots, skins, attachments, meshes, weights, constraints, auto-rigging and pose helpers | Use existing rig tools and helpers; only add orchestration for multi-character story needs |
 | Animation | Animations, property keys, key editing, events, sequences, particles and related animation operations | Prefer existing clips and native keyframe tools; generate procedural keys only when no suitable native clip exists |
-| State machines and interaction | State machines, layers, inputs, states, transitions, listeners, bindings and scripts | Build scenario timing and character tracks on native state-machine features |
-| Audio and dialogue | Audio assets, buses, mix, audio keys, event/state sounds and native `lip_sync` | Import supplied WAV/MP3/OGG/FLAC dialogue and schedule it with `add_audio_key`; when WAV and a mouth slot are configured, prefer `lip_sync`, which also places sound on the animation audio track
+| State machines and interaction | State machines, layers, inputs, states, transitions, listeners, bindings and scripts; `add_layer` supports parallel `replace` and setup-pose-relative `add` blending | Build scenario timing on native layers; keep base locomotion on `replace` and overlay compatible secondary motion/dialogue on `add` only when its keys target the intended bones |
+| Audio and dialogue | Audio assets, buses, mix, audio keys, event/state sounds and native `lip_sync` | Import supplied WAV/MP3/OGG/FLAC dialogue and schedule it with `add_audio_key`; when WAV and a mouth slot are configured, prefer `lip_sync`, which also places sound on the animation audio track |
 | Checking and inspection | Frame/GIF rendering, simulation, pose inspection and performance statistics | Inspect, simulate and render after meaningful edits; use outputs as acceptance evidence |
 | Export | Native image, animation, project and video export formats | Use OpenBone export first; use FFmpeg only for a documented gap such as joining separately rendered segments |
 
@@ -57,3 +57,7 @@ OpenBone MCP tools can read and write files accessible to the current OS user. T
 - [OpenBone MCP package documentation](https://openbone.io/packages/mcp/)
 - [OpenBone MCP reference](https://openbone.io/reference/mcp/)
 - [OpenBone MCP agent guide](https://openbone.io/guides/mcp-agent/)
+
+## Additive-layer choreography boundary
+
+The live 0.6.2 catalog describes `add_layer` with `blend: "add"` as adding keyed bone changes relative to the setup pose, while later `replace` layers override properties they key. This supports a base walk plus a sparse head/arm/torso overlay without rebuilding the rig. The current Scenario Brain implementation only uses this safely for one action plus one dialogue beat. It does **not** yet provide authored body-part masks, collision-aware gesture planning, or arbitrary full-body action blending. Do not treat an additive layer as a body-part mask: every keyed bone/property must be deliberately selected, and setup-pose-relative offsets can conflict when multiple overlays key the same property.
