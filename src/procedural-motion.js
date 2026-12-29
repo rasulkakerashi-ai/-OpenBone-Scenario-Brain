@@ -35,7 +35,7 @@ export function inferMotionType(beat) {
 }
 
 function classify(bones) {
-  const groups = { thighs: [], shins: [], footTargets: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], jaw: [] };
+  const groups = { thighs: [], shins: [], footTargets: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], roots: [], jaw: [] };
   for (const bone of bones) {
     const n = normalize(bone.name);
     if (/foot[- ]?target|ankle[- ]?target|paw[- ]?target/u.test(n)) groups.footTargets.push(bone);
@@ -48,6 +48,7 @@ function classify(bones) {
     else if (/head|سر/u.test(n)) groups.head.push(bone);
     else if (/torso|chest|spine|body|سینه|تنه/u.test(n)) groups.torso.push(bone);
     else if (/hip|pelvis|لگن/u.test(n)) groups.hips.push(bone);
+    else if (/(^| )root($| )|skeleton root|character root/u.test(n)) groups.roots.push(bone);
   }
   return groups;
 }
@@ -143,11 +144,12 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(g.hips, "rotation", () => [[0, 0], [0.22, 2.8], [0.48, -1.6], [0.72, 2.2], [1, 0]]);
     add(g.hips, "y", () => [[0, 0], [0.12, type === "run" ? -2 : -1], [0.28, type === "run" ? 7 : 3], [0.5, 0], [0.72, type === "run" ? 6 : 2.5], [0.9, -1], [1, 0]]);
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
-    if (g.hips.length && !inPlace) {
+    const travelBones = g.hips.length ? g.hips : g.roots;
+    if (travelBones.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
       const direction = type === "retreat" ? -requestedDirection : (type === "approach" ? requestedDirection : /left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
       const travel = (type === "run" ? 140 : type === "approach" || type === "retreat" ? 105 : 85) * direction;
-      add(g.hips, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
+      add(travelBones, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
     }
     // Head counter-motion reduces mechanical torso bob and keeps the gaze readable.
     add(g.head, "rotation", () => cycle(-2.5));
