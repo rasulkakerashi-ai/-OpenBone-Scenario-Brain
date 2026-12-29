@@ -183,3 +183,8 @@ OpenBone is reported as available on demand, not as permanently connected: the M
 ## Browser studio: native OpenBone project overview
 
 In **پروژه و ریگ**, choose an imported `.obone` file and run **بررسی پروژه**. The overview is populated by the existing CLI inspection workflow, which starts the OpenBone MCP server and invokes its native `open_project`, `get_summary`, `get_document` (skeleton and animations), and `validate` tools. The UI shows counts only when the returned native data exposes recognizable collections or count fields; the complete raw sections remain visible so an unfamiliar MCP response is not silently misrepresented. The tool count is the number advertised by the connected MCP server for that inspection, not a hard-coded catalog claim.
+
+
+### Imported character mapping assistant
+
+The browser studio can inspect an imported OpenBone project, display conservative name-based attachment-to-bone suggestions, and run native mesh tracing/weighting after the user enters and confirms exact mappings. Suggestions never modify a project. The mesh pipeline checks every slot, attachment, skin and bone against the actual OpenBone document before running `trace_mesh`, `auto_weights`, `smooth_weights` and `prune_weights` on a separate copy; the copy is validated and exported with a PNG preview.
