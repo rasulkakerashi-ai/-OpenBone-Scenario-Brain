@@ -195,6 +195,29 @@ async function handleApi(req,res,url) {
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
+    if(mode==="build") {
+      const parseObject=(value,label)=>{if(value==null||value==="")return {};let parsed;try{parsed=typeof value==="string"?JSON.parse(value):value;}catch{throw new Error(label+" باید JSON معتبر باشد.");}if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error(label+" باید یک شیء JSON باشد.");return parsed;};
+      const dialogueAudio=parseObject(input.dialogueAudio,"نگاشت صدای دیالوگ");
+      for(const [beatId,rawPath] of Object.entries(dialogueAudio)) {
+        if(!/^[\\p{L}\\p{N}_-]+$/u.test(beatId)||typeof rawPath!=="string"||!rawPath.trim())throw new Error("هر صدای دیالوگ باید شناسهٔ بیت و مسیر فایل معتبر داشته باشد.");
+        const audio=await ensureWorkspaceFile(safeWorkspacePath(rawPath.trim()));
+        args.push("--dialogue-audio",beatId+"="+audio);
+      }
+      const mouthSlots=parseObject(input.mouthSlots,"نگاشت جایگاه دهان");
+      for(const [characterId,slot] of Object.entries(mouthSlots)) {
+        if(!/^[\\p{L}\\p{N}_-]+$/u.test(characterId)||typeof slot!=="string"||!slot.trim())throw new Error("نگاشت جایگاه دهان نامعتبر است.");
+        args.push("--mouth-slot",characterId+"="+slot.trim());
+      }
+      const mouthMappings=parseObject(input.mouthMappings,"نگاشت شکل‌های دهان");
+      const shapes=["rest","closed","small","open","wide","round"];
+      for(const [characterId,mapping] of Object.entries(mouthMappings)) {
+        if(!/^[\\p{L}\\p{N}_-]+$/u.test(characterId)||!mapping||typeof mapping!=="object"||Array.isArray(mapping))throw new Error("نگاشت شکل‌های دهان نامعتبر است.");
+        for(const [shape,attachment] of Object.entries(mapping)) {
+          if(!shapes.includes(shape)||typeof attachment!=="string"||!attachment.trim())throw new Error("نام شکل یا attachment دهان نامعتبر است.");
+          args.push("--mouth-shape",characterId+"="+shape+"="+attachment.trim());
+        }
+      }
+    }
     const result=await runCli(args,30*60*1000,mode==="prepare");
     let data=null;
     if(mode==="prepare" && existsSync(reportPath)) data=JSON.parse(await readFile(reportPath,"utf8"));
