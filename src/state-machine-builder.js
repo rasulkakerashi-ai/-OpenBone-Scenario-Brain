@@ -213,15 +213,23 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   )));
   const concurrent = hasOverlaps;
   if (concurrent) {
-    if (!options.characterProjects) {
-      throw new Error("Simultaneous beats require a separate OpenBone rig project for every character so each character can run on its own state-machine layer.");
+    const characterIds = new Set(plan.characters.map(character => character.id));
+    if (characterIds.size > 1 && !options.characterProjects) {
+      throw new Error("Simultaneous multi-character beats require a separate OpenBone rig project for every character.");
     }
-    const overlappingSameCharacter = plan.scenes?.flatMap(scene => scene.beats ?? []).some((beat, index, beats) =>
-      beats.slice(0, index).some(other => beat.characterId === other.characterId &&
-        beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9)
-    );
-    if (overlappingSameCharacter) {
-      throw new Error("Two simultaneous beats target the same character. This milestone supports concurrent characters; overlapping actions on one rig need additive/body-part choreography.");
+    const beats = plan.scenes?.flatMap(scene => scene.beats ?? []) ?? [];
+    for (let index = 0; index < beats.length; index += 1) {
+      for (const other of beats.slice(0, index)) {
+        const beat = beats[index];
+        const overlaps = beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9;
+        if (!overlaps || beat.characterId !== other.characterId) continue;
+        const supportedPair = beat.kind !== other.kind &&
+          [beat.kind, other.kind].includes("dialogue") &&
+          [beat.kind, other.kind].includes("action");
+        if (!supportedPair) {
+          throw new Error("Same-character overlap currently supports one action plus one dialogue beat; overlapping action/action or dialogue/dialogue beats need explicit body-part choreography.");
+        }
+      }
     }
   }
   const tools = await client.listTools();
@@ -544,16 +552,41 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
     poseContinuity.unresolvedTransitions = poseContinuity.discontinuousTransitions - poseContinuity.bridgedTransitions;
     poseContinuity.continuousAfterHandoffs = poseContinuity.continuousTransitions + poseContinuity.bridgedTransitions;
 
-    const characterTracks = concurrent
-      ? plan.characters.map(character => ({
-          characterId: character.id,
-          characterName: character.name,
-          beats: flatBeats.filter(beat => beat.characterId === character.id).sort((a, b) => a.start - b.start || a.end - b.end)
-        })).filter(track => track.beats.length)
-      : [{ characterId: null, characterName: layerName, beats: flatBeats }];
-    const firstLayerName = concurrent
-      ? `${safeName(characterTracks[0].characterId)}_track`
-      : layerName;
+    let characterTracks;
+    if (!concurrent) {
+      characterTracks = [{ key: "scenario", characterId: null, characterName: layerName, blend: "replace", beats: flatBeats }];
+    } else {
+      const dialogueOverlayIds = new Set();
+      for (let index = 0; index < flatBeats.length; index += 1) {
+        const beat = flatBeats[index];
+        if (beat.kind !== "dialogue") continue;
+        const overlapsAction = flatBeats.some(other =>
+          other.characterId === beat.characterId && other.kind === "action" &&
+          beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9
+        );
+        if (overlapsAction) dialogueOverlayIds.add(beat.id);
+      }
+      const baseTracks = plan.characters.map(character => ({
+        key: `${safeName(character.id)}_base`,
+        characterId: character.id,
+        characterName: character.name,
+        layerName: `${safeName(character.id)}_track`,
+        blend: "replace",
+        beats: flatBeats.filter(beat => beat.characterId === character.id && !dialogueOverlayIds.has(beat.id))
+          .sort((a, b) => a.start - b.start || a.end - b.end)
+      })).filter(track => track.beats.length);
+      const overlayTracks = plan.characters.map(character => ({
+        key: `${safeName(character.id)}_dialogue_add`,
+        characterId: character.id,
+        characterName: character.name,
+        layerName: `${safeName(character.id)}_dialogue_add`,
+        blend: "add",
+        beats: flatBeats.filter(beat => beat.characterId === character.id && dialogueOverlayIds.has(beat.id))
+          .sort((a, b) => a.start - b.start || a.end - b.end)
+      })).filter(track => track.beats.length);
+      characterTracks = [...baseTracks, ...overlayTracks];
+    }
+    const firstLayerName = concurrent ? characterTracks[0].layerName : layerName;
     const created = parseJson(await call(client, "create_state_machine", {
       name: machineName,
       layerName: firstLayerName
@@ -566,10 +599,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       const track = characterTracks[trackIndex];
       let layerRef = trackIndex === 0 ? (created.layer ?? firstLayerName) : firstLayerName;
       if (concurrent && trackIndex > 0) {
-        const layerNameForTrack = `${safeName(track.characterId)}_track`;
+        const layerNameForTrack = track.layerName;
         const addedLayer = parseJson(await call(client, "add_layer", {
           stateMachine: machineName,
-          name: layerNameForTrack
+          name: layerNameForTrack,
+          blend: track.blend
         }), "add_layer");
         mutationCount += 1;
         layerRef = addedLayer.id ?? layerNameForTrack;
@@ -584,7 +618,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         }
         const gap = Math.max(0, beat.start - cursor);
         if (gap > 1e-6) {
-          const holdName = `hold_${safeName(track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`;
+          const holdName = `hold_${safeName(track.key ?? track.characterId ?? "scene")}_${String(index + 1).padStart(3, "0")}`;
           const holdAnimation = parseJson(await call(client, "create_animation", {
             name: holdName,
             duration: gap
@@ -604,7 +638,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
         entries.push({
           name: concurrent
-            ? `beat_${safeName(track.characterId)}_${String(index + 1).padStart(3, "0")}`
+            ? `beat_${safeName(track.key ?? track.characterId)}_${String(index + 1).padStart(3, "0")}`
             : `beat_${String(index + 1).padStart(3, "0")}`,
           animation: match.animationName,
           animationDuration: match.animationDuration,
@@ -649,6 +683,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         characterId: track.characterId,
         characterName: track.characterName,
         layer: layerRef,
+        blend: track.blend,
         beats: track.beats.length,
         states: entries.length,
         scheduledDuration: cursor
