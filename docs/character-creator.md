@@ -86,10 +86,10 @@ Create a JSON manifest such as `art/story-hero-views.json`:
 Import the manifest into a new native OpenBone project:
 
 ```bash
-node src/cli.js character import --name "Story Hero" --out characters/story-hero.obone --views art/story-hero-views.json
+node src/cli.js character import --name "Story Hero" --out characters/story-hero.obone --views art/story-hero-views.json --deform-meshes
 ```
 
-Scenario Brain checks every PNG and the matching part-name sets before connecting to OpenBone. It copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks OpenBone's native `auto_rig` for a dry-run plan before applying one shared skeleton from the front view. It creates native `Front`, `Profile` and `Back` skins and view-switch clips using skin keys. The importer validates, measures and saves the result, then exports one transparent PNG preview for each view.
+Scenario Brain checks every PNG and the matching part-name sets before connecting to OpenBone. It copies source artwork into a sibling `story-hero-parts/` folder, registers images and region attachments with native `add_image`, `add_slot` and `add_region`, then asks OpenBone's native `auto_rig` for a dry-run plan before applying one shared skeleton from the front view. It creates native `Front`, `Profile` and `Back` skins and view-switch clips using skin keys. The importer validates, measures and saves the result, then exports one transparent PNG preview for each view. Add `--deform-meshes` to opt in to OpenBone native `trace_mesh` on each part in all three skins (balanced outline, three interior rows, 1.5-pixel edge tolerance). This is an experimental quality pass: it increases vertex count and may require per-character weight tuning in OpenBone; leave the flag off for the lighter region-only workflow.
 
 **Important:** this workflow does not invent side/back artwork or automatically cut a flattened image into limbs. The artist must supply genuine turnarounds with matching part names and aligned canvas positions. All part PNGs must use identical full-canvas dimensions; do not tightly crop limbs independently. PNG is the supported import format in this workflow. Existing project files and asset folders are never overwritten. Keep the generated assets folder beside the `.obone` project because image references are relative.
 

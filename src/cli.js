@@ -163,6 +163,7 @@ function parseCharacterImportOptions(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === "--no-ik") options.ik = false;
+    else if (flag === "--deform-meshes") options.deformMeshes = true;
     else if (["--name", "--out", "--views"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
       const value = argv[++i];
       if (flag === "--name") options.name = value;

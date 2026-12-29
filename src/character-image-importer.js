@@ -99,6 +99,13 @@ export async function importLayeredCharacter(client, options={}) {
   if(!Array.isArray(plan.parts)||!plan.parts.length) throw new Error("OpenBone AutoRig found no riggable image parts. Check visible artwork and recognised anatomical part names.");
   const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
   const skinNames={front:"Front",profile:"Profile",back:"Back"};
+  const meshReports=[];
+  if(options.deformMeshes) {
+    for(const part of prepared.front) {
+      const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,maxHull:48,interior:3,tolerance:1.5},`tracing front ${part.name} into a bendable mesh`);
+      meshReports.push({view:"front",part:part.name,result:mesh});
+    }
+  }
   for(const viewName of ["front","profile","back"]) {
     await call(client,"add_skin",{name:skinNames[viewName]},`creating ${viewName} view skin`);
     for(const part of prepared[viewName]) {
@@ -113,6 +120,10 @@ export async function importLayeredCharacter(client, options={}) {
       }
       await call(client,"add_region",{slot:slotIds[part.name],name:part.name,skin:skinNames[viewName],image:imageId,x:0,y:0,width:canvas.width,height:canvas.height,activate:viewName==="front"},`attaching ${viewName} ${part.name} artwork`);
       attachments.push({view:viewName,part:part.name});
+      if(options.deformMeshes && viewName!=="front") {
+        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,skin:skinNames[viewName],maxHull:48,interior:3,tolerance:1.5},`tracing ${viewName} ${part.name} into a bendable mesh`);
+        meshReports.push({view:viewName,part:part.name,result:mesh});
+      }
     }
     const animation=`View-${viewName[0].toUpperCase()}${viewName.slice(1)}`;
     await call(client,"create_animation",{name:animation,duration:0.1},`creating ${viewName} view animation`);
@@ -132,5 +143,5 @@ export async function importLayeredCharacter(client, options={}) {
     previews[viewName]=previewPath;
   }
   await call(client,"save_project",{path:output},"saving imported character");
-  return {name:options.name.trim(),project:output,assetsDir,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,previews,preview:previews.front};
+  return {name:options.name.trim(),project:output,assetsDir,deformMeshes:Boolean(options.deformMeshes),meshReports,views:["front","profile","back"],skins:Object.values(skinNames),viewAnimations:["View-Front","View-Profile","View-Back"],parts:canonical.map(({name})=>({name,...canvas})),attachments,autoRig:{plan,rig},validation,stats,pose,previews,preview:previews.front};
 }

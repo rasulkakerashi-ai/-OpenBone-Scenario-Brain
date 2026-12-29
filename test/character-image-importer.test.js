@@ -12,7 +12,7 @@ function png(width,height) {
 function fakeClient(calls) {
  return {async callTool({name,arguments:args}) {
   calls.push({name,args});
-  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head"],warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2}:name==="inspect_pose"?{bones:[{name:"root"}]}:{};
+  const data=name==="new_project"?{rootBone:"root"}:name==="add_image"?{id:args.name}:name==="add_slot"?{id:args.name}:name==="auto_rig"?(args.dryRun?{parts:[{name:"torso"},{name:"head"}],bones:["root"]}:{bones:["torso","head"],warnings:[]}):name==="validate"?{issues:[]}:name==="get_stats"?{bones:3,slots:2,vertices:24,weightedVertexTransforms:0}:name==="inspect_pose"?{bones:[{name:"root"}]}:{};
   return {content:[{type:"text",text:JSON.stringify(data)}]};
  }};
 }
@@ -30,6 +30,8 @@ test("imports a three-view character using one native rig, three skins and view 
   const calls=[];
   const result=await importLayeredCharacter(fakeClient(calls),{name:"Hero",output:join(dir,"hero.obone"),views});
   assert.deepEqual(result.views,["front","profile","back"]);
+  assert.equal(result.deformMeshes,false);
+  assert.equal(calls.filter(c=>c.name==="trace_mesh").length,0);
   assert.deepEqual(result.skins,["Front","Profile","Back"]);
   assert.deepEqual(result.viewAnimations,["View-Front","View-Profile","View-Back"]);
   assert.equal(calls.filter(c=>c.name==="new_project").length,1);
@@ -58,5 +60,27 @@ test("rejects mismatched part names or canvas sizes before opening OpenBone",asy
   const wrong=await mk("wrong.png",12,10);
   await assert.rejects(importLayeredCharacter(client,{name:"Hero",output:join(dir,"bad.obone"),views:{front,profile:[{name:"head",path:wrong},profile[1]],back}}),/identical full-canvas dimensions/);
   assert.equal(opened,false);
+ } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test("opt-in native mesh tracing runs on every imported view without changing the default path",async()=>{
+ const dir=await mkdtemp(join(tmpdir(),"ob-image-mesh-"));
+ try {
+  const views={};
+  for(const view of ["front","profile","back"]) {
+   views[view]=[];
+   for(const part of ["torso","head"]) {
+    const path=join(dir,`${view}-${part}.png`); await writeFile(path,png(120,180));
+    views[view].push({name:part,path});
+   }
+  }
+  const calls=[];
+  const result=await importLayeredCharacter(fakeClient(calls),{name:"Mesh Hero",output:join(dir,"mesh-hero.obone"),views,deformMeshes:true});
+  const traces=calls.filter(c=>c.name==="trace_mesh");
+  assert.equal(result.deformMeshes,true);
+  assert.equal(traces.length,6,"each of the two parts in all three views must be traced by native OpenBone");
+  assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default","Profile","Profile","Back","Back"]);
+  assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
+  assert.equal(result.meshReports.length,6);
  } finally {await rm(dir,{recursive:true,force:true});}
 });

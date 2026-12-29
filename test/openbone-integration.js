@@ -211,10 +211,14 @@ try {
     const imported = await importLayeredCharacter(creatorClient, {
       name: "Native Imported Layered Hero",
       output: importedCharacterPath,
-      views: importedViews
+      views: importedViews,
+      deformMeshes: true
     });
     assert.equal(imported.parts.length, 2, "native importer should preserve both named image layers");
     assert.deepEqual(imported.views, ["front", "profile", "back"], "native importer should create all three view skins");
+    assert.equal(imported.deformMeshes, true);
+    assert.equal(imported.meshReports.length, 6, "OpenBone should trace every imported body part in all three views");
+    assert.ok(imported.stats.vertices > 0, "native mesh tracing should produce measurable mesh vertices");
     assert.deepEqual(imported.viewAnimations, ["View-Front", "View-Profile", "View-Back"], "native importer should create native view-switch clips");
     assert.ok(imported.autoRig.plan.parts.length >= 2, "native AutoRig dry-run should identify both image layers");
     assert.equal(imported.validation?.issues?.length ?? 0, 0, "native imported character must validate without issues");
@@ -226,6 +230,7 @@ try {
     }
     characterCreatorSummary.layeredImport = {
       status: "passed", parts: imported.parts.map(part => part.name),
+      tracedMeshes: imported.meshReports.length, meshVertices: imported.stats.vertices,
       autoRigBones: imported.autoRig.rig.bones?.length ?? null,
       projectBytes: importedProjectFile.size,
       previewBytes: Object.fromEntries(["front", "profile", "back"].map((view, index) => [view, importedPreviewFiles[index].size]))
