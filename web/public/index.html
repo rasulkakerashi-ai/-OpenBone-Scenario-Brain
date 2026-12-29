@@ -57,7 +57,7 @@
           <div class="form-row"><label class="check"><input type="checkbox" id="scenario-ai"> تفسیر متن آزاد با Ollama</label><div><label for="scenario-model">مدل</label><input id="scenario-model" value="qwen2.5:3b"></div></div>
           <div class="actions"><button class="primary" id="plan-scenario">تحلیل و ساخت طرح</button><button class="secondary" id="clear-scenario">پاک کردن</button></div>
         </div>
-        <div class="panel hidden" id="plan-result"><div class="section-head"><h2>طرح سناریو</h2><span class="pill" id="plan-meta"></span></div><pre id="plan-json"></pre></div>
+        <div class="panel hidden" id="plan-result"><div class="section-head"><h2>طرح سناریو و تایم‌لاین</h2><span class="pill" id="plan-meta"></span></div><div id="plan-storyboard" class="storyboard"></div><details class="raw-plan"><summary>نمایش JSON خام طرح</summary><pre id="plan-json"></pre></details></div>
         <div class="panel">
           <div class="section-head"><div><h2>اجرای سناریو روی صحنه</h2><p>ابتدا فایل صحنهٔ .obone را در بخش پروژه بارگذاری کن.</p></div></div>
           <label for="stage-project">فایل صحنه</label><select id="stage-project"><option value="">هنوز فایلی بارگذاری نشده</option></select>
