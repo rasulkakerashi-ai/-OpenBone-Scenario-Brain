@@ -189,7 +189,7 @@ async function handleApi(req,res,url) {
     if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
-    if(input.character && mode==="build") {
+    if(input.character && (mode==="build" || mode==="render-segments")) {
       const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
       args.push("--character",safeId(input.characterId||"hero")+"="+character);
     }
