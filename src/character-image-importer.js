@@ -103,7 +103,7 @@ export async function importLayeredCharacter(client, options={}) {
   // may reorganise the slots, while trace_mesh requires the original region attachment.
   if(options.deformMeshes) {
     for(const part of prepared.front) {
-      const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,maxHull:48,interior:3,tolerance:1.5},`tracing front ${part.name} into a bendable mesh`);
+      const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],maxHull:48,interior:3,tolerance:1.5},`tracing front ${part.name} into a bendable mesh`);
       meshReports.push({view:"front",part:part.name,result:mesh});
     }
   }
@@ -123,7 +123,7 @@ export async function importLayeredCharacter(client, options={}) {
       await call(client,"add_region",{slot:slotIds[part.name],name:part.name,skin:skinNames[viewName],image:imageId,x:0,y:0,width:canvas.width,height:canvas.height,activate:viewName==="front"},`attaching ${viewName} ${part.name} artwork`);
       attachments.push({view:viewName,part:part.name});
       if(options.deformMeshes && viewName!=="front") {
-        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],attachment:part.name,skin:skinNames[viewName],maxHull:48,interior:3,tolerance:1.5},`tracing ${viewName} ${part.name} into a bendable mesh`);
+        const mesh=await call(client,"trace_mesh",{slot:slotIds[part.name],skin:skinNames[viewName],maxHull:48,interior:3,tolerance:1.5},`tracing ${viewName} ${part.name} into a bendable mesh`);
         meshReports.push({view:viewName,part:part.name,result:mesh});
       }
     }

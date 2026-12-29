@@ -82,6 +82,7 @@ test("opt-in native mesh tracing runs on every imported view without changing th
   assert.ok(calls.findIndex(c=>c.name==="trace_mesh") < calls.findIndex(c=>c.name==="auto_rig"&&!c.args.dryRun),"front regions must be traced before AutoRig changes slot attachments");
   assert.deepEqual(traces.map(c=>c.args.skin??"default"),["default","default","Profile","Profile","Back","Back"]);
   assert.ok(traces.every(c=>c.args.maxHull===48&&c.args.interior===3&&c.args.tolerance===1.5));
+  assert.ok(traces.every(c=>!Object.hasOwn(c.args,"attachment")),"trace_mesh should resolve each slot current attachment rather than assume attachment name");
   assert.equal(result.meshReports.length,6);
  } finally {await rm(dir,{recursive:true,force:true});}
 });
