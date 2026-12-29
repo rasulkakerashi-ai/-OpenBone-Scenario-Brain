@@ -404,3 +404,23 @@ test("uses a stage-gap travel distance for approach and retreat without changing
   const retreat = buildProceduralMotion({ kind: "action", content: "backs away" }, bones, "Meeting", { travelDirection: -1, travelDistance: 72 });
   assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -72);
 });
+
+test("translates the imported character root instead of only its pelvis", () => {
+  const rig = [
+    { id: "character-root", name: "root", x: 240, y: 0 },
+    { id: "pelvis", name: "hip", x: 0, y: 120 },
+    ...bones.filter(bone => bone.id !== "hip")
+  ];
+  const motion = buildProceduralMotion(
+    { kind: "action", content: "approaches the companion" },
+    rig,
+    "Root Translation",
+    { travelDirection: -1, travelDistance: 64 }
+  );
+  const rootX = motion.timelines.find(track => track.boneId === "character-root" && track.property === "x");
+  assert.ok(rootX, "the imported character root must receive the travel timeline");
+  assert.equal(rootX.keys[0].value, 240);
+  assert.equal(rootX.keys.at(-1).value, 176);
+  assert.equal(motion.timelines.some(track => track.boneId === "pelvis" && track.property === "x"), false,
+    "the pelvis must not be used for whole-character stage translation when a root exists");
+});
