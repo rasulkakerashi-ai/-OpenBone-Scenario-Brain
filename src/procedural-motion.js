@@ -35,10 +35,11 @@ export function inferMotionType(beat) {
 }
 
 function classify(bones) {
-  const groups = { thighs: [], shins: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], jaw: [] };
+  const groups = { thighs: [], shins: [], footTargets: [], arms: [], forearms: [], hands: [], head: [], torso: [], hips: [], jaw: [] };
   for (const bone of bones) {
     const n = normalize(bone.name);
-    if (/jaw|mouth|چانه|فک/u.test(n)) groups.jaw.push(bone);
+    if (/foot[- ]?target|ankle[- ]?target|paw[- ]?target/u.test(n)) groups.footTargets.push(bone);
+    else if (/jaw|mouth|چانه|فک/u.test(n)) groups.jaw.push(bone);
     else if (/forearm|lower arm|ساعد/u.test(n)) groups.forearms.push(bone);
     else if (/hand|wrist|دست/u.test(n) && !/upper|arm/u.test(n)) groups.hands.push(bone);
     else if (/thigh|upper leg|leg upper|ران/u.test(n)) groups.thighs.push(bone);
@@ -93,18 +94,36 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
   const requireBones = (items, reason) => { if (!items.length) throw new Error(reason); };
 
   if (type === "walk" || type === "run" || type === "approach" || type === "retreat") {
-    requireBones(g.thighs, "Walk/run requires a recognizable thigh or upper-leg bone.");
+    const ikDriven = g.footTargets.length >= 2;
+    requireBones(ikDriven ? g.footTargets : g.thighs,
+      ikDriven ? "IK locomotion requires at least two recognizable foot-target bones." : "Walk/run requires a recognizable thigh or upper-leg bone.");
     duration = type === "run" ? 0.72 : type === "approach" || type === "retreat" ? 1.35 : 1.2;
     const stride = type === "run" ? 34 : 23;
-    add(g.thighs, "rotation", (bone, i) => cycle(stride, sideSign(bone, i) > 0 ? 0 : Math.PI));
-    add(g.shins, "rotation", (bone, i) => {
-      const kick = sideSign(bone, i) > 0 ? 1 : -1;
-      return [[0, 0], [0.25, Math.max(0, kick) * (type === "run" ? 38 : 25)], [0.5, 0], [0.75, Math.max(0, -kick) * (type === "run" ? 38 : 25)], [1, 0]];
-    });
+    if (ikDriven) {
+      // If the rig has foot IK controls, animate the controls, never the bones
+      // owned by the IK solver. This prevents the solver from fighting direct
+      // thigh/shin keys and gives the planted foot a stable contact path.
+      const left = g.footTargets.filter((bone, index) => sideSign(bone, index) > 0);
+      const right = g.footTargets.filter((bone, index) => sideSign(bone, index) < 0);
+      const forward = Math.sign(options.travelDirection ?? 1) || 1;
+      const lift = type === "run" ? 25 : 12;
+      const swing = type === "run" ? 18 : 12;
+      add(left.length ? left : [g.footTargets[0]], "x", () => [[0, 0], [0.25, swing * forward], [0.5, 0], [0.75, -swing * forward], [1, 0]]);
+      add(left.length ? left : [g.footTargets[0]], "y", () => [[0, 0], [0.25, lift], [0.5, 0], [0.75, 0], [1, 0]]);
+      add(right.length ? right : [g.footTargets[1]], "x", () => [[0, 0], [0.25, -swing * forward], [0.5, 0], [0.75, swing * forward], [1, 0]]);
+      add(right.length ? right : [g.footTargets[1]], "y", () => [[0, 0], [0.25, 0], [0.5, 0], [0.75, lift], [1, 0]]);
+    } else {
+      add(g.thighs, "rotation", (bone, i) => cycle(stride, sideSign(bone, i) > 0 ? 0 : Math.PI));
+      add(g.shins, "rotation", (bone, i) => {
+        const kick = sideSign(bone, i) > 0 ? 1 : -1;
+        return [[0, 0], [0.25, Math.max(0, kick) * (type === "run" ? 38 : 25)], [0.5, 0], [0.75, Math.max(0, -kick) * (type === "run" ? 38 : 25)], [1, 0]];
+      });
+    }
     add(g.arms, "rotation", (bone, i) => cycle(type === "run" ? 27 : 18, sideSign(bone, i) > 0 ? Math.PI : 0));
-    add(g.forearms, "rotation", (bone, i) => cycle(8, sideSign(bone, i) > 0 ? Math.PI : 0));
-    add(g.torso, "rotation", () => cycle(type === "run" ? 6 : 3));
-    add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 4 : 2], [0.5, 0], [0.75, type === "run" ? 4 : 2], [1, 0]]);
+    add(g.forearms, "rotation", (bone, i) => cycle(type === "run" ? 11 : 7, sideSign(bone, i) > 0 ? 0 : Math.PI));
+    add(g.hands, "rotation", (bone, i) => cycle(3, sideSign(bone, i) > 0 ? Math.PI : 0));
+    add(g.torso, "rotation", () => cycle(type === "run" ? 4 : 2));
+    add(g.hips, "y", () => [[0, 0], [0.25, type === "run" ? 5 : 2], [0.5, 0], [0.75, type === "run" ? 5 : 2], [1, 0]]);
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
     if (g.hips.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
@@ -112,15 +131,23 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
       const travel = (type === "run" ? 140 : type === "approach" || type === "retreat" ? 105 : 85) * direction;
       add(g.hips, "x", () => [[0, 0], [0.5, travel / 2], [1, travel]]);
     }
-    add(g.head, "rotation", () => cycle(-2));
+    // Head counter-motion reduces mechanical torso bob and keeps the gaze readable.
+    add(g.head, "rotation", () => cycle(-2.5));
   } else if (type === "jump") {
-    requireBones([...g.thighs, ...g.hips], "Jump requires a recognizable thigh or hip bone.");
+    const ikDriven = g.footTargets.length >= 2;
+    requireBones(ikDriven ? g.footTargets : [...g.thighs, ...g.hips], "Jump requires recognizable foot-target, thigh or hip bones.");
     duration = 1.15;
-    const pose = [[0, 0], [0.18, 24], [0.42, -12], [0.68, -8], [0.86, 20], [1, 0]];
-    add(g.thighs, "rotation", (bone, i) => pose.map(([t, v]) => [t, v * sideSign(bone, i)]));
-    add(g.shins, "rotation", () => [[0, 0], [0.18, -28], [0.42, 16], [0.68, 12], [0.86, -24], [1, 0]]);
+    if (ikDriven) {
+      add(g.footTargets, "y", () => [[0, 0], [0.18, 12], [0.42, 30], [0.68, 28], [0.86, 8], [1, 0]]);
+      add(g.footTargets, "x", (bone, i) => [[0, 0], [0.18, sideSign(bone, i) * -4], [0.42, sideSign(bone, i) * -8], [0.68, sideSign(bone, i) * -6], [0.86, 0], [1, 0]]);
+    } else {
+      const pose = [[0, 0], [0.18, 24], [0.42, -12], [0.68, -8], [0.86, 20], [1, 0]];
+      add(g.thighs, "rotation", (bone, i) => pose.map(([t, v]) => [t, v * sideSign(bone, i)]));
+      add(g.shins, "rotation", () => [[0, 0], [0.18, -28], [0.42, 16], [0.68, 12], [0.86, -24], [1, 0]]);
+    }
     add(g.arms, "rotation", (bone, i) => [[0, 0], [0.18, -15 * sideSign(bone, i)], [0.42, 42 * sideSign(bone, i)], [0.68, 36 * sideSign(bone, i)], [0.86, -8 * sideSign(bone, i)], [1, 0]]);
-    add(g.torso, "rotation", () => [[0, 0], [0.18, -5], [0.42, 4], [0.68, 3], [0.86, -4], [1, 0]]);
+    add(g.forearms, "rotation", (bone, i) => [[0, 0], [0.18, -10 * sideSign(bone, i)], [0.42, 24 * sideSign(bone, i)], [0.68, 18 * sideSign(bone, i)], [0.86, -4 * sideSign(bone, i)], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.18, -7], [0.42, 5], [0.68, 3], [0.86, -4], [1, 0]]);
     add(g.hips, "y", () => [[0, 0], [0.18, -5], [0.42, 25], [0.68, 25], [0.86, -4], [1, 0]]);
   } else if (type === "wave") {
     const candidates = [...g.arms, ...g.forearms, ...g.hands];
