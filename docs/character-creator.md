@@ -145,15 +145,15 @@ The command returns OpenBone's measured `box` (the prepared image's position in 
 
 ## Attach real dialogue recordings and native lip-sync
 
-The browser studio's **صدای واقعی دیالوگ و هماهنگی لب‌ها** panel accepts three JSON maps. Upload each audio file into the same workspace folder as the stage project first, then use its path relative to the stage project's folder in the dialogue map (for example, `hero.wav`). Beat IDs must match the compiled scenario beat IDs exactly.
+The browser studio's **صدای واقعی دیالوگ و هماهنگی لب‌ها** panel accepts three JSON maps. In the browser studio, upload each audio file into the workspace first, then use its workspace-relative path in the dialogue map (for example, `imports/hero.wav`). For direct CLI use, the path is resolved relative to the stage project's folder. Beat IDs must match the compiled scenario beat IDs exactly.
 
 Example:
 
 ```json
 {
   "dialogueAudio": {
-    "scene1-dialogue1": "hero.wav",
-    "scene1-dialogue2": "friend.mp3"
+    "scene1-dialogue1": "imports/hero.wav",
+    "scene1-dialogue2": "imports/friend.mp3"
   },
   "mouthSlots": {
     "hero": "Mouth"
