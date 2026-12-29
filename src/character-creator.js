@@ -34,24 +34,34 @@ export async function autoRigCharacter(client, options = {}) {
   if (input === output) throw new Error("Auto-rig output must differ from the source project; the source is preserved.");
   await mkdir(dirname(output), { recursive: true });
   await copyFile(input, output, constants.COPYFILE_EXCL);
-  const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
-  if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
-  const summaryResponse = await client.callTool({ name: "get_summary", arguments: {} });
-  if (summaryResponse?.isError) throw new Error("OpenBone could not inspect the copied project: " + toolText(summaryResponse));
-  const summaryText = toolText(summaryResponse);
   let before;
-  try { before = JSON.parse(summaryText); }
-  catch { before = { summary: summaryText }; }
+  let plan;
   const autoRigOptions = {
     ...(Array.isArray(options.slots) && options.slots.length ? { slots: options.slots } : {}),
     ik: options.ik !== false,
     details: options.details ?? "share",
     ...(options.root ? { root: options.root } : {})
   };
-  // Ask OpenBone for its native joint/part plan before allowing it to alter the copy.
-  const plan = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: true }, "planning the native character skeleton");
+  // Keep the copied source safe: failures during opening, inspection or planning
+  // must not leave a misleading half-prepared output beside the user's project.
+  try {
+    const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
+    if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
+    const summaryResponse = await client.callTool({ name: "get_summary", arguments: {} });
+    if (summaryResponse?.isError) throw new Error("OpenBone could not inspect the copied project: " + toolText(summaryResponse));
+    const summaryText = toolText(summaryResponse);
+    try { before = JSON.parse(summaryText); }
+    catch { before = { summary: summaryText }; }
+    // Ask OpenBone for its native joint/part plan before allowing it to alter the copy.
+    plan = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: true }, "planning the native character skeleton");
+  } catch (error) {
+    await unlink(output).catch(() => {});
+    throw error;
+  }
   if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
-  if (Array.isArray(plan.bones) && plan.bones.length === 0) {
+  const noBones = Array.isArray(plan.bones) && plan.bones.length === 0;
+  const noParts = Array.isArray(plan.parts) && plan.parts.length === 0;
+  if (noBones && (noParts || !Array.isArray(plan.parts))) {
     await unlink(output).catch(() => {});
     throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
   }
