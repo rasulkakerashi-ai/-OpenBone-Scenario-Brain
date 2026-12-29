@@ -74,8 +74,13 @@ export async function importLayeredCharacter(client, options={}) {
     const validation=await call(client,"validate",{},"validating imported character");
     const stats=await call(client,"get_stats",{},"measuring imported character");
     const pose=await call(client,"inspect_pose",{},"inspecting imported setup pose");
+    // OpenBone requires an active timeline for frame rendering even when the
+    // desired image is the untouched setup pose. Create a minimal native clip
+    // and render its first frame rather than asking the renderer for no clip.
+    const previewAnimation = "Import-Preview";
+    await call(client,"create_animation",{name:previewAnimation,duration:0.1},"creating imported character preview timeline");
     const preview=output.replace(/\.obone$/iu,"-preview.png");
-    const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
+    const rendered = await client.callTool({ name: "render_frame", arguments: { animation: previewAnimation, time: 0, showBones: false, showBoundingBoxes: false } });
     if (rendered?.isError) throw new Error(`OpenBone failed while rendering imported character preview: ${toolText(rendered).slice(0, 240)}`);
     await call(client,"export_file",{format:"png",out:preview,transparent:true},"exporting imported character preview");
     await call(client,"save_project",{path:output},"saving imported character");
