@@ -132,6 +132,17 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
           facialSlots.mouth = { id: importedSlot.id, name: importedSlot.name, attachments };
         }
       }
+      // Only register eye-white slots with a real closed-eye attachment in
+      // the source rig's default skin. Iris/glint slots are never blinked.
+      if (/(?:eye.*white|white.*eye)/iu.test(String(sourceSlot.name ?? "")) &&
+          attachments.includes("eye-closed") && importedSlot?.id) {
+        facialSlots.eyes ??= [];
+        facialSlots.eyes.push({
+          id: importedSlot.id,
+          name: importedSlot.name,
+          attachments
+        });
+      }
     }
     if (!rigBones.length) throw new Error(`Imported rig "${character.id}" contains no child bones.`);
     const gazeTargetId = stageBlocking.gazeTargets?.[character.id] ??
