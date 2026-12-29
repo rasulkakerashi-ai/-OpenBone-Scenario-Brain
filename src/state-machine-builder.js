@@ -322,7 +322,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           generationFailures.push(`${beat.id}: ${error.message}`);
           motion = null;
         }
-        const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}` : "";
+        const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}:${motion.travelDistance}` : "";
         const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}${directionKey}`;
         if (!motion) continue;
         const reusedMotion = generatedByType.get(motionKey);
