@@ -95,7 +95,7 @@ test("builds a visibly distinct native character from structured AI design trait
   };
   const spec = {
     body: { build: "heavy", height: "tall", headSize: "large" },
-    appearance: { hairStyle: "long", beard: "long", accessory: "cane" }
+    appearance: { hairStyle: "long", beard: "long", outfit: "traditional", accessory: "cane" }
   };
   const result = await createProceduralCharacter(client, {
     name: "Old Sage", output: "/tmp/old-sage.obone", spec
