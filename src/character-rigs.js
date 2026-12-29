@@ -195,10 +195,12 @@ export function planDialogueBlocking(plan, preferredOrder) {
   )[0];
   let order = baseOrder;
   if (focus && !preferredOrder?.length) {
-    const [speaker, responder] = focus.pair;
-    const remaining = baseOrder.filter(id => id !== speaker && id !== responder);
+    const focusIds = new Set(focus.pair);
+    // Keep the declared cast order stable while moving the focus pair together.
+    const pairInCastOrder = baseOrder.filter(id => focusIds.has(id));
+    const remaining = baseOrder.filter(id => !focusIds.has(id));
     const insertAt = Math.floor(remaining.length / 2);
-    order = [...remaining.slice(0, insertAt), speaker, responder, ...remaining.slice(insertAt)];
+    order = [...remaining.slice(0, insertAt), ...pairInCastOrder, ...remaining.slice(insertAt)];
   }
   const positions = Object.fromEntries(order.map((id, index) => [id, Math.round((index - (order.length - 1) / 2) * 140)]));
   const gazeTargets = {};
