@@ -138,6 +138,41 @@ test("rejects unsupported same-character action/action overlaps before opening t
   assert.equal(client.calls.length, 0);
 });
 
+test("uses sparse native additive upper-body dialogue motion over a concurrent walk", async () => {
+  const overlap = compileScenario(parseScenario([
+    "Character: sara | Sara",
+    "Scene: Garden",
+    "Action: sara | walks to the gate | 2 | 0",
+    "Dialogue: sara | Hello there | 2 | 1"
+  ].join("\\n")));
+  const client = new FakeClient({
+    bones: [
+      { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
+      { id: "head", name: "head", parent: "root", x: 0, y: 0, rotation: 0 },
+      { id: "jaw", name: "jaw", parent: "head", x: 0, y: 0, rotation: 0 },
+      { id: "torso", name: "torso", parent: "root", x: 0, y: 0, rotation: 0 },
+      { id: "upper-arm", name: "right-upper-arm", parent: "torso", x: 0, y: 0, rotation: 0 },
+      { id: "forearm", name: "right-forearm", parent: "upper-arm", x: 0, y: 0, rotation: 0 },
+      { id: "hand", name: "right-hand", parent: "forearm", x: 0, y: 0, rotation: 0 },
+      { id: "thigh", name: "front-thigh", parent: "root", x: 0, y: 0, rotation: 0 }
+    ]
+  });
+  const result = await buildSequenceWithClient(client, "character.obone", overlap, { previewPath: "walk-talk-sparse.gif" });
+  const overlay = result.sparseAdditiveOverlays.find(item => item.beatId === "scene-1-beat-2");
+  assert.equal(overlay.status, "applied");
+  assert.equal(overlay.blend, "add");
+  assert.ok(overlay.tracks > 0);
+  assert.equal(overlay.bones.includes("thigh"), false, "sparse overlay must not key locomotion legs");
+  const overlayAnimation = client.calls.find(call => call.name === "create_animation" && call.args.name === overlay.animation);
+  assert.ok(overlayAnimation);
+  const overlayKeys = client.calls.filter(call => call.name === "set_keys" && call.args.animation === overlay.animation);
+  assert.ok(overlayKeys.length > 0);
+  assert.equal(overlayKeys.some(call => call.args.id === "thigh"), false);
+  const dialogueState = client.calls.find(call => call.name === "add_state" && call.args.animation === overlay.animation);
+  assert.ok(dialogueState, "the additive dialogue state must play the sparse overlay animation");
+  assert.equal(client.calls.some(call => call.name === "add_layer" && call.args.blend === "add"), true);
+});
+
 test("creates a sequential state machine in reverse dependency order", async () => {
   const client = new FakeClient();
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
