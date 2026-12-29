@@ -47,7 +47,18 @@ function runCli(args, timeout=15*60*1000, allowFailure=false) {
     child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>2_000_000)stdout=stdout.slice(-2_000_000);});
     child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>2_000_000)stderr=stderr.slice(-2_000_000);});
     child.on("error",error=>finish(error));
-    child.on("close",code=>finish(code===0||allowFailure?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code}));
+    child.on("close",code=>{
+      for (const line of stderr.split(/\\r?\\n/)) {
+        const marker="SCENARIO_BRAIN_MCP_TRACE ";
+        const index=line.indexOf(marker);
+        if(index<0) continue;
+        try {
+          const trace=JSON.parse(line.slice(index+marker.length));
+          log(trace.ok?"success":"error","OpenBone MCP tool "+trace.tool,{tool:trace.tool,durationMs:trace.durationMs,ok:trace.ok,error:trace.error});
+        } catch {}
+      }
+      finish(code===0||allowFailure?null:new Error((stderr||stdout||"Scenario Brain command failed.").trim()),{stdout,stderr,code});
+    });
   });
 }
 function safeId(value) { return String(value||"character").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"character"; }
@@ -93,6 +104,7 @@ async function handleApi(req,res,url) {
     await writeFile(target,Buffer.concat(chunks));
     return json(res,200,{ok:true,path:target.slice(WORK.length+1).split(sep).join("/"),name:safeName,size});
   }
+  if(req.method!=="POST") return json(res,404,{error:"API route not found."});
   const input=await bodyJson(req);
   if(req.method==="POST" && url.pathname==="/api/character") {
     const prompt=String(input.prompt||"").trim(), name=String(input.name||"").trim();
