@@ -494,7 +494,7 @@ export async function createProceduralCharacter(client, options = {}) {
     }, `exporting the ${expression.name} expression preview`);
     expressionPreviews[expression.name] = expressionExport.path ?? expressionPath;
   }
-  const profileWalkPreviewPath = output.replace(/\\.obone$/iu, "-walk-profile.gif");
+  const profileWalkPreviewPath = output.replace(/\.obone$/iu, "-walk-profile.gif");
   const profileWalkExport = await invoke(client, "export_file", {
     format: "gif", animation: "Walk-Profile", duration: 1, fps: 12,
     out: profileWalkPreviewPath, transparent: false
