@@ -40,7 +40,7 @@ export function createDialogueReactions({ sceneId, characters, beats }) {
       );
       if (occupied) continue;
       reactions.push({
-        id: `${sceneId}-reaction-${speakerBeat.id}-${listener.id}`,
+        id: `${sceneId}-reaction-${speakerBeat.id}${characters.length === 2 ? "" : `-${listener.id}`}`,
         kind: "action",
         characterId: listener.id,
         characterName: listener.name,
