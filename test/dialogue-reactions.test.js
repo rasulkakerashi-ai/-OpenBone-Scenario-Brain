@@ -38,3 +38,11 @@ test("skips reactions when the listener is busy or the cast is larger than two",
   assert.deepEqual(createDialogueReactions({ sceneId: "scene-1", characters, beats: [speaker, busy] }), []);
   assert.deepEqual(createDialogueReactions({ sceneId: "scene-1", characters: [...characters, { id: "reza" }], beats: [speaker, busy] }), []);
 });
+
+test("turns clear disagreement into a head-shake reaction", () => {
+  const reactions = createDialogueReactions({
+    sceneId: "scene-1", characters,
+    beats: [{ ...speaker, content: "No, that is not right." }, { ...speaker, id: "scene-1-beat-2", characterId: "ali", start: 3, end: 4 }]
+  });
+  assert.equal(reactions[0].content, "shakes head in disagreement");
+});
