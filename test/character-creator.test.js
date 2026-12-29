@@ -90,9 +90,9 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.equal(result.name, "Old Sage");
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "cane-prop" && call.args.parent === "right-hand"));
-  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "facial-hair"));
-  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));
-  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 39));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "facial-hair" && call.args.shape === "polygon"));
+  assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-long-hair"));\n  assert.ok(!calls.some(call => call.name === "add_shape" && call.args.name === "hair-fringe" && call.args.skin === "default" && spec.appearance.hairStyle === "bald"));
+  assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 42));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-body" && call.args.width > 53));
 });
 
