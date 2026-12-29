@@ -697,6 +697,28 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         });
         cursor = beat.end;
 
+        // An additive animation holds its last keyed pose when it completes.
+        // Follow it with an empty native animation on the same additive layer
+        // so the layer contributes zero again before the next dialogue beat.
+        if (sparseOverlay) {
+          const neutralDuration = 0.12;
+          const neutralName = `neutral_${safeName(beat.id)}`;
+          const neutralAnimation = parseJson(await call(client, "create_animation", {
+            name: neutralName,
+            duration: neutralDuration
+          }), "create sparse overlay neutral animation");
+          mutationCount += 1;
+          entries.push({
+            name: `neutral_${safeName(beat.id)}`,
+            animation: neutralAnimation.name ?? neutralName,
+            animationDuration: neutralDuration,
+            duration: neutralDuration,
+            kind: "overlay-neutral",
+            beatId: beat.id
+          });
+          cursor += neutralDuration;
+        }
+
         const handoff = concurrent ? null : handoffByBeat.get(beat.id);
         if (handoff) {
           entries.push({
