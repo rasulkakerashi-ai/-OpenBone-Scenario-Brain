@@ -43,7 +43,6 @@ export async function prepareCharacterImage(client, options = {}) {
         ...(options.replace ? { replace: String(options.replace) } : {})
       }
     });
-    outputCreated = true;
     const result = parseToolResult(response);
     if (response?.isError) throw new Error(result.message || "OpenBone image preparation failed.");
     return { input, output: result.path ?? output, operations: ops, ...result };
