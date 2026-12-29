@@ -84,6 +84,7 @@ export async function importLayeredCharacter(client, options={}) {
   const slotIds={};
   const imageIds={};
   const attachments=[];
+  const meshReports=[];
   for(const part of prepared.front) {
     const target=join(assetsDir,`front-${part.name}.png`);
     await copyFile(part.source,target,1);
@@ -102,7 +103,6 @@ export async function importLayeredCharacter(client, options={}) {
   const plan=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:true},"planning native AutoRig");
   if(!Array.isArray(plan.parts)||!plan.parts.length) throw new Error("OpenBone AutoRig found no riggable image parts. Check visible artwork and recognised anatomical part names.");
   const skinNames={front:"Front",profile:"Profile",back:"Back"};
-  const meshReports=[];
   const rig=await call(client,"auto_rig",{ik:options.ik!==false,details:"share",dryRun:false},"applying native AutoRig");
   for(const viewName of ["front","profile","back"]) {
     await call(client,"add_skin",{name:skinNames[viewName]},`creating ${viewName} view skin`);
