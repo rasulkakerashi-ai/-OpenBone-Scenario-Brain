@@ -49,6 +49,18 @@ export async function connectOpenBone(options = {}) {
     { capabilities: {} }
   );
   await client.connect(transport);
+  const originalCallTool=client.callTool.bind(client);
+  client.callTool=async(params,...rest)=>{
+    const started=Date.now();
+    try {
+      const result=await originalCallTool(params,...rest);
+      process.stderr.write("SCENARIO_BRAIN_MCP_TRACE "+JSON.stringify({tool:params?.name||"unknown",durationMs:Date.now()-started,ok:!result?.isError})+"\\n");
+      return result;
+    } catch(error) {
+      process.stderr.write("SCENARIO_BRAIN_MCP_TRACE "+JSON.stringify({tool:params?.name||"unknown",durationMs:Date.now()-started,ok:false,error:String(error?.message||error).slice(0,240)})+"\\n");
+      throw error;
+    }
+  };
   return client;
 }
 
