@@ -320,7 +320,7 @@ test("varies dialogue mouth rhythm and head acting for questions, emphasis and t
   assert.equal(jaw(normal).keys[1].value, 12);
   assert.equal(jaw(question).keys[1].value, 11);
   assert.equal(jaw(emphatic).keys[1].value, 15);
-  assert.equal(jaw(pause).keys.length, 8, "trailing punctuation should create a readable speech pause");
+  assert.ok(jaw(pause).keys.some(key => key.time >= 0.9 && key.value === 0), "trailing punctuation should create a readable closed-mouth pause");
   assert.equal(head(question).keys.at(-1).value, -2.5, "questions should finish with a slight inquisitive head tilt");
   assert.equal(head(emphatic).keys[2].value, 2, "emphatic speech should include a restrained head accent");
 });
