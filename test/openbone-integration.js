@@ -420,7 +420,8 @@ try {
   });
   assert.equal(audioResult.status, "preview-rendered");
   assert.equal(audioResult.dialogueLipSync.length, 1);
-  assert.equal(audioResult.dialogueLipSync[0].status, "applied");\n  assert.ok(spokenFixture.engine && spokenFixture.text.includes("Do you see it?"));
+  assert.equal(audioResult.dialogueLipSync[0].status, "applied");
+  assert.ok(spokenFixture.engine && spokenFixture.text.includes("Do you see it?"));
   const audioTrack = audioResult.dialogueAudioTracks.find(item => item.beatId === audioBeat.id);
   assert.equal(audioTrack.status, "applied");
   assert.equal(audioTrack.lipSync, true);
@@ -439,7 +440,8 @@ try {
     audioStreamVerified = true;
   }
   if (process.env.GITHUB_WORKSPACE) {
-    await copyFile(audioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio-preview.gif"));\n    await copyFile(audioWavPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-speech.wav"));
+    await copyFile(audioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio-preview.gif"));
+    await copyFile(audioWavPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-speech.wav"));
     if (audioStreamVerified) await copyFile(audioVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-dialogue-audio.mp4"));
   }
 
