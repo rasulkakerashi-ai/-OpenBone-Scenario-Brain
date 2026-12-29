@@ -1,6 +1,9 @@
 import test from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
-import { createProceduralCharacter } from "../src/character-creator.js";
+import { createProceduralCharacter, autoRigCharacter } from "../src/character-creator.js";
 
 test("creates a complete native OpenBone character with editable body parts and motion", async () => {
   const calls = [];
@@ -52,4 +55,38 @@ test("rejects an empty character name before opening OpenBone", async () => {
     callTool: async () => { called = true; return { content: [{ type: "text", text: "{}" }] }; }
   }, { name: "  " }), /cannot be empty/);
   assert.equal(called, false);
+});
+
+test("auto-rigs a copied user project with native OpenBone tools and preserves the source", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-test-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  const preview = join(directory, "parts-rigged-preview.png");
+  await writeFile(source, "original user character project");
+  const calls = [];
+  const client = {
+    async callTool({ name, arguments: args }) {
+      calls.push({ name, args });
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso", "head"], warnings: [] }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [] }) }] };
+      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 1234 }) }] };
+      if (name === "get_stats") return { content: [{ type: "text", text: JSON.stringify({ bones: 8, slots: 10 }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    const result = await autoRigCharacter(client, { project: source, output, preview });
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    assert.equal(await readFile(output, "utf8"), "original user character project");
+    assert.equal(result.project, output);
+    assert.equal(result.preview, preview);
+    assert.equal(calls.find(call => call.name === "auto_rig").args.ik, true);
+    assert.ok(calls.some(call => call.name === "get_summary"));
+    assert.ok(calls.some(call => call.name === "save_project"));
+    assert.ok(calls.some(call => call.name === "validate"));
+    assert.ok(calls.some(call => call.name === "render_frame"));
+    assert.ok(calls.some(call => call.name === "get_stats"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
