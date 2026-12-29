@@ -9,6 +9,7 @@ import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
 import { planNativeFootLockPass } from "./native-quality.js";
 import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
+import { planSparseAdditiveOverlay } from "./sparse-overlay.js";
 
 function parseJson(value, label) {
   try {
@@ -275,6 +276,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const generatedMotions = [];
     const facialActing = [];
   const generationFailures = [];
+  const sparseOverlayReports = [];
+  const sparseOverlayAnimationByBeat = new Map();
   const generatedByType = new Map();
   const generatedMapping = { ...(options.mapping ?? {}) };
   let characterRigs = null;
@@ -373,6 +376,50 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
       throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
     }
+    // For same-character action + dialogue overlaps, replace the full-body
+    // dialogue clip on the additive layer with a sparse upper-body overlay.
+    // OpenBone remains responsible for blending and state-machine playback.
+    if (concurrent) {
+      const flatBeatsForOverlays = plan.scenes.flatMap(scene => scene.beats);
+      const overlappingDialogue = flatBeatsForOverlays.filter(beat => beat.kind === "dialogue" &&
+        flatBeatsForOverlays.some(other => other.characterId === beat.characterId && other.kind === "action" &&
+          beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9));
+      for (const beat of overlappingDialogue) {
+        try {
+          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
+          const motion = buildProceduralMotion(beat, motionBones, plan.title, {
+            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
+            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
+          });
+          const overlayPlan = planSparseAdditiveOverlay({ motion, bones: motionBones });
+          if (overlayPlan.status !== "planned") {
+            sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: overlayPlan.reason, skippedTracks: overlayPlan.skippedTracks });
+            continue;
+          }
+          const existingNames = new Set(animations.map(animation => animation.name));
+          const base = "dialogue_overlay_" + safeName(beat.id);
+          let animationName = base;
+          let index = 2;
+          while (existingNames.has(animationName)) animationName = base + "_" + index++;
+          parseJson(await call(client, "create_animation", { name: animationName, duration: overlayPlan.duration }), "create sparse dialogue overlay");
+          mutationCount += 1;
+          for (const track of overlayPlan.tracks) {
+            await call(client, "set_keys", {
+              animation: animationName, target: "bone", id: track.boneId,
+              property: track.property,
+              keys: track.keys.map(key => ({ time: key.time, value: track.setupValue + key.value, curve: key.curve })),
+              replace: true
+            });
+            mutationCount += 1;
+          }
+          sparseOverlayAnimationByBeat.set(beat.id, { animationName, duration: overlayPlan.duration });
+          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "applied", animation: animationName, blend: "add", tracks: overlayPlan.tracks.length, bones: overlayPlan.selectedBones });
+        } catch (error) {
+          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: error.message });
+        }
+      }
+    }
+
     const rootMotionRebase = await rebaseRootMotionOccurrences(
       client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
     );
@@ -636,15 +683,17 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
         const match = matchesByBeat.get(beat.id);
         if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
+        const sparseOverlay = sparseOverlayAnimationByBeat.get(beat.id);
         entries.push({
           name: concurrent
             ? `beat_${safeName(track.key ?? track.characterId)}_${String(index + 1).padStart(3, "0")}`
             : `beat_${String(index + 1).padStart(3, "0")}`,
-          animation: match.animationName,
-          animationDuration: match.animationDuration,
+          animation: sparseOverlay?.animationName ?? match.animationName,
+          animationDuration: sparseOverlay?.duration ?? match.animationDuration,
           duration: beat.duration,
           kind: "beat",
-          beatId: beat.id
+          beatId: beat.id,
+          ...(sparseOverlay ? { sparseAdditiveOverlay: true } : {})
         });
         cursor = beat.end;
 
@@ -763,6 +812,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
+      sparseAdditiveOverlays: sparseOverlayReports,
       facialActing,
       nativeQuality,
       dialogueLipSync,
