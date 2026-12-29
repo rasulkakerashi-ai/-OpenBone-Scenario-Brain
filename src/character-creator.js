@@ -210,7 +210,7 @@ export async function createProceduralCharacter(client, options = {}) {
   if(accessory.includes("glass")) for(const side of ["left","right"]) await part(side+"-glasses",head,"ellipse",{x:side==="left"?-12:12,y:17,width:14,height:17},"none","#24242b",2);
   else if(accessory.includes("hat")) await part("hat",head,"ellipse",{x:0,y:60,width:72,height:13},palette.accent);
   else if(accessory.includes("backpack")) await part("backpack",torso,"rect",{x:-29,y:22,width:15,height:48,radius:6},palette.accent);
-  else if(accessory.includes("cane")) { const cane=await bone("cane-prop",root,43,3,74); await part("cane-shaft",cane,"rect",{x:0,y:35,width:4,height:70,radius:2},"#76502f"); await part("cane-handle",cane,"ellipse",{x:0,y:72,width:13,height:8},"#76502f"); }
+  else if(accessory.includes("cane")) { const cane=await bone("cane-prop",bones["right-hand"],0,-8,74); await part("cane-shaft",cane,"rect",{x:0,y:35,width:4,height:70,radius:2},"#76502f"); await part("cane-handle",cane,"ellipse",{x:0,y:72,width:13,height:8},"#76502f"); }
 
   await bone("jaw", head, 0, -2, 10);
   const mouthSlot = await invoke(client, "add_slot", { name: "Mouth", bone: head }, "adding the dialogue mouth slot");
