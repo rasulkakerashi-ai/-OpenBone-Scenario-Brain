@@ -51,8 +51,10 @@ test("imports separate character rigs and preserves character-specific clip owne
     const rigs = await importCharacterRigs(
       { }, plan, paths, "stage-root", call, () => {}
     );
-    assert.equal(rigs.alice.bones.length, 1);
-    assert.equal(rigs.bob.bones.length, 1);
+    assert.equal(rigs.alice.bones.length, 2);
+    assert.equal(rigs.bob.bones.length, 2);
+    assert.equal(rigs.alice.bones[0].id, "alice-container", "the imported character root must be retained for whole-rig motion");
+    assert.equal(rigs.bob.bones[0].id, "bob-container", "each character keeps its own imported root");
     assert.equal(rigs.alice.x, -70);
     assert.equal(rigs.bob.x, 70);
     assert.equal(calls.filter(item => item.name === "import_data").length, 2);
