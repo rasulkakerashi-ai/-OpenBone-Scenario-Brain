@@ -79,7 +79,7 @@ test("rejects unsafe pose-track options before copying the source project", asyn
   await writeFile(track, "{}");
   try {
     await assert.rejects(applyPoseTrack({}, { project: source, track, smoothing: 2 }), /between 0 and 1/);
-    assert.deepEqual(await readdir(directory), ["hero.obone", "walk.pose.json"]);
+    assert.deepEqual((await readdir(directory)).sort(), ["hero.obone", "walk.pose.json"]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
