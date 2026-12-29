@@ -9,6 +9,7 @@ const ACTIONS = [
   ["look", ["look", "looks", "looking", "نگاه می‌کند", "نگاه میکند", "اطراف را نگاه"]],
   ["turn", ["turn", "turns", "turning", "می‌چرخد", "میچرخد", "برمی‌گردد", "برمیگردد"]],
   ["nod", ["nod", "nods", "nodding", "nods head", "سر تکان می‌دهد", "سر تکان میدهد", "تأیید می‌کند"]],
+  ["shake", ["shake head", "shakes head", "shaking head", "سر را به نشانه مخالفت تکان", "سرش را به چپ و راست تکان", "سر تکان می‌دهد و مخالفت", "سر تکان میدهد و مخالفت"]],
   ["listen", ["listen", "listens", "listening", "گوش می‌دهد", "گوش میدهد", "با دقت گوش"]],
   ["point", ["point", "points", "pointing", "اشاره می‌کند", "اشاره میکند", "با انگشت نشان"]],
   ["reach", ["reach", "reaches", "reaching", "reach for", "reaches for", "reaching toward", "دست دراز می‌کند", "دست دراز میکند", "دستش را دراز می‌کند", "دستش را دراز میکند", "دستش را به سمت", "دست خود را به سمت", "به سمتش دست می‌برد", "به سمتش دست میبرد"]],
@@ -148,6 +149,11 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     duration = 0.9;
     add(g.head, "rotation", () => [[0, 0], [0.2, 9], [0.42, -3], [0.64, 8], [0.82, 0], [1, 0]]);
     add(g.torso, "rotation", () => [[0, 0], [0.25, 1.5], [0.5, -0.8], [0.75, 1], [1, 0]]);
+  } else if (type === "shake") {
+    requireBones([...g.head, ...g.torso], "Head-shake reaction requires a recognizable head or torso bone.");
+    duration = 0.9;
+    add(g.head, "rotation", () => [[0, 0], [0.2, -11], [0.42, 10], [0.64, -8], [0.84, 5], [1, 0]]);
+    add(g.torso, "rotation", () => [[0, 0], [0.25, -1.2], [0.5, 1], [0.75, -0.8], [1, 0]]);
   } else if (type === "listen") {
     requireBones([...g.head, ...g.torso], "Listening reaction requires a recognizable head or torso bone.");
     duration = 1.1;

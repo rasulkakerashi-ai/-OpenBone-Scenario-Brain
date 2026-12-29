@@ -22,6 +22,10 @@ Dialogue: ali | There it is, beside the stone! | 3.0
 # Sara walks while Ali begins speaking at second 1.
 Action: sara | walks toward Ali | 4 | 0
 Dialogue: ali | Wait for me! | 2 | 1
+
+# Group dialogue: the optional fifth field explicitly names the audience.
+# Only these declared characters receive an automatic listener reaction.
+Dialogue: sara | No, I disagree. | 2 | 0 | to=ali,reza
 ```
 
 Persian labels are also accepted:
@@ -45,10 +49,11 @@ Persian labels are also accepted:
 - A scene starts with `Scene:` / `صحنه:`. If omitted, one default scene is created.
 - An action or dialogue duration is optional and is measured in seconds.
 - A fourth optional field sets an explicit scene-local start time in seconds: `character_id | content | duration | start_time`.
+- A fifth optional field on dialogue only sets an explicit audience: `to=character_id` or `to=character_id,other_id`. Every recipient must be declared and must differ from the speaker. The stage planner uses these audience links to aim each character toward their most relevant dialogue partner; in group conversations, each listener looks toward the speaker, while the speaker focuses on the most frequently addressed (or nearest tied) recipient.
 - Explicit start times may overlap, allowing actions and dialogue to be planned concurrently. A later beat without an explicit start time begins after the furthest scheduled end so far.
 - Default action duration: 2 seconds.
 - Default dialogue duration: 3 seconds.
-- Dialogue belongs to the named character. There is no implicit narrator.
+- Dialogue belongs to the named character. There is no implicit narrator. Automatic dialogue reactions are added only for recipients who are otherwise unoccupied and also have dialogue in the scene. In a two-character scene the other character remains the backward-compatible default audience; in a cast of three or more, the audience must be explicit with the fifth `to=` field, so the planner never guesses who is being addressed: surprise cues (for example “Really?” / «واقعاً؟») produce a native surprise gesture, clear agreement cues (for example “Yes” / «بله») produce a nod, clear disagreement cues (for example “No” / «نه») produce a head shake, and other lines produce attentive listening. Set `autoDialogueReactions: false` in planner options to disable this behavior.
 - Unknown directives, malformed lines, duplicate IDs and undeclared character IDs are errors, not silently discarded text.
 - A scene with no beats is rejected.
 

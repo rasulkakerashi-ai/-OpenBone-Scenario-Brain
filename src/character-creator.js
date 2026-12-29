@@ -1,4 +1,4 @@
-import { copyFile, mkdir, unlink } from "node:fs/promises";
+import { copyFile, mkdir, open, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
@@ -31,7 +31,10 @@ export async function autoRigCharacter(client, options = {}) {
   if (!options.project) throw new Error("An input .obone project is required.");
   const defaultOutput = /\.obone$/iu.test(input) ? input.replace(/\.obone$/iu, "-rigged.obone") : `${input}-rigged.obone`;
   const output = resolve(options.output ?? defaultOutput);
+  const previewDefault = /\.obone$/iu.test(output) ? output.replace(/\.obone$/iu, "-preview.png") : `${output}-preview.png`;
+  const previewPath = resolve(options.preview ?? previewDefault);
   if (input === output) throw new Error("Auto-rig output must differ from the source project; the source is preserved.");
+  if (previewPath === input || previewPath === output) throw new Error("Auto-rig preview must be a separate file from the source and output projects.");
   await mkdir(dirname(output), { recursive: true });
   await copyFile(input, output, constants.COPYFILE_EXCL);
   let before;
@@ -42,8 +45,7 @@ export async function autoRigCharacter(client, options = {}) {
     details: options.details ?? "share",
     ...(options.root ? { root: options.root } : {})
   };
-  // Keep the copied source safe: failures during opening, inspection or planning
-  // must not leave a misleading half-prepared output beside the user's project.
+  let previewMayExist = false;
   try {
     const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
     if (opened?.isError) {
@@ -58,36 +60,37 @@ export async function autoRigCharacter(client, options = {}) {
     const summaryText = toolText(summaryResponse);
     try { before = JSON.parse(summaryText); }
     catch { before = { summary: summaryText }; }
-    // Ask OpenBone for its native joint/part plan before allowing it to alter the copy.
     plan = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: true }, "planning the native character skeleton");
+    if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
+    const noBones = Array.isArray(plan.bones) && plan.bones.length === 0;
+    const noParts = Array.isArray(plan.parts) && plan.parts.length === 0;
+    if (noBones && (noParts || !Array.isArray(plan.parts))) {
+      throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
+    }
+    const rigged = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: false }, "building the native character skeleton");
+    const validation = await invoke(client, "validate", { hints: true }, "validating the auto-rigged character");
+    if (Array.isArray(validation.issues) && validation.issues.length) {
+      throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
+    }
+    const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
+    if (saved?.isError) throw new Error("OpenBone could not save the auto-rigged project: " + toolText(saved));
+    const pose = await invoke(client, "inspect_pose", {}, "inspecting the native auto-rig setup pose");
+    const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
+    if (rendered?.isError) throw new Error(toolText(rendered));
+    await mkdir(dirname(previewPath), { recursive: true });
+    const previewReservation = await open(previewPath, "wx");
+    await previewReservation.close();
+    previewMayExist = true;
+    const preview = await invoke(client, "export_file", {
+      format: "png", out: previewPath, transparent: false
+    }, "exporting the auto-rigged character preview");
+    const stats = await invoke(client, "get_stats", {}, "measuring the auto-rigged character");
+    return { project: output, preview: preview.path ?? previewPath, before, plan, rigged, pose, validation, stats };
   } catch (error) {
     await unlink(output).catch(() => {});
+    if (previewMayExist) await unlink(previewPath).catch(() => {});
     throw error;
   }
-  if (options.dryRun === true) return { project: output, before, plan, rigged: plan, dryRun: true };
-  const noBones = Array.isArray(plan.bones) && plan.bones.length === 0;
-  const noParts = Array.isArray(plan.parts) && plan.parts.length === 0;
-  if (noBones && (noParts || !Array.isArray(plan.parts))) {
-    await unlink(output).catch(() => {});
-    throw new Error("OpenBone AutoRig found no riggable image/mesh parts. Separate the character into named image or mesh slots first; vector-only shapes are not AutoRig inputs.");
-  }
-  const rigged = await invoke(client, "auto_rig", { ...autoRigOptions, dryRun: false }, "building the native character skeleton");
-  const validation = await invoke(client, "validate", { hints: true }, "validating the auto-rigged character");
-  if (Array.isArray(validation.issues) && validation.issues.length) {
-    throw new Error("Auto-rig validation failed: " + JSON.stringify(validation.issues));
-  }
-  const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
-  if (saved?.isError) throw new Error("OpenBone could not save the auto-rigged project: " + toolText(saved));
-  const pose = await invoke(client, "inspect_pose", {}, "inspecting the native auto-rig setup pose");
-  const previewDefault = /\.obone$/iu.test(output) ? output.replace(/\.obone$/iu, "-preview.png") : `${output}-preview.png`;
-  const previewPath = resolve(options.preview ?? previewDefault);
-  const rendered = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
-  if (rendered?.isError) throw new Error(toolText(rendered));
-  const preview = await invoke(client, "export_file", {
-    format: "png", out: previewPath, transparent: false
-  }, "exporting the auto-rigged character preview");
-  const stats = await invoke(client, "get_stats", {}, "measuring the auto-rigged character");
-  return { project: output, preview: preview.path ?? previewPath, before, plan, rigged, pose, validation, stats };
 }
 
 /**
@@ -367,15 +370,29 @@ export async function createProceduralCharacter(client, options = {}) {
     [torso, "y", [[0, 0], [0.5, 2], [1, 0]]],
     [head, "rotation", [[0, 0], [0.5, -1.5], [1, 0]]]
   ]);
+  // Four alternating stride phases: one foot supports while the other swings.
+  // The left/right targets move in opposite directions and trade lift every half-cycle.
   await animation("Walk", 1, [
-    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 9 * buildScale], [1, -hipWidth]]],
-    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -73 * heightScale], [1, -82 * heightScale]]],
-    [bones["right-foot-target"], "x", [[0, hipWidth], [0.5, hipWidth + 9 * buildScale], [1, hipWidth]]],
-    [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.5, -82 * heightScale], [1, -73 * heightScale]]],
-    [bones["left-upper-arm"], "rotation", [[0, 16], [0.5, -16], [1, 16]]],
-    [bones["right-upper-arm"], "rotation", [[0, -16], [0.5, 16], [1, -16]]],
+    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.25, -hipWidth + 10 * buildScale], [0.5, -hipWidth], [0.75, -hipWidth - 10 * buildScale], [1, -hipWidth]]],
+    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.25, -73 * heightScale], [0.5, -82 * heightScale], [0.75, -73 * heightScale], [1, -82 * heightScale]]],
+    [bones["right-foot-target"], "x", [[0, hipWidth], [0.25, hipWidth - 10 * buildScale], [0.5, hipWidth], [0.75, hipWidth + 10 * buildScale], [1, hipWidth]]],
+    [bones["right-foot-target"], "y", [[0, -73 * heightScale], [0.25, -82 * heightScale], [0.5, -73 * heightScale], [0.75, -82 * heightScale], [1, -73 * heightScale]]],
+    [bones["left-upper-arm"], "rotation", [[0, 16], [0.25, -4], [0.5, -16], [0.75, 4], [1, 16]]],
+    [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
     [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
   ]);
+  // Let OpenBone's native foot-contact solver pin stance phases in place,
+  // then ask its loop analyzer to crop/synchronize the cleanest seamless cycle.
+  const walkFootLocks = await invoke(client, "lock_feet", {
+    animation: "Walk", fps: 30,
+    bones: [bones["left-foot-target"], bones["right-foot-target"]],
+    height: 0.35, minFrames: 3, blend: 3, tolerance: 0.05
+  }, "locking planted feet in the native walk cycle");
+  const walkLoop = await invoke(client, "find_loop", {
+    animation: "Walk", fps: 30, minLength: 0.8, maxLength: 1,
+    crop: true
+  }, "finding and closing the native walk loop");
+
   await animation("Run", 0.72, [
     [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 13], [1, -hipWidth]]],
     [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -58 * heightScale], [1, -82 * heightScale]]],
@@ -442,11 +459,76 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "exporting the native Walk animation preview");
   return {
     name, designSpec: spec, project: output, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
-    walkPreview: walkExport.path ?? walkPreviewPath,
+    walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
     animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
     validation, stats, exported
   };
+}
+
+
+/**
+ * Apply a tracked body-motion file through OpenBone's native pose-track retargeter.
+ * Work on a copy so the user's source rig is never modified.
+ */
+export async function applyPoseTrack(client, options = {}) {
+  if (!options.project) throw new Error("An input .obone project is required.");
+  if (!options.track) throw new Error("A tracked .pose.json file is required.");
+  const input = resolve(String(options.project));
+  const track = resolve(String(options.track));
+  const output = resolve(options.output ?? (input.replace(/\\.obone$/iu, "") + "-motion.obone"));
+  if (input === output) throw new Error("Motion output must differ from the source project; the source is preserved.");
+  if (track === output) throw new Error("Motion output must not overwrite the saved pose track.");
+  const animation = String(options.animation ?? "Motion Capture").trim();
+  if (!animation) throw new Error("Animation name cannot be empty.");
+  const at = Number(options.at ?? 0);
+  if (!Number.isFinite(at) || at < 0) throw new Error("Motion start time must be a non-negative number.");
+  const smoothing = Number(options.smoothing ?? 0.5);
+  if (!Number.isFinite(smoothing) || smoothing < 0 || smoothing > 1) throw new Error("Motion smoothing must be between 0 and 1.");
+  const mode = options.mode ?? "direction";
+  if (!["direction", "relative"].includes(mode)) throw new Error("Motion mode must be direction or relative.");
+  const rootMotion = options.rootMotion ?? "full";
+  if (!["full", "inPlace", "off"].includes(rootMotion)) throw new Error("Root motion must be full, inPlace or off.");
+  const fps = Number(options.fps ?? 24);
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error("Preview FPS must be an integer from 1 to 60.");
+  if (options.frontSide && !["left", "right"].includes(options.frontSide)) throw new Error("Front side must be left or right.");
+  if (options.mapping !== undefined && (!options.mapping || typeof options.mapping !== "object" || Array.isArray(options.mapping))) throw new Error("Bone mapping must be a JSON object.");
+
+  const defaultPreview = input.replace(/\\.obone$/iu, "") + "-motion.gif";
+  const preview = resolve(options.preview ?? defaultPreview);
+  if (preview === input || preview === output || preview === track) throw new Error("Motion preview must use a separate path.");
+  await mkdir(dirname(output), { recursive: true });
+  await copyFile(input, output, constants.COPYFILE_EXCL);
+  try {
+    const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
+    if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + toolText(opened));
+    const args = {
+      path: track,
+      animation,
+      at,
+      smoothing,
+      mode,
+      rootMotion,
+      ...(options.mirror === true ? { mirror: true } : {}),
+      ...(options.mapping && Object.keys(options.mapping).length ? { mapping: options.mapping } : {}),
+      ...(options.frontSide ? { frontSide: options.frontSide } : {})
+    };
+    const motion = await invoke(client, "animate_from_pose_track", args, "retargeting the tracked body motion");
+    const validation = await invoke(client, "validate", { hints: true }, "validating the retargeted motion");
+    if (Array.isArray(validation.issues) && validation.issues.length) {
+      throw new Error("Retargeted motion validation failed: " + JSON.stringify(validation.issues));
+    }
+    const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
+    if (saved?.isError) throw new Error("OpenBone could not save the retargeted project: " + toolText(saved));
+    const pose = await invoke(client, "inspect_pose", { animation, time: at }, "inspecting the retargeted setup pose");
+    const rendered = await invoke(client, "export_file", {
+      format: "gif", out: preview, animation, fps, transparent: false
+    }, "rendering the retargeted motion preview");
+    return { project: output, track, animation, motion, validation, pose, preview: rendered.path ?? preview };
+  } catch (error) {
+    await unlink(output).catch(() => {});
+    throw error;
+  }
 }

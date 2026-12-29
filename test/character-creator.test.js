@@ -63,6 +63,22 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_skin_set" && call.args.name === "Adventure-Happy"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "y"));
+  const leftWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "left-foot-target" && call.args.property === "x");
+  const rightWalkX = calls.find(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "x");
+  assert.deepEqual(leftWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1], "walk stride must have four alternating phases and a seamless loop");
+  assert.deepEqual(rightWalkX.args.keys.map(key => key.time), [0, 0.25, 0.5, 0.75, 1]);
+  assert.equal(leftWalkX.args.keys[1].value, -15, "left foot should swing forward during the first half stride");
+  assert.equal(rightWalkX.args.keys[1].value, 15, "right foot should counter-swing during the first half stride");
+  assert.equal(leftWalkX.args.keys[3].value, -35, "left foot should counter-swing during the second half stride");
+  assert.equal(rightWalkX.args.keys[3].value, 35, "right foot should swing forward during the second half stride");
+  const footLock = calls.find(call => call.name === "lock_feet" && call.args.animation === "Walk");
+  assert.deepEqual(footLock.args.bones, ["left-foot-target", "right-foot-target"], "native foot locking must target both leg IK controls");
+  assert.equal(footLock.args.fps, 30);
+  const loopAnalysis = calls.find(call => call.name === "find_loop" && call.args.animation === "Walk");
+  assert.equal(loopAnalysis.args.crop, true, "native loop analysis should close and crop the walk cycle");
+  assert.ok(result.walkFootLocks && result.walkLoop, "the native contact and loop reports should be returned");
+
+
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Run" && call.args.id === "left-foot-target" && call.args.property === "y"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && call.args.id === "right-foot-target" && call.args.property === "y"));
   assert.ok(!calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && /^(left|right)-thigh$/u.test(call.args.id)), "Jump must not key IK-controlled thigh rotations");
@@ -226,6 +242,69 @@ test("auto-rigs a copied user project with native OpenBone tools and preserves t
     assert.ok(calls.some(call => call.name === "validate"));
     assert.ok(calls.some(call => call.name === "render_frame"));
     assert.ok(calls.some(call => call.name === "get_stats"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("removes the copied rig and partial preview when native validation fails", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-validation-failure-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  const preview = join(directory, "parts-preview.png");
+  await writeFile(source, "original user character project");
+  const client = {
+    async callTool({ name, arguments: args }) {
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso"], parts: ["torso"] }) }] };
+      if (name === "validate") return { content: [{ type: "text", text: JSON.stringify({ issues: [{ message: "broken attachment" }] }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(autoRigCharacter(client, { project: source, output, preview }), /validation failed/i);
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+    await assert.rejects(readFile(preview), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects preview path collisions before opening or modifying a project copy", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-preview-collision-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  await writeFile(source, "original user character project");
+  let called = false;
+  try {
+    await assert.rejects(autoRigCharacter({
+      callTool: async () => { called = true; return { content: [{ type: "text", text: "{}" }] }; }
+    }, { project: source, output, preview: output }), /preview must be a separate file/i);
+    assert.equal(called, false);
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("does not overwrite an existing preview file during native AutoRig", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-preview-exists-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  const preview = join(directory, "existing-preview.png");
+  await writeFile(source, "original user character project");
+  await writeFile(preview, "keep this preview");
+  const client = {
+    async callTool({ name }) {
+      if (name === "auto_rig") return { content: [{ type: "text", text: JSON.stringify({ bones: ["torso"], parts: ["torso"] }) }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(autoRigCharacter(client, { project: source, output, preview }), { code: "EEXIST" });
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    assert.equal(await readFile(preview, "utf8"), "keep this preview");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

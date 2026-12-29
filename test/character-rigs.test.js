@@ -166,3 +166,18 @@ test("directs approach and retreat toward the named or nearest staged partner", 
   assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs), -1);
   assert.equal(inferCharacterTravelDirection({ characterId: "ali", content: "approaches Sara" }, plan, rigs), -1);
 });
+
+
+test("aims each member of a three-character addressed conversation toward the correct partner", async () => {
+  const { planDialogueBlocking } = await import("../src/character-rigs.js");
+  const plan = {
+    characters: [{ id: "sara" }, { id: "ali" }, { id: "reza" }],
+    scenes: [{ beats: [
+      { id: "d1", kind: "dialogue", characterId: "sara", targetCharacterIds: ["ali", "reza"], start: 0, duration: 2 },
+      { id: "d2", kind: "dialogue", characterId: "ali", targetCharacterIds: ["sara"], start: 3, duration: 1 },
+      { id: "d3", kind: "dialogue", characterId: "reza", targetCharacterIds: ["sara"], start: 5, duration: 1 }
+    ] }]
+  };
+  const blocking = planDialogueBlocking(plan, ["sara", "ali", "reza"]);
+  assert.deepEqual(blocking.gazeTargets, { sara: "ali", ali: "sara", reza: "sara" });
+});

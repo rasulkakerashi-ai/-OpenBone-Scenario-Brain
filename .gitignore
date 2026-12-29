@@ -6,3 +6,4 @@ node_modules/
 *.gif
 *.mp4
 *.webm
+.scenario-brain-workspace/

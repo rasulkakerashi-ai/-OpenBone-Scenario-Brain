@@ -156,6 +156,39 @@ test("adds a simultaneous listener reaction for two-character dialogue", () => {
   assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "ali").beats.length, 2);
 });
 
+test("compiles dialogue cues into distinct surprise and agreement reactions", () => {
+  const parsed = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Emotional conversation",
+    "Dialogue: sara | What? Really? | 2",
+    "Dialogue: ali | Yes, exactly! | 2"
+  ].join("\n"));
+  const plan = compileScenario(parsed);
+  const reactions = plan.scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(reactions.map(beat => beat.content), [
+    "looks surprised and gasps",
+    "nods in agreement"
+  ]);
+  assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "ali").beats[0].content, "looks surprised and gasps");
+  assert.equal(plan.scenes[0].tracks.find(track => track.characterId === "sara").beats[1].content, "nods in agreement");
+});
+
+test("recognizes Persian surprise and agreement dialogue cues", () => {
+  const parsed = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "صحنه: گفتگوی احساسی",
+    "گفتگو: sara | واقعاً؟ باورم نمی‌شه! | 2",
+    "گفتگو: ali | بله، درسته. | 2"
+  ].join("\n"));
+  const reactions = compileScenario(parsed).scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(reactions.map(beat => beat.content), [
+    "looks surprised and gasps",
+    "nods in agreement"
+  ]);
+});
+
 test("does not overlap a listener's existing action and supports opting out", () => {
   const parsed = parseScenario([
     "Character: sara | Sara",
@@ -179,4 +212,61 @@ test("does not guess listeners in a cast larger than two", () => {
     "Action: reza | waits | 1"
   ].join("\n"));
   assert.equal(compileScenario(parsed).scenes[0].beats.some(beat => beat.generated), false);
+});
+
+test("compiles English and Persian disagreement cues into native head-shake reactions", () => {
+  const english = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Scene: Disagreement",
+    "Dialogue: sara | No, that is not right. | 2",
+    "Dialogue: ali | I understand. | 2"
+  ].join("\n"));
+  const englishReactions = compileScenario(english).scenes[0].beats.filter(beat => beat.generated);
+  assert.equal(englishReactions[0].content, "shakes head in disagreement");
+
+  const persian = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "صحنه: مخالفت",
+    "گفتگو: sara | نه، اینطور نیست. | 2",
+    "گفتگو: ali | متوجه شدم. | 2"
+  ].join("\n"));
+  const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
+  assert.equal(persianReactions[0].content, "shakes head in disagreement");
+});
+
+test("routes English and Persian group dialogue reactions to explicit recipients", () => {
+  const english = parseScenario([
+    "Character: sara | Sara",
+    "Character: ali | Ali",
+    "Character: reza | Reza",
+    "Scene: Group conversation",
+    "Dialogue: sara | No, I disagree. | 2 | 0 | to=ali,reza",
+    "Dialogue: ali | I hear you. | 1 | 3",
+    "Dialogue: reza | Let us discuss. | 1 | 3"
+  ].join("\n"));
+  const englishPlan = compileScenario(english);
+  const englishReactions = englishPlan.scenes[0].beats.filter(beat => beat.generated && beat.reactionForBeatId === "scene-1-beat-1");
+  assert.deepEqual(englishReactions.map(beat => beat.characterId), ["ali", "reza"]);
+  assert.ok(englishReactions.every(beat => beat.content === "shakes head in disagreement"));
+
+  const persian = parseScenario([
+    "شخصیت: sara | سارا",
+    "شخصیت: ali | علی",
+    "شخصیت: reza | رضا",
+    "صحنه: گفتگو",
+    "گفتگو: sara | واقعاً؟ | 2 | 0 | to=ali",
+    "گفتگو: ali | بله | 1 | 3",
+    "گفتگو: reza | من هم گوش می‌دهم | 1 | 3"
+  ].join("\n"));
+  const persianReactions = compileScenario(persian).scenes[0].beats.filter(beat => beat.generated);
+  assert.deepEqual(persianReactions.map(beat => beat.characterId), ["ali"]);
+  assert.equal(persianReactions[0].content, "looks surprised and gasps");
+});
+
+test("rejects undeclared or self-addressed dialogue recipients", () => {
+  const prefix = ["Character: sara | Sara", "Character: ali | Ali", "Scene: Group"];
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=ghost"].join("\n")), /recipients must be declared/);
+  assert.throws(() => parseScenario([...prefix, "Dialogue: sara | Hello | 2 | 0 | to=sara"].join("\n")), /recipients must be declared/);
 });

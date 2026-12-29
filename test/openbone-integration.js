@@ -104,6 +104,9 @@ try {
     assert.equal(created.skinSets.length, 8, "outfits and expressions must be composable as native skin sets");
     assert.ok(created.stats, "native OpenBone rig statistics must be collected");
     assert.deepEqual(created.animations, ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"]);
+    assert.ok(created.walkFootLocks !== undefined, "native OpenBone foot-contact analysis must run for the Walk animation");
+    assert.ok(created.walkLoop !== undefined, "native OpenBone loop analysis must run and report the closed Walk cycle");
+
     assert.equal(created.validation?.issues?.length ?? 0, 0, "native character project must validate without issues");
     const [characterFile, characterPreview, adventurePreview, formalPreview, happyPreview, sadPreview, surprisedPreview, angryPreview, walkPreview] = await Promise.all([
       stat(creatorProjectPath), stat(creatorPreviewPath), stat(creatorAdventurePath),

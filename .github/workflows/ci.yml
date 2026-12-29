@@ -1,7 +1,7 @@
 name: Scenario Brain CI
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: scenario-brain-${{ github.workflow }}-${{ github.ref }}
@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, "work/**"]
+    branches: [main, "work/**", "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -44,6 +44,8 @@ jobs:
 
   openbone-integration:
     name: Real OpenBone MCP integration
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -51,10 +53,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install FFmpeg for MP4 integration coverage
+      - name: Install FFmpeg for MP4 and dialogue-audio integration coverage
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          timeout 240s sudo apt-get update -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=2
+          timeout 360s sudo apt-get install -y --no-install-recommends ffmpeg
+          command -v ffmpeg
+          ffmpeg -version
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Discover every live OpenBone MCP tool and schema
@@ -138,6 +143,20 @@ jobs:
         with:
           name: openbone-preview-windows
           path: |
+            openbone-character-creator-preview.png
+            openbone-character-adventure-preview.png
+            openbone-character-formal-preview.png
+            openbone-character-walk-preview.gif
+            openbone-character-happy-expression.png
+            openbone-character-sad-expression.png
+            openbone-character-surprised-expression.png
+            openbone-character-angry-expression.png
+            openbone-character-custom-design-preview.png
+            openbone-character-mira-preview.png
+            openbone-character-arin.obone
+            openbone-character-mira.obone
+            openbone-two-character-story.mp4
+            openbone-two-character-story-segment-001.gif
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
             openbone-overlap-preview.gif

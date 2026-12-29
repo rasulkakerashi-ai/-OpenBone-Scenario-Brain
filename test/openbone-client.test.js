@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toolText } from "../src/openbone-client.js";
+import { toolText, summarizeOpenBoneStructure } from "../src/openbone-client.js";
 
 test("extracts text from a successful MCP tool result", () => {
   assert.equal(toolText({ content: [{ type: "text", text: "ready" }] }), "ready");
@@ -38,4 +38,35 @@ test("runs the pinned local MCP JavaScript entrypoint directly on Windows and Li
     assert.match(config.args[0], /node_modules[\\/]@openbone[\\/]mcp[\\/]dist[\\/]bin\.js$/);
     assert.deepEqual(config.args.slice(1), ["--no-bridge"]);
   }
+});
+
+
+test("summarizes exact native bones, slots, skins and attachment names without inventing mappings", () => {
+  const report = summarizeOpenBoneStructure({
+    skeleton: {
+      bones: [{ id: "root", name: "root" }, { id: "arm", name: "left-upper-arm", parent: "root" }],
+      slots: [{ id: "torso-slot", name: "torso", bone: "root" }]
+    },
+    skins: [{
+      name: "default",
+      attachments: {
+        torso: { shirt: { type: "mesh" } },
+        face: { eyes: { type: "region" } }
+      }
+    }]
+  });
+  assert.deepEqual(report.counts, { bones: 2, slots: 1, skins: 1, attachments: 2 });
+  assert.deepEqual(report.bones[1], { id: "arm", name: "left-upper-arm", parent: "root", bone: null });
+  assert.deepEqual(report.slots[0], { id: "torso-slot", name: "torso", parent: null, bone: "root" });
+  assert.deepEqual(report.attachments.map(item => [item.skin, item.slot, item.name, item.type]), [
+    ["default", "torso", "shirt", "mesh"],
+    ["default", "face", "eyes", "region"]
+  ]);
+});
+
+test("returns an empty structure for incomplete native document sections", () => {
+  assert.deepEqual(summarizeOpenBoneStructure({}), {
+    counts: { bones: 0, slots: 0, skins: 0, attachments: 0 },
+    bones: [], slots: [], skins: [], attachments: []
+  });
 });

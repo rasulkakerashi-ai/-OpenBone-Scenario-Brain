@@ -39,7 +39,8 @@ export function compileScenario(parsed, options = {}) {
         start: Number(start.toFixed(3)),
         duration,
         end: Number(end.toFixed(3)),
-        ...(beat.at === undefined ? {} : { scheduledAt: Number(beat.at.toFixed(3)) })
+        ...(beat.at === undefined ? {} : { scheduledAt: Number(beat.at.toFixed(3)) }),
+        ...(beat.targetCharacterIds === undefined ? {} : { targetCharacterIds: beat.targetCharacterIds })
       };
       return planned;
     });
