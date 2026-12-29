@@ -40,7 +40,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Formal" && call.args.name === "left-shoe"));
   assert.ok(calls.some(call => call.name === "get_stats"));
   assert.equal(calls.filter(call => call.name === "create_animation").length, 8);
-  assert.equal(calls.filter(call => call.name === "set_keys").length, 35);
+  assert.equal(calls.filter(call => call.name === "set_keys").length, 33);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-shoe" && call.args.x < 0));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.x <= -25));
@@ -55,6 +55,7 @@ test("creates a complete native OpenBone character with editable body parts and 
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Walk" && call.args.id === "right-foot-target" && call.args.property === "y"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Run" && call.args.id === "left-foot-target" && call.args.property === "y"));
   assert.ok(calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && call.args.id === "right-foot-target" && call.args.property === "y"));
+  assert.ok(!calls.some(call => call.name === "set_keys" && call.args.animation === "Jump" && /^(left|right)-thigh$/u.test(call.args.id)), "Jump must not key IK-controlled thigh rotations");
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "shirt-collar"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "left-eyebrow"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "jaw"));
