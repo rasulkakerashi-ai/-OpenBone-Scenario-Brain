@@ -394,7 +394,10 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["left-upper-arm"], "rotation", [[0, 0], [0.5, 1.2], [1, 0]]],
     [bones["right-upper-arm"], "rotation", [[0, 0], [0.5, -1.2], [1, 0]]],
     [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
-    [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]]
+    [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]],
+    // Natural idle includes two quick blinks; the loop begins and ends with open eyes.
+    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.18, "left-eye-white"], [0.205, "eye-closed"], [0.245, "left-eye-white"], [0.72, "left-eye-white"], [0.745, "eye-closed"], [0.785, "left-eye-white"], [1, "left-eye-white"]], "slot", "stepped"],
+    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.18, "right-eye-white"], [0.205, "eye-closed"], [0.245, "right-eye-white"], [0.72, "right-eye-white"], [0.745, "eye-closed"], [0.785, "right-eye-white"], [1, "right-eye-white"]], "slot", "stepped"]
   ]);
   // Eight-phase grounded gait: stance holds the setup ground line (-85),
   // while the opposite foot lifts, swings, lands and compresses before support swaps.
