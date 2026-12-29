@@ -122,7 +122,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }
 
   const legLength = 39 * heightScale, shinLength = 35 * heightScale;
-  const hipWidth = 13 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
+  const hipWidth = 18 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
   const headWidth = 59 * headScale, headHeight = 69 * headScale;
 
   // Legs: independent thigh, shin and foot chains.
