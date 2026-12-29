@@ -158,6 +158,26 @@ test("refuses unsupported vector-only AutoRig input and removes the unused copy"
   }
 });
 
+test("removes the copied output when native AutoRig preflight cannot open the project", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-open-failure-"));
+  const source = join(directory, "parts.obone");
+  const output = join(directory, "parts-rigged.obone");
+  await writeFile(source, "original user character project");
+  const client = {
+    async callTool({ name }) {
+      if (name === "open_project") return { isError: true, content: [{ type: "text", text: "invalid project" }] };
+      return { content: [{ type: "text", text: "{}" }] };
+    }
+  };
+  try {
+    await assert.rejects(autoRigCharacter(client, { project: source, output }), /could not open the copied project/i);
+    assert.equal(await readFile(source, "utf8"), "original user character project");
+    await assert.rejects(readFile(output), { code: "ENOENT" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("auto-rigs a copied user project with native OpenBone tools and preserves the source", async () => {
   const directory = await mkdtemp(join(tmpdir(), "openbone-autorig-test-"));
   const source = join(directory, "parts.obone");
