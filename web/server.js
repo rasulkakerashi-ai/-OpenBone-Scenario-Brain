@@ -139,6 +139,19 @@ async function handleApi(req,res,url) {
     const result=await runCli(["inspect",project]);
     return json(res,200,{ok:true,report:JSON.parse(result.stdout)});
   }
+  if(req.method==="POST" && url.pathname==="/api/prepare-image") {
+    const source=await ensureWorkspaceFile(safeWorkspacePath(input.image));
+    if(![".png",".jpg",".jpeg",".webp"].includes(extname(source).toLowerCase())) throw new Error("Choose a PNG, JPG or WebP source image.");
+    const output=join(OUTPUTS,"character-art-"+Date.now()+"-"+randomUUID().slice(0,6)+".png");
+    const args=["character","prepare-image","--input",source,"--out",output];
+    if(input.keyColor)args.push("--key-color",String(input.keyColor));
+    if(input.trim!==false)args.push("--trim");
+    if(input.keepLargest)args.push("--keep-largest");
+    const result=await runCli(args);
+    const report=JSON.parse(result.stdout);
+    const info=await stat(output);
+    return json(res,200,{ok:true,result:report,file:{name:basename(output),path:output.slice(WORK.length+1).split(sep).join("/"),size:info.size}});
+  }
   if(req.method==="POST" && url.pathname==="/api/rig") {
     const project=await ensureFile(safeWorkspacePath(input.project));
     const args=["character","rig","--project",project];
