@@ -240,3 +240,66 @@ test("builds a native head-shake timeline for disagreement reactions", () => {
   assert.ok(motion.timelines.some(item => item.boneId === "torso" && item.property === "rotation"));
   assert.equal(motion.duration, 0.9);
 });
+
+
+test("adds grounded multi-phase IK gait and pelvic weight transfer", () => {
+  const rig = [
+    { id: "hip", name: "hip", x: 0, y: 120, rotation: 0 },
+    { id: "left-foot-target", name: "left-foot-target", x: -25, y: -82 },
+    { id: "right-foot-target", name: "right-foot-target", x: 25, y: -73 },
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 },
+    { id: "left-arm", name: "left-arm", rotation: 0 },
+    { id: "right-arm", name: "right-arm", rotation: 0 }
+  ];
+  const motion = buildProceduralMotion({ kind: "action", content: "walks across the stage" }, rig, "Grounded Walk");
+  const leftFootY = motion.timelines.find(track => track.boneId === "left-foot-target" && track.property === "y");
+  const rightFootY = motion.timelines.find(track => track.boneId === "right-foot-target" && track.property === "y");
+  assert.equal(leftFootY.keys.length, 8, "the gait should expose toe-off, swing, landing and stance phases");
+  assert.equal(rightFootY.keys.length, 8);
+  assert.ok(leftFootY.keys.some(key => key.value > -82), "left foot should lift above its rest pose");
+  assert.ok(rightFootY.keys.some(key => key.value > -73), "right foot should lift above its rest pose");
+  assert.ok(motion.timelines.some(track => track.boneId === "hip" && track.property === "rotation"),
+    "pelvis should counter-rotate during weight transfer");
+  assert.ok(motion.timelines.some(track => track.boneId === "torso" && track.property === "rotation"));
+});
+
+test("adds restrained anticipation and settle to gestures without duplicating existing tracks", () => {
+  const rig = [
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 },
+    { id: "left-arm", name: "left-arm", rotation: 0 },
+    { id: "right-arm", name: "right-arm", rotation: 0 }
+  ];
+  const wave = buildProceduralMotion({ kind: "action", content: "waves hello" }, rig, "Wave Acting");
+  const torsoTracks = wave.timelines.filter(track => track.boneId === "torso" && track.property === "rotation");
+  const headTracks = wave.timelines.filter(track => track.boneId === "head" && track.property === "rotation");
+  assert.equal(torsoTracks.length, 1);
+  assert.equal(headTracks.length, 1);
+  assert.ok(torsoTracks[0].keys.length >= 5, "torso should anticipate and settle rather than snap");
+  assert.equal(torsoTracks[0].keys.at(-1).value, 0);
+});
+
+
+test("uses the actual root bone for stage travel when a rig has no separate pelvis", () => {
+  const rootOnlyRig = [
+    { id: "root", name: "root-bone", x: 0, y: 0 },
+    { id: "left-foot-target", name: "left-foot-target", x: -20, y: -80 },
+    { id: "right-foot-target", name: "right-foot-target", x: 20, y: -80 },
+    { id: "left-arm", name: "left-arm", rotation: 0 },
+    { id: "right-arm", name: "right-arm", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "head", name: "head", rotation: 0 }
+  ];
+  const walk = buildProceduralMotion(
+    { kind: "action", content: "walks across the stage" }, rootOnlyRig, "Root Travel"
+  );
+  const rootX = walk.timelines.find(track => track.boneId === "root" && track.property === "x");
+  assert.ok(rootX, "a root-only rig must receive horizontal stage travel");
+  assert.equal(rootX.keys[0].value, 0);
+  assert.equal(rootX.keys.at(-1).value, 85);
+  const inPlace = buildProceduralMotion(
+    { kind: "action", content: "walks in place" }, rootOnlyRig, "Stationary Walk"
+  );
+  assert.equal(inPlace.timelines.some(track => track.boneId === "root" && track.property === "x"), false);
+});
