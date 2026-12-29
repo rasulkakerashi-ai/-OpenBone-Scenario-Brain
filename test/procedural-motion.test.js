@@ -135,6 +135,38 @@ test("builds a restrained listening reaction without inventing arm movement", ()
 });
 
 
+test("adds subtle partner-directed eye acting only when a rig exposes eye bones", () => {
+  const facialRig = [
+    { id: "head", name: "head", rotation: 0 },
+    { id: "torso", name: "torso", rotation: 0 },
+    { id: "left-eye", name: "left-eye", rotation: 0 },
+    { id: "right-eye", name: "right-eye", rotation: 0 },
+    { id: "jaw", name: "jaw", rotation: 0 }
+  ];
+  const speaking = buildProceduralMotion(
+    { kind: "dialogue", content: "Hello" }, facialRig, "Conversation", { gazeDirection: 1 }
+  );
+  const eyeTracks = speaking.timelines.filter(track => track.boneId.endsWith("-eye"));
+  assert.equal(eyeTracks.length, 2);
+  assert.ok(eyeTracks.every(track => Math.abs(track.keys.at(-1).value) <= 2),
+    "eye focus should remain subtle rather than competing with head direction");
+
+  const listening = buildProceduralMotion(
+    { kind: "action", content: "listens carefully" }, facialRig, "Conversation", { gazeDirection: -1 }
+  );
+  const listenerEyes = listening.timelines.filter(track => track.boneId.endsWith("-eye"));
+  assert.equal(listenerEyes.length, 2);
+  assert.ok(listenerEyes.every(track => track.keys.at(-1).value < 0),
+    "the listener should keep a quiet gaze toward the partner");
+
+  const minimal = buildProceduralMotion(
+    { kind: "action", content: "listens carefully" },
+    [{ id: "head", name: "head", rotation: 0 }, { id: "torso", name: "torso", rotation: 0 }]
+  );
+  assert.equal(minimal.timelines.some(track => track.boneId.includes("eye")), false,
+    "minimal rigs should continue to work without facial controls");
+});
+
 test("builds a one-sided point gesture with a held target direction", () => {
   const motion = buildProceduralMotion({ kind: "action", content: "points toward the door" }, bones, "Conversation");
   assert.equal(inferMotionType({ kind: "action", content: "points toward the door" }), "point");
