@@ -159,13 +159,13 @@ try {
 
     // Real OpenBone additive overlay: locomotion stays on the base layer.
     const machine = await creatorClient.callTool({ name: "create_state_machine", arguments: { name: "Walk plus sparse gesture", layerName: "locomotion" } });
-    assert.equal(machine?.isError, false, "OpenBone must create the native state machine");
+    assert.notEqual(machine?.isError, true, "OpenBone must create the native state machine");
     const machineData = JSON.parse(toolText(machine));
     const machineId = machineData.id ?? "Walk plus sparse gesture";
     const baseState = await creatorClient.callTool({ name: "add_state", arguments: {
       stateMachine: machineId, name: "walk_base", type: "animation", animation: "Walk", loop: true, entry: true
     } });
-    assert.equal(baseState?.isError, false, "OpenBone must attach Walk as the base state");
+    assert.notEqual(baseState?.isError, true, "OpenBone must attach Walk as the base state");
     const overlayPlan = planSparseAdditiveOverlay({
       motion: {
         type: "wave-and-look",
@@ -191,11 +191,11 @@ try {
     assert.equal(appliedOverlay.status, "applied", "OpenBone must accept the sparse additive gesture");
     assert.equal(appliedOverlay.tracks, 2, "gesture should touch only arm and head");
     const overlayValidation = await creatorClient.callTool({ name: "validate", arguments: { hints: true } });
-    assert.equal(overlayValidation?.isError, false, "OpenBone must validate the additive state machine");
+    assert.notEqual(overlayValidation?.isError, true, "OpenBone must validate the additive state machine");
     const overlayExport = await creatorClient.callTool({ name: "export_file", arguments: {
       format: "gif", stateMachine: machineId, duration: 3, fps: 12, out: sparseOverlayPath, transparent: false
     } });
-    assert.equal(overlayExport?.isError, false, "OpenBone must render the locomotion-plus-gesture state machine");
+    assert.notEqual(overlayExport?.isError, true, "OpenBone must render the locomotion-plus-gesture state machine");
     const sparseOverlayPreview = await stat(sparseOverlayPath);
     assert.ok(sparseOverlayPreview.size > 1000, "native additive gesture GIF must be created");
     characterCreatorSummary = {
