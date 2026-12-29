@@ -19,7 +19,7 @@ function fixture() {
 }
 const plan = {
   status: "planned", blend: "add", duration: 1.4,
-  tracks: [{ boneId: "arm.L", property: "rotation", keys: [
+  tracks: [{ boneId: "arm.L", property: "rotation", setupValue: 12, keys: [
     { time: 0, value: 0, curve: "easeInOut" },
     { time: 0.7, value: 32, curve: "easeInOut" },
     { time: 1.4, value: 0, curve: "easeInOut" }
@@ -38,6 +38,8 @@ test("materializes sparse deltas as native animation keys and additive layer", a
   ]);
   assert.equal(calls[1].args.target, "bone");
   assert.equal(calls[1].args.id, "arm.L");
+  assert.equal(calls[1].args.keys[0].value, 12, "native keys must be absolute values");
+  assert.equal(calls[1].args.keys[1].value, 44);
   assert.equal(calls[2].args.blend, "add");
   assert.equal(calls[3].args.layer, "layer-1");
 });
