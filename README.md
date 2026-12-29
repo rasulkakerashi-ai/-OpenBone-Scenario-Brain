@@ -188,3 +188,8 @@ In **پروژه و ریگ**, choose an imported `.obone` file and run **بررس
 ### Imported character mapping assistant
 
 The browser studio can inspect an imported OpenBone project, display conservative name-based attachment-to-bone suggestions, and run native mesh tracing/weighting after the user enters and confirms exact mappings. Suggestions never modify a project. The mesh pipeline checks every slot, attachment, skin and bone against the actual OpenBone document before running `trace_mesh`, `auto_weights`, `smooth_weights` and `prune_weights` on a separate copy; the copy is validated and exported with a PNG preview.
+
+
+### Browser studio: long-story segmented rendering
+
+The scenario build panel enables segmented rendering by default. It calls the existing `render-segments` CLI path, which renders each chunk through OpenBone on a copied stage project, measures and carries character root positions between segments, verifies the generated GIF/MP4 files, and joins the MP4 chunks with FFmpeg. Each segment is capped at 20 seconds and 12 beats; overlapping multi-character acting clusters remain atomic. Enable automatic character rigs for multi-character stories, or supply explicit per-character rigs through the CLI. This is a real render path, not a slideshow or a browser-side animation substitute.
