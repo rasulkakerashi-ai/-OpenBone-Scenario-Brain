@@ -149,8 +149,10 @@ test("builds a visibly distinct native character from structured AI design trait
   assert.ok(calls.some(call => call.name === "add_physics_constraint" && call.args.name === "right-hair-secondary-motion"));
   assert.ok(calls.some(call => call.name === "add_bone" && call.args.name === "left-thigh" && call.args.length > 42));
   const customBaseBody = calls.find(call => call.name === "add_shape" && !call.args.skin && call.args.name === "shirt-body");
-  assert.ok(Array.isArray(customBaseBody.args.points) && Math.max(...customBaseBody.args.points.map(Math.abs)) > 53,
-    "traditional body silhouette should scale with the requested heavy build");
+  assert.ok(Array.isArray(customBaseBody.args.points), "traditional body geometry should use native polygon points");
+  const baseBodyX = customBaseBody.args.points.filter((_, index) => index % 2 === 0);
+  assert.ok(Math.max(...baseBodyX) - Math.min(...baseBodyX) > 53,
+    "heavy-character polygon should retain its wider torso silhouette");
   const customAdventureBody = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "shirt-body");
   assert.ok(Array.isArray(customAdventureBody.args.points), "traditional polygon outfits should retain their polygon silhouette");
   const customAdventureTrouser = calls.find(call => call.name === "add_shape" && call.args.skin === "Adventure" && call.args.name === "left-trouser");
