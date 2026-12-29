@@ -463,6 +463,7 @@ export async function applyPoseTrack(client, options = {}) {
   const track = resolve(String(options.track));
   const output = resolve(options.output ?? (input.replace(/\\.obone$/iu, "") + "-motion.obone"));
   if (input === output) throw new Error("Motion output must differ from the source project; the source is preserved.");
+  if (track === output) throw new Error("Motion output must not overwrite the saved pose track.");
   const animation = String(options.animation ?? "Motion Capture").trim();
   if (!animation) throw new Error("Animation name cannot be empty.");
   const at = Number(options.at ?? 0);
@@ -475,6 +476,8 @@ export async function applyPoseTrack(client, options = {}) {
   if (!["full", "inPlace", "off"].includes(rootMotion)) throw new Error("Root motion must be full, inPlace or off.");
   const fps = Number(options.fps ?? 24);
   if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error("Preview FPS must be an integer from 1 to 60.");
+  if (options.frontSide && !["left", "right"].includes(options.frontSide)) throw new Error("Front side must be left or right.");
+  if (options.mapping !== undefined && (!options.mapping || typeof options.mapping !== "object" || Array.isArray(options.mapping))) throw new Error("Bone mapping must be a JSON object.");
 
   const defaultPreview = input.replace(/\\.obone$/iu, "") + "-motion.gif";
   const preview = resolve(options.preview ?? defaultPreview);
