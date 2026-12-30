@@ -156,6 +156,18 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     const addedSlots = (afterSkeleton.slots ?? after.slots ?? []).filter(slot => !beforeSlotIds.has(slot.id));
     const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
     const facialSlots = {};
+    const stageSlots = afterSkeleton.slots ?? after.slots ?? [];
+    const sourceMouthSlots = (source.skeleton.slots ?? []).filter(slot =>
+      /mouth/iu.test(String(slot.name ?? "")) ||
+      Object.keys(defaultSkin?.attachments?.[slot.id] ?? {}).some(name => /^mouth_/u.test(name))
+    );
+    // OpenBone versions differ in whether imported slot IDs are preserved.
+    // First use the import delta, then fall back to the unique newly visible
+    // slot whose name retains the source facial-slot name (including suffixes).
+    const resolveImportedSlot = sourceSlot => addedSlots.find(slot => slot.name === sourceSlot.name) ??
+      addedSlots.find(slot => new RegExp(String(sourceSlot.name).replace(/[.*+?^${}()|[\]\\]/g, "\\    const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
+    const facialSlots = {};"), "iu").test(String(slot.name ?? ""))) ??
+      stageSlots.find(slot => !beforeSlotIds.has(slot.id) && String(slot.name ?? "").toLowerCase().startsWith(String(sourceSlot.name ?? "").toLowerCase()));
     for (const sourceSlot of source.skeleton.slots ?? []) {
       const sourceBoneName = (source.skeleton.bones ?? []).find(bone => bone.id === sourceSlot.bone)?.name;
       const importedBone = [root, ...rigBones].find(bone => bone.name === sourceBoneName);
@@ -163,8 +175,7 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       // importing a rig. Prefer the exact slot name, then resolve facial
       // slots from the newly-added imported slots without assuming IDs match.
       const importedSlot = addedSlots.find(slot => slot.name === sourceSlot.name && (!importedBone || slot.bone === importedBone.id)) ??
-        addedSlots.find(slot => slot.name === sourceSlot.name) ??
-        addedSlots.find(slot => /mouth/iu.test(String(slot.name ?? "")));
+        resolveImportedSlot(sourceSlot);
       const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
       if (/mouth/iu.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
         if (attachments.length && importedSlot?.id) {
