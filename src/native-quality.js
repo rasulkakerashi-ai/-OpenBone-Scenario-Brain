@@ -1,6 +1,4 @@
-import { inferMotionType } from "./procedural-motion.js";
-
-const LOCOMOTION = new Set(["walk", "run", "approach", "retreat"]);
+const LOCOMOTION_ACTION = /\\b(?:walk|walks|walking|run|runs|running|approach|approaches|retreat|retreats)\\b|راه\\s*رفتن|دویدن|نزدیک(?:شدن)?|عقب(?:رفتن)?/iu;
 const FOOT_TARGET = /(?:foot|feet|ankle|paw)/iu;
 
 /**
@@ -14,7 +12,7 @@ export function planNativeFootLockPass({ plan, matching, characterRigs, bones, a
   const tasks = [];
   for (const match of matching.matches ?? []) {
     const beat = beatById.get(match.beatId);
-    if (!beat || !LOCOMOTION.has(inferMotionType(beat))) continue;
+    if (!beat || beat.kind !== "action" || !LOCOMOTION_ACTION.test(String(beat.content ?? ""))) continue;
     if (!String(match.animationName ?? "").startsWith("occ_")) continue;
     const rigBones = characterRigs?.[beat.characterId]?.bones ?? bones ?? [];
     const targets = rigBones.filter(bone => FOOT_TARGET.test(String(bone.name ?? "")));
