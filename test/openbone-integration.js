@@ -152,6 +152,29 @@ try {
   });
   assert.ok((await stat(nativeWalkPreviewPath)).size > 1000, "OpenBone must render the native Walk occurrence clip directly");
 
+  // Exercise a genuinely sequential pair so the real engine must create and
+  // simulate an automatic native cross-fade, not merely a parallel-layer setup.
+  const sequentialPlan = compileScenario(parseScenario([
+    "Character: hero | Hero",
+    "Scene: Garden",
+    "Action: hero | walks in place | 2 | 0",
+    "Dialogue: hero | Hello there | 2 | 2"
+  ].join("\\n")), { fps: 24 });
+  assert.equal(sequentialPlan.hasOverlaps, false);
+  const sequentialPreviewPath = join(directory, "native-only-crossfade.gif");
+  const sequentialResult = await buildSequenceWithClient(client, projectPath, sequentialPlan, {
+    name: "Native_Crossfade_Integration",
+    previewPath: sequentialPreviewPath,
+    transitionDuration: 0.2
+  });
+  assert.equal(sequentialResult.status, "preview-rendered");
+  assert.equal(sequentialResult.transitionsCreated, 1, "OpenBone must receive one native transition between sequential clips");
+  assert.equal(sequentialResult.transitionDuration, 0.2);
+  assert.ok((await stat(sequentialPreviewPath)).size > 1000, "OpenBone must render the sequential native cross-fade state machine");
+  const stateMachinesAfterCrossfade = JSON.parse(await call(client, "get_document", { section: "stateMachines" }));
+  const crossfadeMachine = stateMachinesAfterCrossfade.find(machine => machine.name === "Native_Crossfade_Integration");
+  assert.ok(crossfadeMachine, "the native cross-fade state machine must persist in the OpenBone document");
+
   const sourceAfter = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkAfter = sourceAfter.find(animation => animation.name === "Walk");
   const talkAfter = sourceAfter.find(animation => animation.name === "Talk");
@@ -181,7 +204,8 @@ try {
     poseContinuity: result.poseContinuity,
     simulationLog: result.simulationLog,
     nativeWalkPreviewBytes: (await stat(nativeWalkPreviewPath)).size,
-    previewBytes: (await stat(scenarioPreviewPath)).size
+    previewBytes: (await stat(scenarioPreviewPath)).size,
+    nativeCrossfade: { transitionsCreated: sequentialResult.transitionsCreated, duration: sequentialResult.transitionDuration, previewBytes: (await stat(sequentialPreviewPath)).size }
   }));
 } finally {
   if (client) await client.close().catch(() => {});
