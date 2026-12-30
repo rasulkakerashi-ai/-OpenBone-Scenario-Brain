@@ -153,7 +153,7 @@ export async function createProceduralCharacter(client, options = {}) {
   const legLength = 43 * heightScale, shinLength = 39 * heightScale;
   // A profile rig is built as a narrow side silhouette, not a front rig with one eye hidden.
   const hipWidth = (viewMode === "profile" ? 8 : 25) * buildScale;
-  const torsoWidth = (viewMode === "profile" ? 27 : 53) * buildScale;
+  const torsoWidth = (viewMode === "profile" ? 22 : 53) * buildScale;
   const torsoHeight = 72 * heightScale;
   const headWidth = (viewMode === "profile" ? 43 : 59) * headScale;
   const headHeight = 69 * headScale;
@@ -161,8 +161,11 @@ export async function createProceduralCharacter(client, options = {}) {
   // Legs: independent thigh, shin and foot chains.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const depthOffset = viewMode === "profile" ? (side === "left" ? -3 : 3) : 0;
-    const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4 + depthOffset, legLength, -90);
+    // In profile view both legs occupy almost the same depth plane. A
+    // front-view +/-hipWidth spread makes the gait read as a frontal pose.
+    const hipX = viewMode === "profile" ? (side === "left" ? -1.5 : 1.5) : sign * hipWidth;
+    const depthOffset = viewMode === "profile" ? (side === "left" ? -1.5 : 1.5) : 0;
+    const thigh = await bone(`${side}-thigh`, root, hipX, -4 + depthOffset, legLength, -90);
     // OpenBone bones extend along their local +X axis. Place each child at
     // its parent's endpoint so the native two-bone IK chain is contiguous.
     const shin = await bone(`${side}-shin`, thigh, legLength, 0, shinLength, 0);
@@ -172,15 +175,15 @@ export async function createProceduralCharacter(client, options = {}) {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "left", softness: 2, stretch: false
     }, `adding ${side} leg inverse kinematics`);
-    await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: 19 * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
-    await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: 16 * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
-    await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: 15 * buildScale }, palette.shoes);
+    await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: (viewMode === "profile" ? 14 : 19) * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
+    await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: (viewMode === "profile" ? 12 : 16) * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
+    await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: (viewMode === "profile" ? 12 : 15) * buildScale }, palette.shoes);
   }
 
   // Arms are behind the torso; forearms and hands remain independently poseable.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const armX = viewMode === "profile" ? (side === "right" ? 13 : 7) * buildScale : sign * 23 * buildScale;
+    const armX = viewMode === "profile" ? (side === "right" ? 10.5 : 8.5) * buildScale : sign * 23 * buildScale;
     const upper = await bone(`${side}-upper-arm`, root, armX, 55 * heightScale, 31 * heightScale, -90 + (viewMode === "profile" ? 0 : sign * 10));
     const fore = await bone(`${side}-forearm`, upper, 31 * heightScale, 0, 28 * heightScale, sign * -3);
     const hand = await bone(`${side}-hand`, fore, 28 * heightScale, 0, 12 * heightScale, 90);
