@@ -244,7 +244,7 @@ test("rejects an unmapped dialogue before changing the project when the rig cann
     animations: [{ id: "idle", name: "idle", duration: 2 }],
     bones: [{ id: "root", name: "root" }]
   });
-  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /not ready for execution/i);
+  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /not ready for native OpenBone execution/i);
   assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
   assert.equal(client.calls.some(call => call.name === "create_animation"), false);
 });
