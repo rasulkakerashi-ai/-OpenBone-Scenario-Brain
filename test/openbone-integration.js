@@ -64,6 +64,7 @@ const directory = await mkdtemp(join(tmpdir(), "openbone-native-only-"));
 const projectPath = join(directory, "native-only-hero.obone");
 const characterPreviewPath = join(directory, "native-only-hero.png");
 const scenarioPreviewPath = join(directory, "native-only-walk-talk.gif");
+const nativeWalkPreviewPath = join(directory, "native-only-walk-clip.gif");
 const dialogueWavPath = join(directory, "native-only-dialogue.wav");
 let client;
 
@@ -125,6 +126,12 @@ try {
   assert.equal(result.dialogueAudioTracks[0]?.status, "applied");
   assert.equal(result.dialogueAudioTracks[0]?.lipSync, true);
   assert.ok((await stat(scenarioPreviewPath)).size > 1000, "OpenBone must render a real GIF from the native state machine");
+  const walkOccurrence = result.occurrenceClips.find(item => item.sourceAnimation === "Walk")?.occurrenceAnimation;
+  assert.ok(walkOccurrence, "the native Walk source must have a per-beat copy");
+  const nativeWalkPreview = await call(client, "render_gif", {
+    animation: walkOccurrence, duration: 2, fps: 24, scale: 0.5, showBones: false, out: nativeWalkPreviewPath
+  });
+  assert.ok((await stat(nativeWalkPreviewPath)).size > 1000, "OpenBone must render the native Walk occurrence clip directly");
 
   const sourceAfter = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkAfter = sourceAfter.find(animation => animation.name === "Walk");
@@ -136,6 +143,7 @@ try {
 
   if (process.env.GITHUB_WORKSPACE) {
     await copyFile(scenarioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.gif"));
+    await copyFile(nativeWalkPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-walk-preview.gif"));
     await copyFile(characterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
   }
 
@@ -152,6 +160,8 @@ try {
     dialogueLipSync: result.dialogueLipSync,
     dialogueAudioTracks: result.dialogueAudioTracks,
     poseContinuity: result.poseContinuity,
+    simulationLog: result.simulationLog,
+    nativeWalkPreviewBytes: (await stat(nativeWalkPreviewPath)).size,
     previewBytes: (await stat(scenarioPreviewPath)).size
   }));
 } finally {
