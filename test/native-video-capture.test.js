@@ -67,6 +67,19 @@ test("video capture requires OpenBone's connected-editor tracker", async t => {
   await assert.rejects(() => captureNativeVideoMotion(client, files), /animate_from_video/);
 });
 
+test("video capture refuses to overwrite an existing project copy or pose track", async t => {
+  const files = await fixture(t);
+  const client = fakeClient();
+  await writeFile(files.output, "keep existing output");
+  await assert.rejects(() => captureNativeVideoMotion(client, files), /Refusing to overwrite/);
+  assert.equal(await readFile(files.output, "utf8"), "keep existing output");
+  await rm(files.output);
+  await writeFile(files.track, "keep existing track");
+  await assert.rejects(() => captureNativeVideoMotion(client, files), /Refusing to overwrite/);
+  assert.equal(await readFile(files.track, "utf8"), "keep existing track");
+  assert.deepEqual(client.calls, []);
+});
+
 test("video capture removes its copy if native tracking fails", async t => {
   const files = await fixture(t);
   const client = fakeClient({ failTool: "animate_from_video" });
