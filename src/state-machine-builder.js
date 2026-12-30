@@ -134,7 +134,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "paste_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
+    "create_animation", "paste_keys", "add_state", "add_transition", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
     ...(concurrent ? ["add_layer"] : []),
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
@@ -392,7 +392,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
       }
 
-      let nextState;
       for (let index = entries.length - 1; index >= 0; index -= 1) {
         const entry = entries[index];
         await call(client, "add_state", {
@@ -403,11 +402,26 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           animation: entry.animation,
           loop: false,
           speed: entry.animationDuration / entry.duration,
-          entry: index === 0,
-          ...(nextState ? { onComplete: nextState } : {})
+          entry: index === 0
         });
         mutationCount += 1;
-        nextState = entry.name;
+      }
+      const transitionDuration = options.transitionDuration ?? 0.12;
+      if (!Number.isFinite(transitionDuration) || transitionDuration < 0 || transitionDuration > 1) {
+        throw new Error("Native transition duration must be between 0 and 1 second.");
+      }
+      for (let index = 0; index < entries.length - 1; index += 1) {
+        await call(client, "add_transition", {
+          stateMachine: machineName,
+          layer: layerRef,
+          from: entries[index].name,
+          to: entries[index + 1].name,
+          conditions: [],
+          exitTime: 1,
+          duration: transitionDuration,
+          curve: "easeInOut"
+        });
+        mutationCount += 1;
       }
       stateEntries.push(...entries);
       layerReports.push({
@@ -477,6 +491,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       stateMachine: machineName,
       layer: created.layer ?? layerName,
       statesCreated: stateEntries.length,
+      transitionsCreated: layerReports.reduce((sum, item) => sum + item.transitions, 0),
+      transitionDuration: options.transitionDuration ?? 0.12,
       beatsCreated: flatBeats.length,
       concurrent,
       characterLayers: layerReports,
