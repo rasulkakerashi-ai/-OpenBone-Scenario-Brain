@@ -32,7 +32,7 @@ test("auto-created story characters receive native retargeted clips from the sel
     });
     assert.equal(Object.keys(projects).length, 2);
     for (const id of ["hero", "friend"]) {
-      assert.match(projects[id], new RegExp(id + "-native-motion-[a-f0-9]{6}\\.obone$"));
+      assert.match(projects[id], new RegExp(id + "-native-motion-[a-f0-9]{6}\.obone$"));
       assert.equal(await readFile(projects[id], "utf8"), "retargeted native rig");
     }
     assert.equal(calls.filter(call => call.type === "create").length, 2);
@@ -86,8 +86,8 @@ test("uses distinct safe filenames for Persian character IDs", async () => {
       createCharacter: async (_client, options) => writeFile(options.output, "native rig")
     });
     assert.notEqual(projects["قهرمان"], projects["دوست"]);
-    assert.match(projects["قهرمان"], /character-1\\.obone$/);
-    assert.match(projects["دوست"], /character-2\\.obone$/);
+    assert.match(projects["قهرمان"], /character-1\.obone$/);
+    assert.match(projects["دوست"], /character-2\.obone$/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
