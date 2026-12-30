@@ -276,7 +276,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   }
   let mutationCount = 0;
   const generatedMotions = [];
-    const facialActing = [];
+  const facialActing = [];
   const generatedMapping = { ...(options.mapping ?? {}) };
   let characterRigs = null;
 
@@ -575,7 +575,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           duration: beat.duration,
           kind: "beat",
           beatId: beat.id,
-          ...(sparseOverlay ? { sparseAdditiveOverlay: true } : {})
         });
         cursor = beat.end;
 
