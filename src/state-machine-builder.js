@@ -2,14 +2,12 @@ import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
-import { buildProceduralMotion, inferMotionType } from "./procedural-motion.js";
 import { planNativeFacialActingForMatches } from "./facial-acting.js";
-import { importCharacterRigs, inferCharacterTravelDirection, inferCharacterTravelDistance, matchPlanByCharacter } from "./character-rigs.js";
+import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
 import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
 import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
 import { planNativeFootLockPass } from "./native-quality.js";
 import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
-import { planSparseAdditiveOverlay } from "./sparse-overlay.js";
 
 function parseJson(value, label) {
   try {
@@ -279,10 +277,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   let mutationCount = 0;
   const generatedMotions = [];
     const facialActing = [];
-  const generationFailures = [];
-  const sparseOverlayReports = [];
-  const sparseOverlayAnimationByBeat = new Map();
-  const generatedByType = new Map();
   const generatedMapping = { ...(options.mapping ?? {}) };
   let characterRigs = null;
 
@@ -304,136 +298,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       ? matchPlanByCharacter(plan, animations, characterRigs, generatedMapping)
       : matchPlanToAnimations(plan, animations, generatedMapping);
     let matching = rematch();
-    if (matching.unmatched.length) {
-      const flatBeats = plan.scenes.flatMap(scene => scene.beats);
-      for (const unmatched of matching.unmatched) {
-        const beat = flatBeats.find(item => item.id === unmatched.beatId);
-        if (!beat) continue;
-        const explicit = generatedMapping[beat.id] ?? generatedMapping[beat.content] ?? generatedMapping[beat.kind];
-        if (typeof explicit === "string") continue;
-
-        let motion;
-        try {
-          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
-          motion = buildProceduralMotion(beat, motionBones, plan.title, {
-            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelRootId: characterRigs?.[beat.characterId]?.rootId,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs, inferMotionType(beat)) : 1,
-            travelDistance: characterRigs && ["approach", "retreat"].includes(inferMotionType(beat))
-              ? inferCharacterTravelDistance(beat, plan, characterRigs, inferMotionType(beat))
-              : undefined
-          });
-        } catch (error) {
-          generationFailures.push(`${beat.id}: ${error.message}`);
-          motion = null;
-        }
-        const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}:${motion.travelDistance}` : "";
-        const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}${directionKey}`;
-        if (!motion) continue;
-        const reusedMotion = generatedByType.get(motionKey);
-        if (reusedMotion) {
-          generatedMapping[beat.id] = reusedMotion;
-          continue;
-        }
-
-        const existingNames = new Set(animations.map(animation => animation.name));
-        const baseMotionName = characterRigs
-          ? `${safeName(beat.characterId)}_${motion.name}`
-          : motion.name;
-        let motionName = baseMotionName;
-        let motionSuffix = 2;
-        while (existingNames.has(motionName)) motionName = `${baseMotionName}_${motionSuffix++}`;
-        motion.name = motionName;
-
-        const createdMotion = parseJson(await call(client, "create_animation", { name: motion.name, duration: motion.duration }), "create_animation");
-        mutationCount += 1;
-        if (characterRigs?.[beat.characterId] && createdMotion.id) {
-          characterRigs[beat.characterId].animationIds.push(createdMotion.id);
-        }
-        for (const item of motion.timelines) {
-          await call(client, "set_keys", {
-            animation: motion.name,
-            target: "bone",
-            id: item.boneId,
-            property: item.property,
-            keys: item.keys,
-            replace: true
-          });
-          mutationCount += 1;
-        }
-        generatedByType.set(motionKey, motion.name);
-        generatedMapping[beat.id] = motion.name;
-        generatedMotions.push({
-          characterId: beat.characterId,
-          type: motion.type,
-          travelDirection: motion.travelDirection ?? null,
-          // The motion planner already supplies the signed displacement. Do not
-          // infer it from the first x-track: walk cycles may list foot targets first.
-          travelDistance: ["approach", "retreat"].includes(motion.type)
-            ? Number((motion.travelDirection * motion.travelDistance).toFixed(4))
-            : null,
-          animation: motion.name,
-          duration: motion.duration,
-          boneTimelines: motion.timelines.length
-        });
-      }
-
-      if (generatedMotions.length) {
-        animations = parseJson(await call(client, "get_document", { section: "animations" }), "generated animations");
-        matching = rematch();
-      }
-    }
 
     if (!matching.readyForExecution) {
       const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
-      const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
-      throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
+      throw new Error(`Scenario is not ready for native OpenBone execution. ${details || matching.limitations.join(" ")} Add or capture a suitable native OpenBone animation, save a native pose/pose track, or explicitly map the beat to an existing clip. Scenario Brain will not synthesize bone keyframes.`);
     }
-    // For same-character action + dialogue overlaps, replace the full-body
-    // dialogue clip on the additive layer with a sparse upper-body overlay.
-    // OpenBone remains responsible for blending and state-machine playback.
-    if (concurrent) {
-      const flatBeatsForOverlays = plan.scenes.flatMap(scene => scene.beats);
-      const overlappingDialogue = flatBeatsForOverlays.filter(beat => beat.kind === "dialogue" &&
-        flatBeatsForOverlays.some(other => other.characterId === beat.characterId && other.kind === "action" &&
-          beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9));
-      for (const beat of overlappingDialogue) {
-        try {
-          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
-          const motion = buildProceduralMotion(beat, motionBones, plan.title, {
-            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelRootId: characterRigs?.[beat.characterId]?.rootId,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
-          });
-          const overlayPlan = planSparseAdditiveOverlay({ motion, bones: motionBones });
-          if (overlayPlan.status !== "planned") {
-            sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: overlayPlan.reason, skippedTracks: overlayPlan.skippedTracks });
-            continue;
-          }
-          const existingNames = new Set(animations.map(animation => animation.name));
-          const base = "dialogue_overlay_" + safeName(beat.id);
-          let animationName = base;
-          let index = 2;
-          while (existingNames.has(animationName)) animationName = base + "_" + index++;
-          parseJson(await call(client, "create_animation", { name: animationName, duration: overlayPlan.duration }), "create sparse dialogue overlay");
-          mutationCount += 1;
-          for (const track of overlayPlan.tracks) {
-            await call(client, "set_keys", {
-              animation: animationName, target: "bone", id: track.boneId,
-              property: track.property,
-              keys: track.keys.map(key => ({ time: key.time, value: track.setupValue + key.value, curve: key.curve })),
-              replace: true
-            });
-            mutationCount += 1;
-          }
-          sparseOverlayAnimationByBeat.set(beat.id, { animationName, duration: overlayPlan.duration });
-          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "applied", animation: animationName, blend: "add", tracks: overlayPlan.tracks.length, bones: overlayPlan.selectedBones });
-        } catch (error) {
-          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: error.message });
-        }
-      }
-    }
-
     const rootMotionRebase = await rebaseRootMotionOccurrences(
       client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
     );
@@ -697,13 +566,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
         const match = matchesByBeat.get(beat.id);
         if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
-        const sparseOverlay = sparseOverlayAnimationByBeat.get(beat.id);
         entries.push({
           name: concurrent
             ? `beat_${safeName(track.key ?? track.characterId)}_${String(index + 1).padStart(3, "0")}`
             : `beat_${String(index + 1).padStart(3, "0")}`,
-          animation: sparseOverlay?.animationName ?? match.animationName,
-          animationDuration: sparseOverlay?.duration ?? match.animationDuration,
+          animation: match.animationName,
+          animationDuration: match.animationDuration,
           duration: beat.duration,
           kind: "beat",
           beatId: beat.id,
@@ -711,27 +579,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         });
         cursor = beat.end;
 
-        // An additive animation holds its last keyed pose when it completes.
-        // Follow it with an empty native animation on the same additive layer
-        // so the layer contributes zero again before the next dialogue beat.
-        if (sparseOverlay) {
-          const neutralDuration = 0.12;
-          const neutralName = `neutral_${safeName(beat.id)}`;
-          const neutralAnimation = parseJson(await call(client, "create_animation", {
-            name: neutralName,
-            duration: neutralDuration
-          }), "create sparse overlay neutral animation");
-          mutationCount += 1;
-          entries.push({
-            name: `neutral_${safeName(beat.id)}`,
-            animation: neutralAnimation.name ?? neutralName,
-            animationDuration: neutralDuration,
-            duration: neutralDuration,
-            kind: "overlay-neutral",
-            beatId: beat.id
-          });
-          cursor += neutralDuration;
-        }
 
         const handoff = concurrent ? null : handoffByBeat.get(beat.id);
         if (handoff) {
@@ -848,7 +695,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
-      sparseAdditiveOverlays: sparseOverlayReports,
+      sparseAdditiveOverlays: [],
       facialActing,
       nativeQuality,
       footLockPlan: footLockTasks.map(task => ({ animation: task.arguments.animation, bones: task.arguments.bones })),
