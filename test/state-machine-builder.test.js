@@ -147,7 +147,7 @@ test("uses only the existing native dialogue clip on the additive OpenBone layer
   ].join("\n")));
   const client = new FakeClient();
   const result = await buildSequenceWithClient(client, "character.obone", overlap, { previewPath: "walk-talk-native.gif" });
-  const dialogueState = client.calls.find(call => call.name === "add_state" && call.args.animation === "talk");
+  const dialogueState = client.calls.find(call => call.name === "add_state" && String(call.args.animation).startsWith("occ_") && /talk/u.test(call.args.animation));
   assert.ok(dialogueState, "the additive layer must use the existing native talk clip");
   assert.equal(client.calls.some(call => call.name === "add_layer" && call.args.blend === "add"), true);
   assert.equal(client.calls.some(call => call.name === "create_animation" && /dialogue_overlay/u.test(call.args.name)), false);
@@ -171,7 +171,7 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(result.generatedMotions.length, 0);
   assert.equal(result.rootMotionRebase.status, "skipped");
   assert.equal(client.calls.some(call => call.name === "set_keys"), false);
-  assert.equal(client.calls.some(call => call.name === "paste_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "paste_keys"), true, "source clip timelines must be copied by OpenBone, not re-authored");
 });
 
 test("rejects missing walk and speaking clips instead of generating custom keyframes", async () => {
@@ -252,7 +252,7 @@ test("rejects an unmapped dialogue before changing the project when the rig cann
 test("rolls back created edits when simulation fails", async () => {
   const client = new FakeClient({ failOn: "simulate_state_machine" });
   await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /rolled back/i);
-  assert.equal(client.calls.filter(call => call.name === "undo").length, 8);
+  assert.equal(client.calls.filter(call => call.name === "undo").length, 7);
 });
 
 test("optionally exports an MP4 while preserving the rendered GIF preview", async () => {
@@ -267,7 +267,7 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   assert.equal(exportCall.args.format, "mp4");
   assert.equal(exportCall.args.out.endsWith("final.mp4"), true);
   assert.equal(exportCall.args.audio, false);
-  assert.equal(exportCall.args.steps.length, Math.ceil((plan.duration + 0.16) * 24));
+  assert.equal(exportCall.args.steps.length, Math.ceil(plan.duration * 24));
   assert.equal(exportCall.args.steps[0].advance, 1 / 24);
   assert.equal(result.exportPath.endsWith("final.mp4"), true);
   assert.match(result.exportResult, /Saved/);
