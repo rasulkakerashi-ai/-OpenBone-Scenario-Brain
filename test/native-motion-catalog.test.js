@@ -48,5 +48,5 @@ test("recognizes Walker native foot-follow parallax script and warns retargeting
     animations: [{name:"walk",duration:1,timelines:[
       {id:"f",property:"x",keys:[{time:0,value:-30},{time:.5,value:30}]}
     ]}],
-    stateMachines: [{name:"character",states:[{name:"idle"},{name:"locomotion"}]}],
+    stateMachines: [{name:"character",layers:[{states:[{name:"idle"},{name:"locomotion"}]}]}],
     scripts: [{name:"scroll",code:
