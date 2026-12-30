@@ -1,5 +1,9 @@
 # OpenBone Scenario Brain
 
+> **Development rule — work in verified batches:** Group related work into larger cycles, parallelize independent tasks safely, run chained tests, fix issues before reporting, and never claim an unrun test succeeded. Scenario Brain is the planner/orchestrator; native OpenBone tools remain the animation engine. **Until animation quality is accepted, keep animation/render/export on OpenBone's native path; consider FFmpeg only after that quality milestone.**
+
+**Always follow the [Development Playbook](docs/DEVELOPMENT_PLAYBOOK.md)** before starting a development batch. It defines the batch workflow, safe parallelism, OpenBone-first boundaries, FFmpeg timing, evidence-based acceptance, and reporting rules.
+
 ## Browser Studio (local web interface)
 
 Start the browser workspace on the same computer that has Scenario Brain, OpenBone MCP and (optionally) Ollama installed:
