@@ -196,7 +196,7 @@ export async function createProceduralCharacter(client, options = {}) {
     ? { points: [-torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.62, -3, -torsoWidth * 0.62, -3] }
     : { x: 0, y: 34 * heightScale, width: outfitStyle === "formal" ? torsoWidth * 0.92 : torsoWidth, height: torsoHeight, radius: outfitStyle === "work" ? 5 : 13 };
   await part("shirt-body", torso, torsoShape, torsoGeometry, palette.shirt);
-  if (viewMode !== "profile") await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
+  await part("shirt-badge", torso, "ellipse", { x: viewMode === "profile" ? 9 : 0, y: 46, width: viewMode === "profile" ? 5 : 15, height: 15 }, palette.accent, palette.outline, 2);
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
   if (viewMode !== "profile") {
     await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
@@ -267,6 +267,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }
   if (viewMode === "profile") {
     await part("right-ear", head, "ellipse", { x: -17, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+    await part("left-eyebrow", head, "rect", { x: 13, y: 29, width: 1, height: 3, radius: 1 }, palette.hair, palette.hair, 0);
     await part("right-eyebrow", head, "rect", { x: 13, y: 29, width: 10, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
     await part("right-eye-glint", head, "ellipse", { x: 18, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
   } else {
