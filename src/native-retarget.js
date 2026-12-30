@@ -7,9 +7,9 @@ function parseToolJson(result, label) {
   const text = toolText(result);
   try { return JSON.parse(text); }
   catch {
-    if (/^no issues found\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
-    if (/^validation (passed|successful)\\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
-    const saved = text.trim().match(/^Saved\\s+(.+?)\\s+\\(([\\d.]+)\\s*(B|KB|MB)\\)(?:\\s+.*)?$/iu);
+    if (/^no issues found\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    if (/^validation (passed|successful)\.?$/iu.test(text.trim())) return { issues: [], message: text.trim() };
+    const saved = text.trim().match(/^Saved\s+(.+?)\s+\(([\d.]+)\s*(B|KB|MB)\)(?:\s+.*)?$/iu);
     if (saved) return { path: saved[1], size: Number(saved[2]), unit: saved[3], message: text.trim() };
     throw new Error(`OpenBone returned an unreadable response while ${label}: ${text.slice(0, 240)}`);
   }
@@ -37,12 +37,12 @@ export async function retargetNativeAnimations(client, options = {}) {
   const input = resolve(String(options.project));
   const source = resolve(String(options.source));
   if (input === source) throw new Error("The target and source motion projects must be different files.");
-  const output = resolve(options.output ?? input.replace(/\\.obone$/iu, "-retargeted.obone"));
+  const output = resolve(options.output ?? input.replace(/\.obone$/iu, "-retargeted.obone"));
   if (input === output || source === output) throw new Error("Retarget output must be separate from both source projects.");
   const onConflict = options.onConflict ?? "rename";
   if (!["rename", "replace", "skip"].includes(onConflict)) throw new Error("Conflict handling must be rename, replace or skip.");
   const animations = parseAnimationList(options.animations);
-  if (options.mapping !== undefined && (!options.mapping || typeof options.mapping !== "object" || Array.isArray(options.mapping))) {
+  if (options.mapping !== undefined && (!options.mapping || typeof options.mapping !== "object" || Array.isArray(options.mapping) || Object.entries(options.mapping).some(([bone, sourceBone]) => !bone.trim() || !(sourceBone === null || (typeof sourceBone === "string" && sourceBone.trim()))))) {
     throw new Error("Bone mapping must be a JSON object.");
   }
   if (options.scale !== undefined && (!Number.isFinite(Number(options.scale)) || Number(options.scale) <= 0)) {
@@ -58,7 +58,7 @@ export async function retargetNativeAnimations(client, options = {}) {
   if (missing.length) throw new Error("Source animation clip(s) not found: " + missing.join(", "));
   if (!selected.length) throw new Error("No native animation clips were selected.");
 
-  const defaultPreview = output.replace(/\\.obone$/iu, "") + "-retarget-preview.gif";
+  const defaultPreview = output.replace(/\.obone$/iu, "") + "-retarget-preview.gif";
   const preview = resolve(options.preview ?? defaultPreview);
   if ([input, source, output].includes(preview)) throw new Error("Retarget preview must use a separate path.");
   await mkdir(dirname(output), { recursive: true });
