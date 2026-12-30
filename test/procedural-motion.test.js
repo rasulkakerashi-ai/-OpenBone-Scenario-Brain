@@ -222,7 +222,7 @@ test("builds approach and retreat travel with a walk cycle and opposite root mot
   assert.equal(inferMotionType(retreatBeat), "retreat");
   const retreat = buildProceduralMotion(retreatBeat, bones, "Meeting", { travelDirection: -1 });
   assert.equal(retreat.type, "retreat");
-  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 105);
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -105);
 });
 
 test("recognizes Persian approach and retreat phrasing", () => {
@@ -261,7 +261,7 @@ test("approach and retreat travel toward or away from the staged partner directi
   assert.equal(approachLeft.travelDirection, -1);
   assert.equal(approachX.keys.at(-1).value, -105);
   assert.equal(retreatFromLeft.travelDirection, -1);
-  assert.equal(retreatX.keys.at(-1).value, 105);
+  assert.equal(retreatX.keys.at(-1).value, -105);
 });
 
 test("builds a native head-shake timeline for disagreement reactions", () => {
@@ -402,5 +402,25 @@ test("uses a stage-gap travel distance for approach and retreat without changing
   const stop = buildProceduralMotion(beat, bones, "Meeting", { travelDirection: 1, travelDistance: 0 });
   assert.equal(stop.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 0);
   const retreat = buildProceduralMotion({ kind: "action", content: "backs away" }, bones, "Meeting", { travelDirection: -1, travelDistance: 72 });
-  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, 72);
+  assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -72);
+});
+
+test("translates the imported character root instead of only its pelvis", () => {
+  const rig = [
+    { id: "character-root", name: "root", x: 240, y: 0 },
+    { id: "pelvis", name: "hip", x: 0, y: 120 },
+    ...bones.filter(bone => bone.id !== "hip")
+  ];
+  const motion = buildProceduralMotion(
+    { kind: "action", content: "approaches the companion" },
+    rig,
+    "Root Translation",
+    { travelDirection: -1, travelDistance: 64 }
+  );
+  const rootX = motion.timelines.find(track => track.boneId === "character-root" && track.property === "x");
+  assert.ok(rootX, "the imported character root must receive the travel timeline");
+  assert.equal(rootX.keys[0].value, 240);
+  assert.equal(rootX.keys.at(-1).value, 176);
+  assert.equal(motion.timelines.some(track => track.boneId === "pelvis" && track.property === "x"), false,
+    "the pelvis must not be used for whole-character stage translation when a root exists");
 });
