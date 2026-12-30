@@ -4,6 +4,12 @@
 
 **Always follow the [Development Playbook](docs/DEVELOPMENT_PLAYBOOK.md)** before starting a development batch. It defines the batch workflow, safe parallelism, OpenBone-first boundaries, FFmpeg timing, evidence-based acceptance, and reporting rules.
 
+## Native motion donor inspection
+
+The Scenario tab can inspect an uploaded donor `.obone` before retargeting. The read-only catalog reports each authored clip's duration, timeline/key counts, foot-target swing, root/hip displacement and background/ground-layer scrolling. It distinguishes character-root travel from scene-scroll travel and from an in-place cycle, so a walk clip is not mistakenly presented as a complete forward-travel solution after retargeting. This inspection reads project JSON only; it does not generate, rewrite or render animation. OpenBone remains responsible for retargeting, editing, simulation and rendering.
+
+The official OpenBone Walker example is a useful reference: its walk is a one-second native cycle with alternating foot-target motion, while forward travel is expressed through scrolling environment layers. Retargeting only the character clip therefore cannot, by itself, move the scenery. Browser Studio now surfaces that distinction before automatic character motion transfer.
+
 ## Browser Studio (local web interface)
 
 Start the browser workspace on the same computer that has Scenario Brain, OpenBone MCP and (optionally) Ollama installed:
