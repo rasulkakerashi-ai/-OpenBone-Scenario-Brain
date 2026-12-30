@@ -133,7 +133,7 @@ async function handleApi(req,res,url) {
       const info=existsSync(path)?await stat(path):null;
       files.push({path:workspaceFile(path),name:basename(path),size:info?.size??0});
     }
-    return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),walkPreview:workspaceFile(report.walkPreview),files,report,log:result.stdout});
+    return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),files,report,log:result.stdout});
   }
   if(req.method==="POST" && url.pathname==="/api/plan") {
     const scenario=await saveScenario(input.scenario);
