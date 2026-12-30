@@ -32,11 +32,13 @@ test("creates a native OpenBone character structure without authoring animation 
   assert.equal(calls.filter(call => call.name === "add_skin").length, 6);
   assert.equal(calls.filter(call => call.name === "add_skin_set").length, 8);
   assert.ok(calls.some(call => call.name === "get_stats"));
-  assert.equal(calls.some(call => call.name === "create_animation"), false, "Scenario Brain must not author sample animation clips");
+  assert.equal(calls.filter(call => call.name === "create_animation").length, 1, "only one temporary empty native still-preview clip may be created");
+  assert.equal(calls.some(call => call.name === "delete_animation" && call.args.animation === "__scenario_still_preview"), true, "the temporary still-preview clip must be removed before saving");
   assert.equal(calls.some(call => call.name === "set_keys"), false, "Scenario Brain must not synthesize sample motion keys");
   assert.equal(calls.some(call => call.name === "lock_feet"), false);
   assert.equal(calls.some(call => call.name === "find_loop"), false);
   assert.equal(calls.some(call => call.name === "export_file" && call.args.format === "gif"), false);
+  assert.equal(calls.some(call => call.name === "save_project"), true);
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.name === "face"));
   assert.ok(calls.some(call => call.name === "add_shape" && call.args.skin === "Happy" && call.args.name === "mouth_rest"));
   assert.ok(calls.some(call => call.name === "add_skin_set" && call.args.name === "Adventure-Happy"));
