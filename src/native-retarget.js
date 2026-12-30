@@ -95,9 +95,16 @@ export async function retargetNativeAnimations(client, options = {}) {
     let previewResult;
     let previewError;
     try {
-      previewResult = await invoke(client, "export_file", {
-        format: "gif", out: preview, animation: previewAnimation, fps: 24, transparent: false
-      }, "rendering a native retarget preview");
+      const rendered = await client.callTool({
+        name: "render_gif",
+        arguments: { animation: previewAnimation, out: preview, fps: 24, scale: 1.5, showBones: false }
+      });
+      if (rendered?.isError) throw new Error(toolText(rendered));
+      const previewBytes = await readFile(preview);
+      if (previewBytes.subarray(0, 3).toString("ascii") !== "GIF") {
+        throw new Error("OpenBone render_gif did not create a valid GIF file.");
+      }
+      previewResult = { path: preview, size: previewBytes.length, message: toolText(rendered) };
     } catch (error) {
       previewError = error.message;
     }
