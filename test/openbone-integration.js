@@ -743,7 +743,7 @@ try {
           .filter(match => travelBeatIds.has(match.beatId))
           .map(match => ({ beatId: match.beatId, animationName: match.animationName, characterId: match.characterId })),
         rigs: Object.fromEntries(Object.entries(distanceResult.characterRigs).map(([id, rig]) => [id, {
-          rootId: rig.rootId, boneNames: distanceResult.characterRigs[id].bones
+          rootId: rig.rootId, boneNames: distanceResult.characterRigs[id].bones, rigBoneDetails: distanceResult.matching.characterRigs?.[id]?.bones?.map(bone => ({ id: bone.id, name: bone.name }))
         }])),
         footLocks: distanceResult.nativeQuality.filter(item => item.tool === "lock_feet")
       })
