@@ -44,10 +44,6 @@ function createSpokenDialogueWav(path) {
 async function addNativeFixtureClips(client, character) {
   await call(client, "create_animation", { name: "Walk", duration: 2 });
   await call(client, "set_keys", {
-    animation: "Walk", target: "bone", id: character.boneIds.root, property: "x", replace: true,
-    keys: [{ time: 0, value: 0 }, { time: 1, value: 18 }, { time: 2, value: 36 }]
-  });
-  await call(client, "set_keys", {
     animation: "Walk", target: "bone", id: character.boneIds["left-thigh"], property: "rotation", replace: true,
     keys: [{ time: 0, value: -8 }, { time: 1, value: 12 }, { time: 2, value: -8 }]
   });
@@ -97,7 +93,7 @@ try {
   const plan = compileScenario(parseScenario([
     "Character: hero | Hero",
     "Scene: Garden",
-    "Action: hero | walks to the gate | 2 | 0",
+    "Action: hero | walks in place | 2 | 0",
     "Dialogue: hero | Hello there | 2 | 1"
   ].join("\n")), { fps: 24 });
   assert.equal(plan.hasOverlaps, true);
