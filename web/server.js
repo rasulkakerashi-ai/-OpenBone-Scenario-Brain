@@ -234,7 +234,7 @@ async function handleApi(req,res,url) {
     const reportPath=join(OUTPUTS,"preparation-"+Date.now()+".json");
     if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
-    if(input.autoCharacters)args.push("--auto-characters");
+    if(input.autoCharacters)args.push("--auto-characters","--character-dir",join(OUTPUTS,"characters"));
     if((mode==="build"||mode==="render-segments") && input.motionDonor) {
       if(!input.autoCharacters)throw new Error("برای انتقال خودکار حرکت، ساخت خودکار کاراکترها را فعال کن.");
       const donor=await ensureWorkspaceFile(safeWorkspacePath(input.motionDonor));
