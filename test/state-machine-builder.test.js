@@ -16,8 +16,8 @@ class FakeClient {
     this.calls = [];
     this.failOn = failOn;
     this.animations = animations ?? [
-      { id: "walk-id", name: "walk", duration: 1 },
-      { id: "talk-id", name: "talk", duration: 1 }
+      { id: "walk-id", name: "walk", duration: 1, timelines: [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 0 }, { time: 1, value: 5 }] }] },
+      { id: "talk-id", name: "talk", duration: 1, timelines: [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 5 }, { time: 1, value: 0 }] }] }
     ];
     this.bones = bones ?? [];
   }
@@ -116,8 +116,8 @@ test("layers a dialogue beat additively over the same character's action without
   assert.match(addedLayer.args.name, /dialogue_add/);
   const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
   assert.equal(states.length, 3, "base action plus dialogue hold and dialogue animation should be scheduled");
-  assert.ok(states.some(state => state.animation === "walk"));
-  assert.ok(states.some(state => state.animation === "talk"));
+  assert.ok(states.some(state => String(state.animation).startsWith("occ_") && /walk/u.test(state.animation)));
+  assert.ok(states.some(state => String(state.animation).startsWith("occ_") && /talk/u.test(state.animation)));
   assert.equal(result.status, "preview-rendered");
   assert.equal(result.concurrent, true);
   assert.equal(client.calls.some(call => call.name === "import_data"), false, "single-character overlap must reuse its existing rig");
