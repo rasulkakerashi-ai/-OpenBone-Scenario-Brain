@@ -68,7 +68,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
           typeof name === "string" && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]?\d+)?$/iu.test(name))
       : [];
     const allowedIds = rig ? [rig.rootId, ...rig.bones.map(bone => bone.id)] : null;
-    rootByCharacter[character.id] = findRootMotionBone(bones, preferred, allowedIds);
+    const importedRoot = rig ? bones.find(bone => bone.id === rig.rootId) : null;
+    rootByCharacter[character.id] = importedRoot ?? findRootMotionBone(bones, preferred, allowedIds);
   }
   const rootBoneCandidates = Object.fromEntries(plan.characters.map(character => {
     const rig = characterRigs?.[character.id];
