@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Use OpenBone's own rigging, motion-tracking, pose, animation, inspection and rendering tools before writing custom animation logic. Scenario Brain is responsible for story interpretation, character roles, timing and safe orchestration only.
+Use OpenBone's own rigging, motion-tracking, pose, animation, inspection and rendering tools. Do not write custom rigging, motion-generation, keyframe, IK, facial-acting or rendering logic in Scenario Brain. Scenario Brain is responsible for story interpretation, character roles, timing, native-tool selection and safe orchestration only.
 
 ## Important limitation: a front-view drawing is not a profile drawing
 
