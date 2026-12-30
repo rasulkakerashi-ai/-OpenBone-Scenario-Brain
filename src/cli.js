@@ -355,6 +355,9 @@ async function main(argv) {
     if (!input) throw new Error("Usage: node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone");
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
+    if (process.env.OPENBONE_QUALITY_ACCEPTED !== "true") {
+      throw new Error("Long-form MP4 joining is disabled until animation quality is explicitly accepted. Review native OpenBone GIF previews first.");
+    }
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
     const characterProjects = await ensureScenarioCharacterRigs(plan, options);
@@ -392,6 +395,10 @@ async function main(argv) {
     if (!input) throw new Error(`Usage: node src/cli.js ${mode} <scenario.txt> --project <project.obone>`);
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error(`${mode} requires --project <project.obone>.`);
+    if (mode === "build" && ["mp4", "webm"].includes(options.exportFormat) &&
+        process.env.OPENBONE_QUALITY_ACCEPTED !== "true") {
+      throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Review native OpenBone GIF previews first.");
+    }
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
 
