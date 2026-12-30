@@ -457,6 +457,8 @@ try {
   });
   assert.equal(result.status, "preview-rendered");
   const appliedFootLocks = (result.nativeQuality ?? []).filter(item => item.tool === "lock_feet" && item.status === "applied").length;
+  assert.ok(appliedFootLocks >= 1,
+    "the real OpenBone integration rig must exercise the native lock_feet cleanup on a locomotion occurrence");
   if (canExportMp4) {
     assert.ok(result.exportResult, result.exportError ?? "OpenBone MP4 export should succeed when FFmpeg is available");
     const video = await stat(videoPath);
