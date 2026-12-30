@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
-import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
+import { measureAdjacentPoseContinuity, normalizePoseSnapshot } from "./pose-continuity.js";
 import { planNativeFootLockPass } from "./native-quality.js";
 import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
 
@@ -203,12 +203,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
-    const boneIdsByCharacter = characterRigs
-      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, Object.fromEntries([
-          [rig.rootName, rig.rootId],
-          ...rig.bones.map(bone => [bone.name, bone.id])
-        ])]))
-      : {};
     const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter, boneIdsByCharacter });
 
     if (plan.duration <= 0 || plan.duration > 20) {
