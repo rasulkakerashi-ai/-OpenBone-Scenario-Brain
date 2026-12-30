@@ -769,13 +769,15 @@ try {
         startWorldX: startRoot.worldX, endWorldX: endRoot.worldX, actualDelta
       });
       measuredTravel.push({ characterId: motion.characterId, type: motion.type, planned: motion.travelDistance, actual: actualDelta });
-      assert.equal(Math.sign(actualDelta), motion.travelDirection,
-        "the evaluated OpenBone root must move in the planned world-space direction");
-      assert.ok(Math.abs(actualDelta) > 1 && Math.abs(actualDelta) <= 105,
-        "the evaluated OpenBone root must travel a real, bounded distance");
     }
     console.log("DISTANCE_AWARE_NATIVE_POSE_CHECKS " + JSON.stringify(measuredTravel));
     console.log("DISTANCE_AWARE_ROOT_TRACK_DIAGNOSTICS " + JSON.stringify(rootTrackDiagnostics));
+    for (const measurement of measuredTravel) {
+      assert.equal(Math.sign(measurement.actual), Math.sign(measurement.planned),
+        "the evaluated OpenBone root must move in the planned world-space direction");
+      assert.ok(Math.abs(measurement.actual) > 1 && Math.abs(measurement.actual) <= 105,
+        "the evaluated OpenBone root must travel a real, bounded distance");
+    }
     assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
     if (canExportMp4) {
       assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
