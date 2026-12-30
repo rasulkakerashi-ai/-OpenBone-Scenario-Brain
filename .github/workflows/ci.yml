@@ -71,7 +71,7 @@ jobs:
       - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
       - name: Commit the live OpenBone tool catalog to the project
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.actor != 'github-actions[bot]'
         run: |
           BRANCH="${{ github.head_ref || github.ref_name }}"
           mkdir -p "$RUNNER_TEMP/openbone-catalog"
