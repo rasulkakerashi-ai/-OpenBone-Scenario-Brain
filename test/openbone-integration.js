@@ -734,7 +734,20 @@ try {
       distanceResult.matching.matches.some(match => travelBeatIds.has(match.beatId) && match.animationName === item.animation)
     );
     assert.equal(travelFootLocks.length, 3,
-      "OpenBone native foot locking must be applied to all three approach/retreat occurrence clips");
+      "OpenBone native foot locking must be applied to all three approach/retreat occurrence clips; " +
+      JSON.stringify({
+        travelBeats: distancePlan.scenes.flatMap(scene => scene.beats)
+          .filter(beat => ["approach", "retreat"].includes(beat.content.toLowerCase().includes("retreat") ? "retreat" : beat.content.toLowerCase().includes("approach") ? "approach" : ""))
+          .map(beat => ({ id: beat.id, characterId: beat.characterId, content: beat.content })),
+        matches: distanceResult.matching.matches
+          .filter(match => travelBeatIds.has(match.beatId))
+          .map(match => ({ beatId: match.beatId, animationName: match.animationName, characterId: match.characterId })),
+        rigs: Object.fromEntries(Object.entries(distanceResult.characterRigs).map(([id, rig]) => [id, {
+          rootId: rig.rootId, boneNames: distanceResult.characterRigs[id].bones
+        }])),
+        footLocks: distanceResult.nativeQuality.filter(item => item.tool === "lock_feet")
+      })
+    );
     assert.ok(travelMotions.every(item => Number.isFinite(item.travelDistance) &&
       Math.abs(item.travelDistance) > 0 && Math.abs(item.travelDistance) <= 105),
       "native generated root translations must be finite, non-zero and bounded");
