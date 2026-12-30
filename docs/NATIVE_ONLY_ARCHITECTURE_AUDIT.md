@@ -52,7 +52,7 @@ The pinned live catalog includes native operations such as:
 
 ## Native tool wrappers retained
 
-- `src/character-creator.js` builds a simple editable sample character by calling OpenBone's own `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, skin, validation and export tools. Its previous scripted Blink/Idle/Walk/Run/Talk/Wave/Jump/Point keyframe library has been removed. The sample creator now outputs character structure and PNG previews only.
+- `src/character-creator.js` builds a simple editable sample character by calling OpenBone's own `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, skin, validation and export tools. Its previous scripted Blink/Idle/Walk/Run/Talk/Wave/Jump/Point keyframe library has been removed. For PNG still export it creates and then deletes one empty native preview clip; the saved project contains character structure and PNG previews only.
 - `autoRigCharacter` delegates rigging to OpenBone's native `auto_rig` tool (dry-run first).
 - `src/character-mesh.js` delegates mesh tracing and weights to native `trace_mesh`, `auto_weights`, `smooth_weights`, and `prune_weights` tools.
 - `src/character-image.js` delegates image preparation to native `process_image`.
