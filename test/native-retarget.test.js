@@ -28,7 +28,7 @@ test("retargets selected native clips into a safe copy and renders a native prev
         return { content: [{ type: "text", text: JSON.stringify({ mapping: { root: "root" }, scale: 1.1, imported: targetAnimations.length }) }] };
       }
       if (name === "validate") return { content: [{ type: "text", text: "No issues found." }] };
-      if (name === "export_file") return { content: [{ type: "text", text: JSON.stringify({ path: args.out, size: 2048 }) }] };
+      if (name === "render_gif") { await writeFile(args.out, Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64")); return { content: [{ type: "text", text: "Rendered GIF to " + args.out }] }; }
       return { content: [{ type: "text", text: "{}" }] };
     }
   };
@@ -50,7 +50,8 @@ test("retargets selected native clips into a safe copy and renders a native prev
     assert.equal(call.args.document.name, undefined);
     assert.ok(calls.some(item => item.name === "open_project" && item.args.path === output));
     assert.ok(calls.some(item => item.name === "save_project" && item.args.path === output));
-    assert.ok(calls.some(item => item.name === "export_file" && item.args.format === "gif" && item.args.animation === "Walk"));
+    assert.ok(calls.some(item => item.name === "render_gif" && item.args.animation === "Walk" && item.args.scale === 1.5));
+    assert.equal((await readFile(preview)).subarray(0, 3).toString("ascii"), "GIF");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
