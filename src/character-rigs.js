@@ -162,6 +162,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
         characterId: character.id,
         sourceSlots: (source.skeleton.slots ?? []).filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
         sourceSkinKeys: Object.keys(defaultSkin?.attachments ?? {}),
+        sourceMouthAttachments: defaultSkin?.attachments?.[(source.skeleton.slots ?? []).find(slot => /mouth/iu.test(String(slot.name ?? "")) )?.id] ?? null,
+        mappedMouthCandidates: stageSlots.filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone, isAdded: !beforeSlotIds.has(slot.id) })),
         afterSlotCount: stageSlots.length,
         beforeSlotCount: beforeSlotIds.size,
         afterMouthSlots: stageSlots.filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
