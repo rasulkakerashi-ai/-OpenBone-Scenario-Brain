@@ -84,3 +84,17 @@ test("parses native retarget source, selected clips, mapping, conflict mode and 
   assert.equal(options.output, "hero-retargeted.obone");
   assert.equal(options.previewPath, "hero-retargeted.gif");
 });
+
+test("parses native motion donor and generated-character view settings", () => {
+  const options = parseOptions([
+    "build", "story.txt", "--auto-characters",
+    "--motion-donor", "imports/walker.obone",
+    "--motion-animations", "idle,walk", "--motion-animations", "jump",
+    "--character-view-mode", "profile"
+  ], 2);
+  assert.equal(options.autoCharacters, true);
+  assert.equal(options.motionDonor, "imports/walker.obone");
+  assert.deepEqual(options.motionAnimations, ["idle", "walk", "jump"]);
+  assert.equal(options.characterViewMode, "profile");
+  assert.throws(() => parseOptions(["--character-view-mode", "back"], 0), /front or profile/);
+});
