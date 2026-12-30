@@ -209,7 +209,7 @@ async function handleApi(req,res,url) {
             throw new Error("هر کاراکتر باید شناسه و مسیر فایل معتبر داشته باشد.");
           }
           const character=await ensureWorkspaceFile(safeWorkspacePath(rawPath.trim()));
-          args.push("--character",safeId(characterId)+"="+character);
+          args.push("--character",characterId+"="+character);
         }
       } else if(input.character) {
         // Backward compatibility for clients using the original single-rig field.
