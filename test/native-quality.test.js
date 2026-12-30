@@ -28,7 +28,7 @@ test("plans native OpenBone foot locking only for locomotion occurrence clips wi
   assert.equal(tasks.length, 1);
   assert.deepEqual(tasks[0], {
     tool: "lock_feet",
-    arguments: { animation: "occ_walk_1", bones: ["foot-left", "ankle-right"], fps: 24 }
+    arguments: { animation: "occ_walk_1", bones: ["foot-left", "ankle-right"], fps: 24, threshold: 1, height: 1 }
   });
 });
 
