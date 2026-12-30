@@ -1,26 +1,43 @@
-# Preparing user-supplied GIF locomotion references for native OpenBone tracking
+# Using the supplied GIFs as motion references
 
-## Purpose
+## What the archive contains
 
-Some reference material arrives as animated GIF rather than MP4/WebM/MOV. The pinned OpenBone MCP 0.6.2 `animate_from_video` tool accepts MP4, WebM and MOV, not GIF. A lossless-in-time-format conversion (preserving the GIF frames and timing, without inventing motion frames) can make a GIF a candidate input for the native tracker.
+The user's Library archive contains animated visual references, not source animation projects or live-action motion-capture footage. Inspection of the converted preview frames confirms that the two full-body walk samples are illustrated/cartoon characters, and the feet sample is an illustrated lower-leg rig/animation. They are useful for visual gait analysis, but they are not ordinary camera footage.
 
-## Prepared candidates from the user Library archive
+## Prepared reference derivatives
 
-- `walk-casual-man.mp4`: converted from the 121-frame casual-clothed walking GIF; 3.63 seconds at 30 fps.
-- `walk-business-man.mp4`: converted from the 78-frame business-clothed walking GIF; 2.33 seconds at 30 fps.
-- `walk-feet-closeup.mp4`: converted from the 106-frame close-up leg/foot GIF; 3.17 seconds at 30 fps.
+The supplied pack contains three H.264 MP4 derivatives:
 
-The conversion changes the container/codec only. It does not create, interpolate, synthesize or edit animation frames.
+| File | Source GIF frames | MP4 frames | Duration | Frame rate | Dimensions |
+|---|---:|---:|---:|---:|---:|
+| walk-casual-man.mp4 | 121 | 109 | 3.633 s | 30 fps | 224×224 |
+| walk-business-man.mp4 | 78 | 70 | 2.333 s | 30 fps | 256×256 |
+| walk-feet-closeup.mp4 | 106 | 95 | 3.167 s | 30 fps | 192×192 |
 
-## Native tracking procedure
+These are H.264/yuv420p derivatives suitable as ordinary MP4 files, but they are not lossless copies: the conversion uses video encoding and 30 fps timing. Keep the original GIFs as the authoritative visual references. Do not treat the MP4 derivatives as frame-perfect source data.
 
-1. Open the intended side-profile OpenBone rig in the connected editor and confirm the MCP bridge is connected.
-2. Try one full-body candidate first. The close-up feet-only clip is a secondary reference and is not expected to provide a complete body track.
-3. Run the existing `character capture` CLI path, which calls native `animate_from_video` and saves a reusable `.pose.json` track.
-4. If capture succeeds, apply that saved track to a clean copy of the target rig through native `animate_from_pose_track`.
-5. Inspect representative contact/swing poses, run native `lock_feet` only on the occurrence clip, then render and review a short native GIF.
+## Important native-tracker limitation
 
-Example (replace project path and side mapping with the actual rig):
+OpenBone MCP 0.6.2 exposes native `animate_from_video`, which accepts MP4/WebM/MOV and runs a body tracker in the connected editor/browser. Format compatibility alone does not establish that the tracker can recognize an illustrated/cartoon character. MediaPipe-style human pose tracking is generally intended for a visible person; these illustrated references may fail or produce unreliable joints.
+
+Therefore:
+- Do not claim that these GIFs have been motion-captured.
+- Do not run or accept a capture merely because the MP4 opens.
+- A capture experiment is justified only if the connected editor is available and the tracker can visibly identify the character's torso, limbs and ankles across several frames.
+- Reject partial, unstable or anatomically incorrect tracks. Do not repair them with custom keys or a custom tracker.
+- The close-up feet reference is not a full-body capture candidate.
+
+## Native-only route forward
+
+1. Use the GIFs to define a visual gait checklist: alternating support/swing legs, clear planted-foot intervals, body-weight shift, arm counter-swing, and repeatable cycle timing.
+2. Inspect the target OpenBone rig and its existing native animation library for a matching walk clip or saved pose track.
+3. If an actual source OpenBone project/clip is available, use native OpenBone retargeting. The native `retarget_animations` tool accepts another OpenBone document and animation names; it does not convert GIFs into editable animation data.
+4. Use native `paste_keys`, `lock_feet`, `add_transition` and `render_gif` only after a real native source clip/pose track has been identified.
+5. Compare the rendered result against the supplied GIFs. Keep the quality gate closed until the foot contacts, weight shifts and cycle continuity are visibly acceptable.
+
+## Example capture command (conditional, not yet run)
+
+Only if an editor-side test proves that the body tracker recognizes the illustrated subject, the existing CLI can invoke it:
 
 ```bash
 node src/cli.js character capture \
@@ -31,10 +48,8 @@ node src/cli.js character capture \
   --start 0 --end 3 --front-side right
 ```
 
-## Acceptance and limitations
+This command has not been run on the supplied references. The current environment does not expose a connected OpenBone editor/MCP session, so no capture result is claimed.
 
-- GIF-to-MP4 conversion only makes the source format compatible with the documented native video input. It does not guarantee that MediaPipe/browser tracking can recognize the subject.
-- The capture stage requires the connected OpenBone editor/browser tracker; it is not a headless CI operation.
-- These files remain animated-GIF references, not live-action human footage. A successful track must be visually inspected and must not be described as motion-capture quality without evidence.
-- The user's original GIFs and original character project remain unchanged. No custom tracker, procedural animation, or hand-authored keyframes are permitted.
-- If the native tracker cannot reliably detect the subject, reject the take and retain the GIFs as visual references only.
+## Architecture boundary
+
+The GIFs remain visual references. No custom animation engine, custom tracker, procedural gait, generated keyframes, or hand-authored motion keys are allowed. The user's original character project and original GIFs must remain unchanged.
