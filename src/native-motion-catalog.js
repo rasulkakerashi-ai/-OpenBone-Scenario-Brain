@@ -21,6 +21,30 @@ export function inspectNativeMotionCatalog(document) {
     throw new Error("The motion source must be a valid OpenBone project with a skeleton and animation clips.");
   }
   const bones = new Map(document.skeleton.bones.map(bone => [bone.id, bone.name || bone.id]));
+  const scripts = (document.scripts || []).map(script => {
+    const code = String(script.code || "");
+    const name = script.name || "Unnamed script";
+    const touchesBones = /ob\.bone\s*\(|ob\.setBone\s*\(/u.test(code);
+    const followsFeet = /front-foot|back-foot|foot|ankle/iu.test(code) && /worldX|worldY/u.test(code);
+    const scrollsLayers = /bg-|ground|parallax/iu.test(code) && /ob\.setBone\s*\(/u.test(code);
+    return {
+      name,
+      touchesBones,
+      followsFeet,
+      scrollsLayers,
+      nativeFootFollowParallax: followsFeet && scrollsLayers,
+      note: followsFeet && scrollsLayers
+        ? "Native OpenBone script follows planted feet and scrolls environment layers."
+        : scrollsLayers
+          ? "Native OpenBone script moves environment layers."
+          : touchesBones ? "Native OpenBone script modifies bones." : "Script present; motion role not identified."
+    };
+  });
+  const nativeSceneMotion = scripts.some(script => script.nativeFootFollowParallax || script.scrollsLayers);
+  const stateMachines = (document.stateMachines || []).map(machine => ({
+    name: machine.name || "Unnamed state machine",
+    stateCount: Array.isArray(machine.states) ? machine.states.length : 0
+  }));
   const clips = document.animations.map(animation => {
     const tracks = (animation.timelines || []).map(timeline => ({
       bone: bones.get(timeline.id) || timeline.id || "unknown",
@@ -48,7 +72,8 @@ export function inspectNativeMotionCatalog(document) {
     const hasScroll = environmentTravel > 8;
     const warnings = [];
     if (tags.includes("walk") || tags.includes("run")) {
-      if (!hasTravel && !hasScroll) warnings.push("Cyclic limb motion only: no measurable root or scene displacement; use OpenBone scene scrolling or an authored travel clip.");
+      if (!hasTravel && !hasScroll && nativeSceneMotion) warnings.push("The donor native OpenBone script supplies foot-follow scene travel at runtime; retargeting the character clip alone may not transfer that script or its environment layers.");
+s      else if (!hasTravel && !hasScroll) warnings.push("Cyclic limb motion only: no measurable root or keyed scene displacement and no recognized native scene-scroll script.");
       else if (!hasTravel && hasScroll) warnings.push("Travel is carried by background/ground layers, not the character root; retargeting the character alone will not carry the scenery.");
     }
     if ((tags.includes("walk") || tags.includes("run")) && footSwing < 8) warnings.push("No clear foot-target horizontal swing was detected.");
@@ -84,6 +109,9 @@ export function inspectNativeMotionCatalog(document) {
     clipCount: clips.length,
     clips,
     recommended,
+    scripts,
+    nativeSceneMotion,
+    stateMachines,
     policy: "Read-only metadata inspection. All animation and rendering remain native OpenBone operations."
   };
 }
