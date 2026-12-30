@@ -301,10 +301,12 @@ try {
     };
     const miraCreated = await createProceduralCharacter(creatorClient, {
       ...characterSpecToOptions(miraSpec),
+      viewMode: "profile",
       output: friendCharacterPath,
       preview: friendCharacterPreviewPath
     });
     assert.equal(miraCreated.name, "Mira the Cartographer");
+    assert.equal(miraCreated.viewMode, "profile", "the scenario companion must use the true profile silhouette");
     assert.equal(miraCreated.bones, created.bones, "the second character should retain the same compatible 18-bone motion rig");
     assert.equal(miraCreated.validation?.issues?.length ?? 0, 0, "Mira's distinct native rig must validate cleanly");
     assert.ok((await stat(friendCharacterPath)).size > 1000, "Mira's native .obone rig must be saved");
@@ -338,82 +340,13 @@ try {
     await creatorClient.close().catch(() => {});
   }
 
+  // Reuse the same fully rigged, upright characters as the character creator and
+  // distance-aware tests. The old hand-built fixture placed its leg chains in a
+  // seated pose and made every scenario preview misleading.
   client = await connectOpenBone();
-  const project = JSON.parse(toolText(await client.callTool({
-    name: "new_project",
-    arguments: { name: "Scenario Brain CI Character", path: projectPath, width: 320, height: 240 }
-  })));
+  const scenarioActorProject = creatorProjectPath;
+  const scenarioFriendProject = friendCharacterPath;
 
-  assert.ok(project.rootBone, "OpenBone should return the new project's root bone id");
-
-  const operations = [
-    ["add_bone", { name: "hip", parent: project.rootBone, length: 0, x: 0, y: 0 }],
-    ["add_bone", { name: "torso", parent: "hip", length: 60, x: 0, y: 0 }],
-    ["add_slot", { name: "torso", bone: "torso" }],
-    ["add_shape", { slot: "torso", shape: "rect", width: 36, height: 72, fill: "#55aadd" }],
-    ["add_bone", { name: "head", parent: "torso", length: 24, x: 0, y: 42 }],
-    ["add_slot", { name: "head", bone: "head" }],
-
-    ["add_shape", { slot: "head", shape: "ellipse", width: 30, height: 30, fill: "#f0c090" }],
-    ["add_slot", { name: "eye-left", bone: "head" }],
-    ["add_shape", { slot: "eye-left", shape: "ellipse", width: 6, height: 8, x: -7, y: 6, fill: "#ffffff" }],
-    ["add_slot", { name: "eye-right", bone: "head" }],
-    ["add_shape", { slot: "eye-right", shape: "ellipse", width: 6, height: 8, x: 7, y: 6, fill: "#ffffff" }],
-    ["add_slot", { name: "pupil-left", bone: "head" }],
-    ["add_shape", { slot: "pupil-left", shape: "ellipse", width: 3, height: 4, x: -6, y: 6, fill: "#26364a" }],
-    ["add_slot", { name: "pupil-right", bone: "head" }],
-    ["add_shape", { slot: "pupil-right", shape: "ellipse", width: 3, height: 4, x: 8, y: 6, fill: "#26364a" }],
-    ["add_slot", { name: "Mouth", bone: "head" }],
-    ["add_shape", { slot: "Mouth", name: "mouth_rest", shape: "ellipse", width: 10, height: 3, x: 0, y: -8, fill: "#222222", activate: true }],
-    ["add_shape", { slot: "Mouth", name: "mouth_closed", shape: "ellipse", width: 10, height: 2, x: 0, y: -8, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_small", shape: "ellipse", width: 8, height: 5, x: 0, y: -8, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_open", shape: "ellipse", width: 10, height: 9, x: 0, y: -8, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_wide", shape: "ellipse", width: 14, height: 6, x: 0, y: -8, fill: "#222222", activate: false }],
-    ["add_shape", { slot: "Mouth", name: "mouth_round", shape: "ellipse", width: 9, height: 9, x: 0, y: -8, fill: "#222222", activate: false }],
-    ["add_bone", { name: "jaw", parent: "head", length: 8, x: 0, y: -8 }],
-    ["add_bone", { name: "front-thigh", parent: "torso", length: 32, x: -10, y: -34, rotation: -90 }],
-    ["add_slot", { name: "front-thigh", bone: "front-thigh" }],
-    ["add_shape", { slot: "front-thigh", shape: "rect", width: 10, height: 32, fill: "#334455" }],
-    ["add_bone", { name: "back-thigh", parent: "torso", length: 32, x: 10, y: -34, rotation: -90 }],
-    ["add_slot", { name: "back-thigh", bone: "back-thigh" }],
-    ["add_shape", { slot: "back-thigh", shape: "rect", width: 10, height: 32, fill: "#667788" }],
-    ["add_bone", { name: "front-shin", parent: "front-thigh", length: 28, x: 0, y: -28 }],
-    ["add_slot", { name: "front-shin", bone: "front-shin" }],
-    ["add_shape", { slot: "front-shin", shape: "rect", width: 8, height: 28, fill: "#334455" }],
-    ["add_bone", { name: "front-foot", parent: "front-shin", length: 14, x: 0, y: -26 }],
-    ["add_slot", { name: "front-foot", bone: "front-foot" }],
-    ["add_shape", { slot: "front-foot", shape: "rect", width: 18, height: 7, x: 5, y: -2, fill: "#26364a" }],
-    ["add_bone", { name: "back-shin", parent: "back-thigh", length: 28, x: 0, y: -28 }],
-    ["add_slot", { name: "back-shin", bone: "back-shin" }],
-    ["add_shape", { slot: "back-shin", shape: "rect", width: 8, height: 28, fill: "#667788" }],
-    ["add_bone", { name: "back-foot", parent: "back-shin", length: 14, x: 0, y: -26 }],
-    ["add_slot", { name: "back-foot", bone: "back-foot" }],
-    ["add_shape", { slot: "back-foot", shape: "rect", width: 18, height: 7, x: 5, y: -2, fill: "#43546a" }],
-    ["add_bone", { name: "front-arm", parent: "torso", length: 28, x: -18, y: 24, rotation: 180 }],
-    ["add_slot", { name: "front-arm", bone: "front-arm" }],
-    ["add_shape", { slot: "front-arm", shape: "rect", width: 10, height: 28, fill: "#f0c090" }],
-    ["add_bone", { name: "front-forearm", parent: "front-arm", length: 22, x: 0, y: -24 }],
-    ["add_slot", { name: "front-forearm", bone: "front-forearm" }],
-    ["add_shape", { slot: "front-forearm", shape: "rect", width: 8, height: 22, fill: "#f0c090" }],
-    ["add_bone", { name: "front-hand", parent: "front-forearm", length: 10, x: 0, y: -20 }],
-    ["add_slot", { name: "front-hand", bone: "front-hand" }],
-    ["add_shape", { slot: "front-hand", shape: "ellipse", width: 12, height: 10, fill: "#f0c090" }],
-    ["add_bone", { name: "back-arm", parent: "torso", length: 28, x: 18, y: 24, rotation: 180 }],
-    ["add_slot", { name: "back-arm", bone: "back-arm" }],
-    ["add_shape", { slot: "back-arm", shape: "rect", width: 10, height: 28, fill: "#d0a070" }],
-    ["add_bone", { name: "back-forearm", parent: "back-arm", length: 22, x: 0, y: -24 }],
-    ["add_slot", { name: "back-forearm", bone: "back-forearm" }],
-    ["add_shape", { slot: "back-forearm", shape: "rect", width: 8, height: 22, fill: "#d0a070" }],
-    ["add_bone", { name: "back-hand", parent: "back-forearm", length: 10, x: 0, y: -20 }],
-    ["add_slot", { name: "back-hand", bone: "back-hand" }],
-    ["add_shape", { slot: "back-hand", shape: "ellipse", width: 12, height: 10, fill: "#d0a070" }]
-  ];
-
-  for (const [name, args] of operations) {
-    toolText(await client.callTool({ name, arguments: args }));
-  }
-
-  await copyFile(projectPath, friendPath);
   const stage = JSON.parse(toolText(await client.callTool({
     name: "new_project",
     arguments: { name: "Scenario Brain CI Stage", path: stagePath, width: 480, height: 240 }
@@ -447,7 +380,7 @@ try {
   createSpokenDialogueWav(facialDialogueWavPath);
   const dialogueBeat = plan.scenes.flatMap(scene => scene.beats).find(beat => beat.kind === "dialogue");
   const result = await buildSequenceWithClient(client, stagePath, plan, {
-    characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+    characterProjects: { ci_actor: scenarioActorProject, ci_friend: scenarioFriendProject },
     dialogueAudio: { [dialogueBeat.id]: facialDialogueWavPath },
     mouthSlots: { ci_actor: "Mouth" },
     mouthMappings: { ci_actor: {
