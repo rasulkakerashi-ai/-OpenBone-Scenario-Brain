@@ -37,7 +37,7 @@ Implemented:
 - Native OpenBone clip matching and explicit rejection of unmatched beats; no automatic custom bone-keyframe synthesis in the sequence executor.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Measured pose-boundary diagnostics; custom pose-handoff key generation has been removed.
-- Reuse of native source clips without custom root-motion rebasing; unsupported root continuity is reported rather than patched with hand-authored keys.
+- Per-beat occurrence clips copied from native source timelines through OpenBone's `create_animation` and `paste_keys`; source clips stay unchanged, with no custom root-motion offsets.
 - Optional MP4/WebM export through OpenBone only after explicit animation-quality acceptance (`OPENBONE_QUALITY_ACCEPTED=true`).
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
