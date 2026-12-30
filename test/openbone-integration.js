@@ -458,7 +458,7 @@ try {
   const audioPlan = compileScenario(audioScenario, { fps: 24 });
   const audioBeat = audioPlan.scenes.flatMap(scene => scene.beats).find(beat => beat.kind === "dialogue");
   const audioResult = await buildSequenceWithClient(client, audioStagePath, audioPlan, {
-    characterProjects: { ci_actor: projectPath },
+    characterProjects: { ci_actor: creatorProjectPath },
     previewPath: audioPreviewPath,
     dialogueAudio: { [audioBeat.id]: audioWavPath },
     mouthSlots: { ci_actor: "Mouth" },
@@ -520,7 +520,7 @@ try {
   const overlapPlan = compileScenario(overlapScenario, { fps: 24 });
   assert.equal(overlapPlan.hasOverlaps, true, "the fixture must contain simultaneous actions");
   const overlapResult = await buildSequenceWithClient(client, overlapStagePath, overlapPlan, {
-    characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+    characterProjects: { ci_actor: creatorProjectPath, ci_friend: friendCharacterPath },
     characterOrder: ["ci_actor", "ci_friend"],
     previewPath: overlapPreviewPath
   });
@@ -562,7 +562,7 @@ try {
     assert.ok(segmentStage.rootBone, "OpenBone should create the clean base stage for segment renders");
     await addStageEnvironment(client, typeof segmentStage.rootBone === "string" ? segmentStage.rootBone : segmentStage.rootBone.id ?? segmentStage.rootBone.name);
     segmentedResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, plan, {
-      characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+      characterProjects: { ci_actor: creatorProjectPath, ci_friend: friendCharacterPath },
       characterOrder: plan.characters.map(character => character.id),
       outputDir: segmentOutputDir,
       maxSegmentDuration: 3,
@@ -596,7 +596,7 @@ try {
   assert.equal(longStoryBeats.filter(beat => beat.generated).length, 12, "each dialogue line should add a simultaneous listener reaction");
   assert.equal(longStoryPlan.hasOverlaps, true, "the long story must retain simultaneous listener acting");
   const longStoryResult = await renderSegmentedSequenceWithClient(client, segmentStagePath, longStoryPlan, {
-    characterProjects: { ci_actor: projectPath, ci_friend: friendPath },
+    characterProjects: { ci_actor: creatorProjectPath, ci_friend: friendCharacterPath },
     characterOrder: longStoryPlan.characters.map(character => character.id),
     outputDir: longStoryOutputDir,
     maxSegmentDuration: 10,
