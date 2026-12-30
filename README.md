@@ -34,7 +34,7 @@ Implemented:
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
-- Procedural editable keyframe generation for walk/run/jump/wave/talk/look/turn/nod/listen when a rig has recognizable bones but no matching clip, including hip translation for walking across a scene.
+- Native OpenBone clip matching and explicit rejection of unmatched beats; no automatic custom bone-keyframe synthesis in the sequence executor.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Measured pose-boundary diagnostics and verified pose-handoff clips.
 - Occurrence-specific animation clips and measured root-motion rebasing without modifying reusable source clips.
@@ -108,7 +108,7 @@ node src/cli.js prepare story.txt --project path/to/character.obone --ollama
 node src/cli.js build story.txt --project path/to/stage.obone --character sara=path/to/sara.obone --character ali=path/to/ali.obone --ollama --export mp4
 ```
 
-The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, adding generated helper animations when needed and creating a new state machine. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` only after animation quality is accepted and `OPENBONE_QUALITY_ACCEPTED=true` is set in the process environment. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
+The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, matching every beat to an existing native OpenBone animation (or explicit mapping), and creating a new state machine. Unmatched beats stop before animation edits; provide a native clip, saved pose/pose track, or reference capture instead of expecting Scenario Brain to synthesize motion. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` only after animation quality is accepted and `OPENBONE_QUALITY_ACCEPTED=true` is set in the process environment. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
 
 The browser studio also accepts per-beat dialogue recordings and explicit mouth-slot/attachment maps, then routes them through OpenBone's native audio and lip-sync tools. Dialogue recordings can be attached per dialogue beat with repeated `--dialogue-audio beat_id=voice.wav` options. For example, `build` accepts `--mouth-slot sara=Mouth` and repeated `--mouth-shape sara=rest=mouth_rest` (shapes: rest, closed, small, open, wide, round). WAV files with all six mouth attachments use OpenBone's native `lip_sync`; other supported audio files play through the native `add_audio_key` track. If lip-sync fails, audio playback falls back to `add_audio_key`. Beat IDs can be read from the compiled plan JSON. The segmented renderer accepts the same flags and resolves voice paths relative to the original stage project.
 
