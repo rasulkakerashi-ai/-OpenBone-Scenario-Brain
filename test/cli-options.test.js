@@ -72,7 +72,7 @@ test("parses native retarget source, selected clips, mapping, conflict mode and 
   const options = parseOptions([
     "character", "retarget", "--project", "hero.obone", "--source", "walker.obone",
     "--animations", "idle, walk", "--animations", "jump",
-    "--mapping", "bones.json", "--on-conflict", "rename", "--scale", "1.1",
+    "--map", "bones.json", "--on-conflict", "rename", "--scale", "1.1",
     "--out", "hero-retargeted.obone", "--preview", "hero-retargeted.gif"
   ], 2);
   assert.equal(options.project, "hero.obone");
