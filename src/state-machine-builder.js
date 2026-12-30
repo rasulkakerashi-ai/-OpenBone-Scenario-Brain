@@ -440,6 +440,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       : `${absolutePath}.scenario-${outputToken}.gif`;
     const preview = await call(client, "render_gif", {
       stateMachine: machineName,
+      steps,
       duration: renderDuration,
       fps,
       scale: 0.5,
