@@ -272,6 +272,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   if (options.exportFormat && !allowedVideoFormats.has(options.exportFormat)) {
     throw new Error("Video export format must be one of: mp4, webm, avi or mov.");
   }
+  if (["mp4", "webm"].includes(options.exportFormat) && options.allowFfmpegPostProcessing !== true) {
+    throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after the user accepts the quality milestone.");
+  }
   let mutationCount = 0;
   const generatedMotions = [];
     const facialActing = [];
