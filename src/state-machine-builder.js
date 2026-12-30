@@ -361,14 +361,14 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         }
         generatedByType.set(motionKey, motion.name);
         generatedMapping[beat.id] = motion.name;
-        const travelTimeline = motion.timelines.find(item => item.property === "x");
         generatedMotions.push({
           characterId: beat.characterId,
           type: motion.type,
           travelDirection: motion.travelDirection ?? null,
-          // Report signed displacement, not the root's absolute stage coordinate.
+          // The motion planner already supplies the signed displacement. Do not
+          // infer it from the first x-track: walk cycles may list foot targets first.
           travelDistance: ["approach", "retreat"].includes(motion.type)
-            ? Number(((travelTimeline?.keys.at(-1)?.value ?? 0) - (travelTimeline?.keys[0]?.value ?? 0)).toFixed(4))
+            ? Number((motion.travelDirection * motion.travelDistance).toFixed(4))
             : null,
           animation: motion.name,
           duration: motion.duration,
