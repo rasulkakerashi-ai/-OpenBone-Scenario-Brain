@@ -35,7 +35,7 @@ Implemented:
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Native OpenBone clip matching and explicit rejection of unmatched beats; no automatic custom bone-keyframe synthesis in the sequence executor.
-- State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
+- State-machine construction through OpenBone MCP, clip speed adjustment, native OpenBone cross-fade transitions between consecutive clips, simulation, validation and GIF preview.
 - Measured pose-boundary diagnostics; custom pose-handoff key generation has been removed.
 - Per-beat occurrence clips copied from native source timelines through OpenBone's `create_animation` and `paste_keys`; source clips stay unchanged, with no custom root-motion offsets.
 - Optional MP4/WebM export through OpenBone only after explicit animation-quality acceptance (`OPENBONE_QUALITY_ACCEPTED=true`).
