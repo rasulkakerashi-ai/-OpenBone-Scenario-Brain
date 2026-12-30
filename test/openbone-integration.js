@@ -51,6 +51,14 @@ async function addNativeFixtureClips(client, character) {
     animation: "Walk", target: "bone", id: character.boneIds["right-thigh"], property: "rotation", replace: true,
     keys: [{ time: 0, value: 8 }, { time: 1, value: -12 }, { time: 2, value: 8 }]
   });
+  await call(client, "set_keys", {
+    animation: "Walk", target: "bone", id: character.boneIds["right-upper-arm"], property: "rotation", replace: true,
+    keys: [{ time: 0, value: -90 }, { time: 0.5, value: -35 }, { time: 1, value: -145 }, { time: 1.5, value: -35 }, { time: 2, value: -90 }]
+  });
+  await call(client, "set_keys", {
+    animation: "Walk", target: "bone", id: character.boneIds["right-forearm"], property: "rotation", replace: true,
+    keys: [{ time: 0, value: 0 }, { time: 0.5, value: 42 }, { time: 1, value: 0 }, { time: 1.5, value: 42 }, { time: 2, value: 0 }]
+  });
 
   await call(client, "create_animation", { name: "Talk", duration: 2 });
   await call(client, "set_keys", {
