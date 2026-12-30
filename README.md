@@ -181,6 +181,19 @@ The segmented-rendering checkbox is disabled in the Browser Studio while the nat
 The browser storyboard now renders scene cards, per-beat timeline bars, character/dialogue labels, exact beat IDs with a copy action, and a collapsible raw JSON view. Timeline geometry is a visualization of the compiled plan; it does not pretend to edit or animate the OpenBone project.
 
 
+
+### Native animation retargeting
+
+If a character project has no suitable motion clips, use **انتقال انیمیشن‌های بومی از پروژهٔ دیگر** in the project inspector. Select the target character project and a source `.obone` project (for example, an OpenBone example such as Walker or Knight), optionally name the clips to transfer, and optionally provide an explicit bone-name mapping. The workflow calls OpenBone's native `retarget_animations` tool, validates the result, saves a separate `-retargeted.obone` copy, and renders a GIF preview. The target and donor files are preserved. No replacement keyframes or secondary animation engine are generated.
+
+CLI equivalent:
+
+```bash
+node src/cli.js character retarget --project target.obone --source donor.obone --animations idle,walk,jump --out target-retargeted.obone
+```
+
+Omit `--animations` to transfer all source clips. Use `--map bones.json` only when the native name/body-part matching needs a user-confirmed override. The default conflict policy is `rename`, so existing target clips are not silently replaced.
+
 ## Native motion-first workflow
 
 Before changing the orchestration layer, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). Do not add custom rigging or animation logic. It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
