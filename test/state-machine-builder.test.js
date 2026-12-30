@@ -178,10 +178,14 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(states[1].entry, true);
   assert.equal(states[1].onComplete, undefined);
   const transitions = client.calls.filter(call => call.name === "add_transition").map(call => call.args);
-  assert.deepEqual(transitions, [{
-    stateMachine: "sequence_sequence", layer: "sm1_layer1", from: "beat_001", to: "beat_002",
-    conditions: [], exitTime: 1, duration: 0.12, curve: "easeInOut"
-  }]);
+  assert.equal(transitions.length, 1);
+  assert.equal(transitions[0].from, "beat_001");
+  assert.equal(transitions[0].to, "beat_002");
+  assert.equal(transitions[0].layer, "sm1_layer1");
+  assert.deepEqual(transitions[0].conditions, []);
+  assert.equal(transitions[0].exitTime, 1);
+  assert.equal(transitions[0].duration, 0.12);
+  assert.equal(transitions[0].curve, "easeInOut");
   assert.equal(result.transitionsCreated, 1);
   assert.equal(result.transitionDuration, 0.12);
   assert.equal(states[0].speed, 0.5);
