@@ -5,11 +5,11 @@ import { inspectNativeBehaviorCompatibility, transferNativeSceneBehavior } from 
 function fixture() {
   const sourceDocument = {
     skeleton: {
-      bones: [{id:"root",name:"root"},{id:"front",name:"front-foot"},{id:"back",name:"back-foot"},{id:"ground",name:"bg-ground"}],
+      bones: [{id:"root",name:"root"},{id:"front",name:"front-foot"},{id:"back",name:"back-foot"},{id:"far",name:"bg-far"},{id:"mid",name:"bg-mid"},{id:"ground",name:"bg-ground"}],
       slots: [{id:"body-slot",name:"body"}]
     },
     animations: [{id:"walk-id",name:"Walk"},{id:"idle-id",name:"Idle"},{id:"jump-id",name:"Jump"}],
-    scripts: [{id:"ease-id",name:"ease-speed",code:'function onUpdate(dt) { ob.setInput("speed", 1); }'},{id:"scroll-id",name:"scroll",code:'function onUpdate(dt) { const b=ob.bone("front-foot"); ob.setBone("bg-ground", {x:b.worldX}); }'}],
+    scripts: [{id:"ease-id",name:"ease-speed",code:'function onUpdate(dt) { ob.setInput("speed", 1); }'},{id:"scroll-id",name:"scroll",code:'const layers = [{"bone":"bg-far"},{"bone":"bg-mid"},{"bone":"bg-ground"}]; const feet = ["front-foot", "back-foot"]; function onUpdate(dt) { const b=ob.bone("front-foot"); ob.setBone("bg-ground", {x:b.worldX}); }'}],
     stateMachines: [{
       id:"machine-id",name:"character",
       inputs:[{id:"walk-input",name:"walk",type:"bool",default:false},{id:"speed-input",name:"speed",type:"number",default:0},{id:"jump-input",name:"jump",type:"trigger"}],
@@ -40,6 +40,7 @@ test("transfers scripts, inputs, blend states, transitions, listeners and attach
   const client={callTool:async ({name,arguments:args})=>{calls.push({name,args});return {content:[{type:"text",text:JSON.stringify({id:args.name+"-created"})}]};}};
   const result=await transferNativeSceneBehavior(client,{sourceDocument,targetDocument,machineName:"character"});
   assert.equal(result.status,"transferred");
+  assert.deepEqual(result.compatibility.requiredBones.sort(),["back-foot","bg-far","bg-ground","bg-mid","front-foot"]);
   assert.equal(result.machine,"character_Imported");
   for (const name of ["add_script","create_state_machine","add_input","add_state","add_transition","add_listener","attach_script"]) {
     assert.ok(calls.some(c=>c.name===name),`expected native call ${name}`);
