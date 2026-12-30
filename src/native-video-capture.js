@@ -18,7 +18,7 @@ export async function captureNativeVideoMotion(client, options = {}) {
   if (!input.toLowerCase().endsWith(".obone")) throw new Error("Input project must end in .obone.");
   const video = resolve(String(options.video));
   const track = resolve(String(options.track));
-  const output = resolve(String(options.output ?? input.replace(/\\.obone$/iu, "") + "-capture.obone"));
+  const output = resolve(String(options.output ?? input.replace(/\.obone$/iu, "") + "-capture.obone"));
   if (input === output) throw new Error("Capture output must differ from the source project.");
   if (track === input || track === output || track === video || output === video) throw new Error("Capture outputs must be separate from the source project and reference video.");
   if (!track.toLowerCase().endsWith(".pose.json")) throw new Error("Pose-track output must end in .pose.json.");
