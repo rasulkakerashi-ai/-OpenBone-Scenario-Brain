@@ -8,6 +8,7 @@ import { parseScenario } from "../src/scenario-parser.js";
 import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { createProceduralCharacter } from "../src/character-creator.js";
+import { retargetNativeAnimations } from "../src/native-retarget.js";
 
 async function call(client, name, args = {}) {
   const result = await client.callTool({ name, arguments: args });
@@ -78,6 +79,9 @@ async function addNativeFixtureClips(client, character) {
 
 const directory = await mkdtemp(join(tmpdir(), "openbone-native-only-"));
 const projectPath = join(directory, "native-only-hero.obone");
+const donorProjectPath = join(directory, "native-motion-donor.obone");
+const retargetedProjectPath = join(directory, "native-only-retargeted-hero.obone");
+const retargetPreviewPath = join(directory, "native-only-retargeted-walk.gif");
 const characterPreviewPath = join(directory, "native-only-hero.png");
 const scenarioPreviewPath = join(directory, "native-only-walk-talk.gif");
 const nativeWalkPreviewPath = join(directory, "native-only-walk-clip.gif");
@@ -98,13 +102,31 @@ try {
   assert.equal((await stat(projectPath)).size > 1000, true);
   assert.equal((await stat(characterPreviewPath)).size > 1000, true);
 
-  await call(client, "open_project", { path: projectPath });
-  await addNativeFixtureClips(client, created);
+  const donor = await createProceduralCharacter(client, {
+    name: "Native Motion Donor",
+    viewMode: "profile",
+    output: donorProjectPath
+  });
+  assert.deepEqual(donor.animations, [], "the motion donor starts without synthesized clips");
+  await addNativeFixtureClips(client, donor);
+  const retargeted = await retargetNativeAnimations(client, {
+    project: projectPath,
+    source: donorProjectPath,
+    output: retargetedProjectPath,
+    preview: retargetPreviewPath,
+    animations: ["Walk", "Talk"],
+    onConflict: "rename"
+  });
+  assert.equal(retargeted.status, "retargeted");
+  assert.deepEqual(retargeted.addedAnimations.map(animation => animation.name).sort(), ["Talk", "Walk"]);
+  assert.equal((await stat(retargetedProjectPath)).size > 1000, true, "native retargeting must save a separate target project");
+  assert.equal((await stat(retargetPreviewPath)).size > 1000, true, "OpenBone must render a preview of the retargeted native clip");
   const sourceBefore = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkBefore = sourceBefore.find(animation => animation.name === "Walk");
   const talkBefore = sourceBefore.find(animation => animation.name === "Talk");
-  assert.ok(walkBefore?.timelines?.length, "the native fixture Walk clip must contain editor-authored keys");
-  assert.ok(talkBefore?.timelines?.length, "the native fixture Talk clip must contain editor-authored keys");
+  assert.ok(walkBefore?.timelines?.length, "the retargeted native Walk clip must contain editor-authored keys");
+  assert.ok(talkBefore?.timelines?.length, "the retargeted native Talk clip must contain editor-authored keys");
+  await call(client, "open_project", { path: retargetedProjectPath });
 
   const speech = createSpokenDialogueWav(dialogueWavPath);
   const plan = compileScenario(parseScenario([
@@ -115,7 +137,7 @@ try {
   ].join("\n")), { fps: 24 });
   assert.equal(plan.hasOverlaps, true);
 
-  const result = await buildSequenceWithClient(client, projectPath, plan, {
+  const result = await buildSequenceWithClient(client, retargetedProjectPath, plan, {
     previewPath: scenarioPreviewPath,
     dialogueAudio: { "scene-1-beat-2": dialogueWavPath },
     mouthSlots: { hero: "Mouth" },
@@ -162,7 +184,7 @@ try {
   ].join("\n")), { fps: 24 });
   assert.equal(sequentialPlan.hasOverlaps, false);
   const sequentialPreviewPath = join(directory, "native-only-crossfade.gif");
-  const sequentialResult = await buildSequenceWithClient(client, projectPath, sequentialPlan, {
+  const sequentialResult = await buildSequenceWithClient(client, retargetedProjectPath, sequentialPlan, {
     name: "Native_Crossfade_Integration",
     previewPath: sequentialPreviewPath,
     transitionDuration: 0.2
@@ -188,6 +210,7 @@ try {
     await copyFile(sequentialPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-crossfade-preview.gif"));
     await copyFile(nativeWalkPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-walk-preview.gif"));
     await copyFile(characterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
+    await copyFile(retargetPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-retarget-preview.gif"));
   }
 
   console.log(JSON.stringify({
@@ -196,6 +219,7 @@ try {
     openBoneVersion: "0.6.2",
     speechFixture: speech.engine,
     character: { name: created.name, bones: created.bones, constraints: created.constraints },
+    nativeMotionRetarget: { source: "separate native donor rig", clips: retargeted.addedAnimations, previewBytes: (await stat(retargetPreviewPath)).size },
     nativeSourceClips: ["Walk", "Talk"],
     occurrenceClips: result.occurrenceClips,
     generatedMotions: result.generatedMotions,

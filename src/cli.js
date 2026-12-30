@@ -17,6 +17,7 @@ import { prepareCharacterImage } from "./character-image.js";
 import { suggestCharacterMappings } from "./character-mapping.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 import { captureNativeVideoMotion } from "./native-video-capture.js";
+import { retargetNativeAnimations } from "./native-retarget.js";
 
 function usage() {
   console.log("Usage:");
@@ -30,6 +31,7 @@ function usage() {
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character capture --project character.obone --video reference.mp4 --track walk.pose.json [--out character-capture.obone] [--start 0 --end 3] [--front-side left|right]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
+  console.log("  node src/cli.js character retarget --project target.obone --source donor.obone [--animations idle,walk,jump] [--map bones.json] [--on-conflict rename|replace|skip] [--scale 1.0] [--out target-retargeted.obone]");
   console.log("  node src/cli.js character map --project imported-character.obone");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
@@ -41,6 +43,14 @@ export function parseOptions(argv, startIndex) {
   const options = {};
   for (let i = startIndex; i < argv.length; i += 1) {
     if (argv[i] === "--project" && argv[i + 1]) options.project = argv[++i];
+    else if (argv[i] === "--source" && argv[i + 1]) options.source = argv[++i];
+    else if (argv[i] === "--animations" && argv[i + 1]) {
+      const names = argv[++i].split(",").map(name => name.trim()).filter(Boolean);
+      if (!names.length) throw new Error("--animations requires one or more comma-separated native clip names.");
+      options.animations = [...(options.animations ?? []), ...names];
+    }
+    else if (argv[i] === "--on-conflict" && argv[i + 1]) options.onConflict = argv[++i];
+    else if (argv[i] === "--scale" && argv[i + 1]) options.scale = Number(argv[++i]);
     else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
     else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
     else if (argv[i] === "--out-dir" && argv[i + 1]) options.outputDir = argv[++i];
@@ -331,7 +341,27 @@ async function runCharacterMotion(argv) {
   }
 }
 
+async function runCharacterRetarget(argv) {
+  const options = parseOptions(argv, 0);
+  if (!options.project || !options.source) {
+    throw new Error("character retarget requires --project <target.obone> and --source <donor.obone>.");
+  }
+  if (options.mappingPath) options.mapping = JSON.parse(await readFile(options.mappingPath, "utf8"));
+  const client = await connectOpenBone();
+  try {
+    const result = await retargetNativeAnimations(client, {
+      ...options,
+      preview: options.previewPath
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return result.validation?.issues?.length ? 1 : 0;
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "retarget") return runCharacterRetarget(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "capture") return runCharacterCapture(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "map") {
