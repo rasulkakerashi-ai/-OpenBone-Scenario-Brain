@@ -226,6 +226,7 @@ test("plays supplied dialogue audio even when no mouth slot is configured", asyn
   const result = await buildSequenceWithClient(client, "character.obone", plan, {
     previewPath: "voice-preview.gif",
     exportFormat: "mp4",
+    allowFfmpegPostProcessing: true,
     dialogueAudio: { "scene-1-beat-2": "voices/sara.mp3" }
   });
   const imported = client.calls.find(call => call.name === "import_audio");
@@ -277,6 +278,7 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   const result = await buildSequenceWithClient(client, "character.obone", plan, {
     previewPath: "preview.gif",
     exportFormat: "mp4",
+    allowFfmpegPostProcessing: true,
     exportPath: "final.mp4"
   });
   const exportCall = client.calls.find(call => call.name === "export_file");
