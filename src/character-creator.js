@@ -357,6 +357,9 @@ export async function createProceduralCharacter(client, options = {}) {
       ["shirt-badge", "ellipse", { x: 0, y: 46, width: 15, height: 15 }, outfit.accent]
     ];
     for (const [slotName, shape, geometry, fill] of variants) {
+      // Profile rigs intentionally omit the far-side sleeve artwork slot.
+      // Only create skin variants for slots that exist in this view.
+      if (!slots[slotName]) continue;
       await invoke(client, "add_shape", {
         slot: slots[slotName], skin: outfit.name, name: slotName,
         shape, ...geometry, fill, stroke: palette.outline, strokeWidth: 2
