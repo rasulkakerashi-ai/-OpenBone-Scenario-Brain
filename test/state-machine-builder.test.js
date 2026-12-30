@@ -160,18 +160,20 @@ test("creates a sequential state machine in reverse dependency order", async () 
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
   const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
   assert.equal(result.status, "preview-rendered");
-  assert.deepEqual(states.map(state => state.name), ["beat_002", "handoff_001", "beat_001"]);
+  assert.deepEqual(states.map(state => state.name), ["beat_002", "beat_001"]);
   assert.equal(states[0].entry, false);
   assert.equal(states[0].onComplete, undefined);
   assert.equal(states[1].entry, false);
+  assert.equal(states[1].entry, true);
   assert.equal(states[1].onComplete, "beat_002");
-  assert.equal(states[2].entry, true);
-  assert.equal(states[2].onComplete, "handoff_001");
   assert.equal(states[0].speed, 0.5);
   assert.equal(states[1].speed, 1);
-  assert.equal(result.poseHandoffsCreated, 1);
-  assert.equal(result.statesCreated, 3);
+  assert.equal(result.poseHandoffsCreated, 0);
+  assert.equal(result.statesCreated, 2);
   assert.equal(result.generatedMotions.length, 0);
+  assert.equal(result.rootMotionRebase.status, "skipped");
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "paste_keys"), false);
 });
 
 test("rejects missing walk and speaking clips instead of generating custom keyframes", async () => {
