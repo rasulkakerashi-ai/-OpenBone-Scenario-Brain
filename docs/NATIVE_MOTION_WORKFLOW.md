@@ -1,5 +1,7 @@
 # Native OpenBone motion-first workflow
 
+> Generic-character rule: read [the compatibility gate](GENERIC_CHARACTER_COMPATIBILITY.md) before choosing a motion source. The workflow is capability-first; it does not assume every rig is a human biped.
+
 ## Purpose
 
 Use OpenBone's own rigging, motion-tracking, pose, animation, inspection and rendering tools. Do not write custom rigging, motion-generation, keyframe, IK, facial-acting or rendering logic in Scenario Brain. Scenario Brain is responsible for story interpretation, character roles, timing, native-tool selection and safe orchestration only.
@@ -11,6 +13,9 @@ OpenBone can rig and animate artwork, but the verified MCP catalog does not expo
 `auto_rig` builds bones from separate named image/mesh parts. It does not infer a new side-view illustration from front-view art, and its documented inputs are not a substitute for preparing view-specific artwork.
 
 ## Recommended native motion-capture pipeline
+
+**Important scope limit:** the video/pose-track steps below apply only to a clearly visible human body that the 33-point tracker can recognize. They are not a universal motion-capture path for animals, quadrupeds, winged creatures or arbitrary cartoon figures. For those characters, prefer existing native clips, a compatible native retarget source, or a pose/animation authored in OpenBone and then inspected. If none exists, stop rather than forcing a human track onto the rig.
+
 
 1. Prepare/import a real side-profile character with distinct named body-part image or mesh slots.
 2. Use `auto_rig` with leg IK enabled when the imported parts are suitable; inspect its dry-run plan first.
