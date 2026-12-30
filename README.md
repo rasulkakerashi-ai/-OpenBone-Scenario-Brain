@@ -213,3 +213,8 @@ node src/cli.js build story.txt --project stage.obone --auto-characters --motion
 ## Native motion-first workflow
 
 Before changing the orchestration layer, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). Do not add custom rigging or animation logic. It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
+
+
+### Native scene behavior transfer (opt-in)
+
+When a target rig is compatible with a donor's scene bones, clips and listener slots, retargeting can optionally recreate the donor's existing scripts and state machine using OpenBone-native tools. Use `--motion-behavior-machine character` with `character retarget` or the automatic character donor flow. The compatibility gate stops before mutation when required bones, slots or clips are missing. This does not copy the donor's background artwork or skin attachments, and the script source is not proof of correct runtime behavior; inspect and render the result in OpenBone. See [native scene behavior transfer](docs/NATIVE_SCENE_BEHAVIOR_TRANSFER.md).
