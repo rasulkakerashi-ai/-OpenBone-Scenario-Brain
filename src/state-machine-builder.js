@@ -858,7 +858,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
           rootId: rig.rootId, rootName: rig.rootName, x: rig.x, bones: rig.bones.length,
           boneNames: rig.bones.map(bone => ({ id: bone.id, name: bone.name })), importedAnimations: rig.importedAnimations.length,
-          gazeTargetId: rig.gazeTargetId, gazeDirection: rig.gazeDirection
+          gazeTargetId: rig.gazeTargetId, gazeDirection: rig.gazeDirection, facialSlots: rig.facialSlots
         }]))
       } : {})
     };
