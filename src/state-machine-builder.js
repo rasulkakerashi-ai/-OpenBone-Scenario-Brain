@@ -172,6 +172,10 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   if (["mp4", "webm"].includes(options.exportFormat) && options.allowFfmpegPostProcessing !== true) {
     throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after the user accepts the quality milestone.");
   }
+  const transitionDuration = options.transitionDuration ?? 0.12;
+  if (!Number.isFinite(transitionDuration) || transitionDuration < 0 || transitionDuration > 1) {
+    throw new Error("Native transition duration must be between 0 and 1 second.");
+  }
   let mutationCount = 0;
   const generatedMotions = [];
   const generatedMapping = { ...(options.mapping ?? {}) };
@@ -405,10 +409,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           entry: index === 0
         });
         mutationCount += 1;
-      }
-      const transitionDuration = options.transitionDuration ?? 0.12;
-      if (!Number.isFinite(transitionDuration) || transitionDuration < 0 || transitionDuration > 1) {
-        throw new Error("Native transition duration must be between 0 and 1 second.");
       }
       for (let index = 0; index < entries.length - 1; index += 1) {
         await call(client, "add_transition", {
