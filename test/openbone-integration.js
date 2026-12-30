@@ -738,11 +738,11 @@ try {
       const endTime = Math.max(0, motion.duration - 1 / 24);
       const startPose = JSON.parse(toolText(await client.callTool({
         name: "inspect_pose",
-        arguments: { animation: motion.animation, time: 0 }
+        arguments: { animation: motion.animation, time: 0, bones: [rig.rootId] }
       })));
       const endPose = JSON.parse(toolText(await client.callTool({
         name: "inspect_pose",
-        arguments: { animation: motion.animation, time: endTime }
+        arguments: { animation: motion.animation, time: endTime, bones: [rig.rootId] }
       })));
       const findRoot = poses => poses.find(item => item.bone === rig.rootName || item.bone === rig.rootId);
       const startRoot = findRoot(startPose);
