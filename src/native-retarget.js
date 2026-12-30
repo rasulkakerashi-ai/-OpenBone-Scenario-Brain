@@ -86,7 +86,7 @@ export async function retargetNativeAnimations(client, options = {}) {
       throw new Error("OpenBone did not add any animation clips. Check the source rig compatibility and conflict setting.");
     }
     const validation = await invoke(client, "validate", { hints: true }, "validating the retargeted project");
-    if (Array.isArray(validation.issues) && validation.issues.length) {
+    if (validation.valid === false || validation.ok === false || (Array.isArray(validation.issues) && validation.issues.length)) {
       throw new Error("Retargeted project validation failed: " + JSON.stringify(validation.issues));
     }
     const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
