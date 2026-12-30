@@ -77,7 +77,8 @@ export function profileOpenBoneCharacter(document = {}, animationsInput, validat
   const bones = array(skeleton?.bones);
   const slots = array(skeleton?.slots);
   const skins = array(skeleton?.skins ?? document?.skins);
-  const animations = array(animationsInput ?? document?.animations);
+  const animationSection = animationsInput ?? document?.animations;
+  const animations = array(Array.isArray(animationSection) ? animationSection : animationSection?.animations);
   const depths = boneDepths(bones);
   const roots = bones.filter(bone => !bone?.parent || !bones.some(candidate => normalizedId(candidate?.id) === normalizedId(bone.parent)));
   const constraints = collectConstraints(skeleton);
