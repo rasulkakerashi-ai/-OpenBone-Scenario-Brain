@@ -235,6 +235,21 @@ async function handleApi(req,res,url) {
     if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
+    if((mode==="build"||mode==="render-segments") && input.motionDonor) {
+      if(!input.autoCharacters)throw new Error("برای انتقال خودکار حرکت، ساخت خودکار کاراکترها را فعال کن.");
+      const donor=await ensureWorkspaceFile(safeWorkspacePath(input.motionDonor));
+      args.push("--motion-donor",donor);
+    }
+    if((mode==="build"||mode==="render-segments") && input.motionAnimations!==undefined && input.motionAnimations!==null && input.motionAnimations!=="") {
+      if(!input.motionDonor)throw new Error("انتخاب کلیپ‌ها به پروژهٔ منبع حرکت نیاز دارد.");
+      const names=Array.isArray(input.motionAnimations)?input.motionAnimations:String(input.motionAnimations).split(",").map(name=>name.trim()).filter(Boolean);
+      if(!names.length || names.some(name=>typeof name!=="string"||!name.trim()))throw new Error("نام کلیپ‌های حرکتی نامعتبر است.");
+      args.push("--motion-animations",names.join(","));
+    }
+    if((mode==="build"||mode==="render-segments") && input.characterViewMode!==undefined) {
+      if(!["front","profile"].includes(input.characterViewMode))throw new Error("نمای کاراکتر باید front یا profile باشد.");
+      args.push("--character-view-mode",input.characterViewMode);
+    }
     if(mode==="build" || mode==="render-segments") {
       const suppliedProjects=input.characterProjects;
       if(suppliedProjects!==undefined && (!suppliedProjects || typeof suppliedProjects!=="object" || Array.isArray(suppliedProjects))) {
