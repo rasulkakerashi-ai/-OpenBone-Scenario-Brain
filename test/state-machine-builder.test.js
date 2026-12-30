@@ -299,7 +299,7 @@ test("rejects an unmapped dialogue before changing the project when the rig cann
 test("rolls back created edits when simulation fails", async () => {
   const client = new FakeClient({ failOn: "simulate_state_machine" });
   await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /rolled back/i);
-  assert.equal(client.calls.filter(call => call.name === "undo").length, 7);
+  assert.equal(client.calls.filter(call => call.name === "undo").length, 8);
 });
 
 test("optionally exports an MP4 while preserving the rendered GIF preview", async () => {
