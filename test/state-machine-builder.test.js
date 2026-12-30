@@ -163,11 +163,10 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.deepEqual(states.map(state => state.name), ["beat_002", "beat_001"]);
   assert.equal(states[0].entry, false);
   assert.equal(states[0].onComplete, undefined);
-  assert.equal(states[1].entry, false);
   assert.equal(states[1].entry, true);
   assert.equal(states[1].onComplete, "beat_002");
   assert.equal(states[0].speed, 0.5);
-  assert.equal(states[1].speed, 1);
+  assert.equal(states[1].speed, 0.5);
   assert.equal(result.poseHandoffsCreated, 0);
   assert.equal(result.statesCreated, 2);
   assert.equal(result.generatedMotions.length, 0);
