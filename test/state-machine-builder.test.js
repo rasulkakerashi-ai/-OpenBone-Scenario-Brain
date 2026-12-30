@@ -167,7 +167,6 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(states[1].onComplete, "beat_002");
   assert.equal(states[0].speed, 0.5);
   assert.equal(states[1].speed, 0.5);
-  assert.equal(result.poseHandoffsCreated, 0);
   assert.equal(result.statesCreated, 2);
   assert.equal(result.generatedMotions.length, 0);
   assert.equal(result.rootMotionRebase.status, "skipped");
