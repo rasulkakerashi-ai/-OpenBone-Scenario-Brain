@@ -73,7 +73,7 @@ export function inspectNativeMotionCatalog(document) {
     const warnings = [];
     if (tags.includes("walk") || tags.includes("run")) {
       if (!hasTravel && !hasScroll && nativeSceneMotion) warnings.push("The donor native OpenBone script supplies foot-follow scene travel at runtime; retargeting the character clip alone may not transfer that script or its environment layers.");
-s      else if (!hasTravel && !hasScroll) warnings.push("Cyclic limb motion only: no measurable root or keyed scene displacement and no recognized native scene-scroll script.");
+      else if (!hasTravel && !hasScroll) warnings.push("Cyclic limb motion only: no measurable root or keyed scene displacement and no recognized native scene-scroll script.");
       else if (!hasTravel && hasScroll) warnings.push("Travel is carried by background/ground layers, not the character root; retargeting the character alone will not carry the scenery.");
     }
     if ((tags.includes("walk") || tags.includes("run")) && footSwing < 8) warnings.push("No clear foot-target horizontal swing was detected.");
