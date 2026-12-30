@@ -120,13 +120,7 @@ The compiler preserves explicit overlap, builds sorted per-character tracks and 
 
 ## Long-form segmented rendering
 
-Use `render-segments` for stories longer than OpenBone's 20-second per-render limit. The planner keeps simultaneous beats from different characters together in the same segment and the renderer builds independent OpenBone character layers, so dialogue/listener reactions are not flattened into a sequential timeline. An overlap cluster may exceed `--max-beats` to remain atomic, but it may not exceed `--max-seconds`. Simultaneous actions on the same character are still rejected because the current rig-layer strategy cannot safely blend them.
-
-```bash
-node src/cli.js render-segments examples/one-minute-story.txt --project stage.obone --character ci_actor=actor.obone --character ci_friend=friend.obone --max-seconds 10 --max-beats 20 --export-path one-minute-story.mp4
-```
-
-Dialogue reactions are enabled by default; add `--no-dialogue-reactions` only when a sequential-only timeline is required. Dialogue recordings and mouth-slot mappings can be supplied with the same `--dialogue-audio`, `--mouth-slot` and `--mouth-shape` flags documented above.
+**Temporarily disabled.** The previous renderer depended on custom cross-segment root-motion key rewriting, which has been removed to preserve the OpenBone-only boundary. The `segment` command may still produce a planning manifest, but `render-segments` must not be used until a native OpenBone continuity workflow is verified.
 
 ## Bandit02 sprite-sequence acceptance rig
 
@@ -153,7 +147,7 @@ The Bandit02 matcher tests use the exact animation names and IDs read from the s
 
 The project contains no dialogue/talking clip, so dialogue beats are intentionally reported as unmatched rather than replaced with idle. Since the rig has only one root bone and a flattened sprite sequence, it can play its seven authored actions but cannot provide independent arm/leg IK, custom limb gestures, or generated phoneme lip-sync. Targeted approach/retreat choreography also needs an explicit clip mapping or a future sprite-sequence-aware movement pass. Use a separate skeletal rig when a story requires those capabilities.
 
-## Procedural character creator
+## Native character structure creator
 
 Create a complete, editable starter character directly with OpenBone's native vector shapes and rig tools:
 
@@ -161,11 +155,11 @@ Create a complete, editable starter character directly with OpenBone's native ve
 node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
 ```
 
-The native template now builds an 18-bone humanoid rig, two-leg IK, six dialogue mouth attachments, seven editable acting clips, Adventure/Formal outfit skins, three outfit PNG previews and a Walk GIF. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character. A saved OpenBone/MediaPipe `.pose.json` track can also be retargeted onto a copied rig with `node src/cli.js character motion --project hero.obone --track walk.pose.json --animation Walk`; this uses OpenBone's native `animate_from_pose_track`, validates the result and renders a GIF preview. The initial video tracking pass still requires the connected OpenBone editor; reusing a saved track does not.
+The native template builds an editable sample rig, two-leg IK, dialogue mouth attachments, outfit skins and PNG previews using OpenBone's native structure tools. It deliberately does **not** create Blink/Idle/Walk/Run/Talk/Wave/Jump/Point clips or author animation keys. A second workflow imports user-prepared layered character projects and calls OpenBone's native `auto_rig` tool, preserving the original source file. See [the character creator guide](docs/character-creator.md) for usage and current limitations. This remains a modular flat-vector starter, not a high-detail illustrated character. A saved OpenBone/MediaPipe `.pose.json` track can be applied to a copied rig with `node src/cli.js character motion --project hero.obone --track walk.pose.json --animation Walk`; this uses OpenBone's native `animate_from_pose_track`, validates the result and renders a GIF preview. The initial video tracking pass still requires the connected OpenBone editor; reusing a saved track does not.
 
 ## Character construction and outfit consistency
 
-The character builder first interprets a free-form description with the optional local Ollama model, validates the resulting design specification, and then builds editable bones, slots, vector attachments, IK constraints, skins, expression sets, and animation clips through OpenBone's native MCP tools.
+The character builder first interprets a free-form description with the optional local Ollama model, validates the resulting design specification, and then builds editable bones, slots, vector attachments, IK constraints, skins and expression sets through OpenBone's native MCP tools. Motion is supplied separately through native OpenBone clips or pose-track capture; Scenario Brain does not author the animation keys.
 
 Outfit skins are appearance alternatives, not alternate skeletons. Their attachments must preserve the base rig's local geometry: body silhouette, limb lengths, limb-axis rotations, and shoe offsets are reused from the selected character proportions. This prevents a tall, heavy, or traditionally dressed character from snapping to a generic 43-pixel template when the user switches outfits.
 
