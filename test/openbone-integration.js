@@ -138,7 +138,7 @@ try {
   const autoProjectPath = autoProjects["generated-hero"];
   assert.ok(autoProjectPath, "automatic story character creation must return a retargeted native rig");
   assert.equal((await stat(autoProjectPath)).size > 1000, true, "automatic character motion transfer must save a new native project");
-  const autoRetargetPreviewPath = autoProjectPath.replace(/\\.obone$/iu, "-retarget-preview.gif");
+  const autoRetargetPreviewPath = autoProjectPath.replace(/\.obone$/iu, "-retarget-preview.gif");
   assert.equal((await stat(autoRetargetPreviewPath)).size > 1000, true, "automatic character retargeting must render a native GIF preview");
   assert.equal((await readFile(autoRetargetPreviewPath)).subarray(0, 3).toString("ascii"), "GIF", "automatic retarget preview must be a real GIF");
   await call(client, "open_project", { path: autoProjectPath });
