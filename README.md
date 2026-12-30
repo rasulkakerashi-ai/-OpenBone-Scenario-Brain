@@ -30,7 +30,7 @@ This repository is an orchestration layer, not a replacement for OpenBone. OpenB
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
 - Optional local Ollama interpretation for free-form story text, followed by deterministic schema validation.
-- One-click Browser Studio sample-character creation with native OpenBone rig, PNG previews and an animated Walk GIF; no imported character or Ollama required.
+- One-click Browser Studio sample-character structure creation through OpenBone's native rig/shape tools, with PNG previews; motion clips are not synthesized by Scenario Brain.
 - Continuous scene timeline and duration control.
 - Read-only OpenBone MCP inspection and document validation.
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
