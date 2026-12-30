@@ -19,8 +19,12 @@ export async function captureNativeVideoMotion(client, options = {}) {
   const video = resolve(String(options.video));
   const track = resolve(String(options.track));
   const output = resolve(String(options.output ?? input.replace(/\.obone$/iu, "") + "-capture.obone"));
-  if (input === output) throw new Error("Capture output must differ from the source project.");
-  if (track === input || track === output || track === video || output === video) throw new Error("Capture outputs must be separate from the source project and reference video.");
+  const comparable = value => process.platform === "win32" ? value.toLowerCase() : value;
+  const paths = { input: comparable(input), video: comparable(video), track: comparable(track), output: comparable(output) };
+  if (paths.input === paths.output) throw new Error("Capture output must differ from the source project.");
+  if (paths.input === paths.video || paths.track === paths.input || paths.track === paths.output || paths.track === paths.video || paths.output === paths.video) {
+    throw new Error("Capture outputs must be separate from the source project and reference video.");
+  }
   if (!track.toLowerCase().endsWith(".pose.json")) throw new Error("Pose-track output must end in .pose.json.");
   const start = Number(options.start ?? 0);
   const end = options.end == null ? undefined : Number(options.end);
@@ -50,7 +54,7 @@ export async function captureNativeVideoMotion(client, options = {}) {
     }
   }
   let outputCreated = false;
-  let trackCreated = false;
+  let trackingStarted = false;
   try {
     await copyFile(input, output, constants.COPYFILE_EXCL);
     outputCreated = true;
@@ -70,15 +74,19 @@ export async function captureNativeVideoMotion(client, options = {}) {
       ...(options.smoothing == null ? {} : { smoothing: Number(options.smoothing) }),
       ...(options.tolerance == null ? {} : { tolerance: Number(options.tolerance) })
     };
+    trackingStarted = true;
     const tracked = await client.callTool({ name: "animate_from_video", arguments: args });
-    try { await access(track); trackCreated = true; } catch {}
     if (tracked?.isError) throw new Error("OpenBone video tracking failed. Confirm the editor is open and MCP is connected: " + resultText(tracked));
     const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
     if (saved?.isError) throw new Error("OpenBone could not save the captured project: " + resultText(saved));
     return { project: output, video, track, tracking: resultText(tracked) || toolText(tracked), saved: true };
   } catch (error) {
     if (outputCreated) await unlink(output).catch(() => {});
-    if (trackCreated) await unlink(track).catch(() => {});
+    // The destination was proven absent before tracking began, so a partially
+    // written pose file is ours to roll back even if the native call throws.
+    if (trackingStarted) {
+      try { await access(track); await unlink(track); } catch {}
+    }
     throw error;
   }
 }
