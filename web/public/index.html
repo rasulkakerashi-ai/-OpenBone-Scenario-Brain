@@ -64,7 +64,7 @@
         <div class="panel">
           <div class="section-head"><div><h2>اجرای سناریو روی صحنه</h2><p>ابتدا فایل صحنهٔ .obone را در بخش پروژه بارگذاری کن.</p></div></div>
           <label for="stage-project">فایل صحنه</label><select id="stage-project"><option value="">هنوز فایلی بارگذاری نشده</option></select>
-          <label for="character-project">فایل کاراکتر (اختیاری)</label><select id="character-project"><option value="">استفاده از ریگ داخل صحنه</option></select>
+          <div class="character-rig-panel"><div class="section-head"><div><h3>ریگ شخصیت‌های سناریو</h3><p class="muted">پس از تحلیل سناریو، برای هر شخصیت فایل بومی OpenBone را جداگانه انتخاب کن.</p></div></div><div id="character-rig-selectors" class="character-rig-selectors"><p class="muted">پس از تحلیل سناریو، انتخاب ریگ هر شخصیت در اینجا نمایش داده می‌شود.</p></div></div>
           <div class="form-row"><label class="check"><input type="checkbox" id="auto-characters"> ساخت خودکار کاراکترهای سناریو</label><label class="check"><input type="checkbox" id="export-video"> خروجی MP4</label><label class="check"><input type="checkbox" id="segmented-render" disabled> رندر بخش‌بندی‌شده (موقتاً غیرفعال)</label></div><p class="muted">به‌دلیل حذف بازنویسی دستی کلیدهای حرکت، رندر بخش‌بندی‌شده تا زمان پیاده‌سازی مسیر بومی تداوم حرکت در OpenBone غیرفعال است.</p>
           <details class="panel-subsection"><summary>صدای واقعی دیالوگ و هماهنگی لب‌ها (اختیاری)</summary>
             <p class="muted">فایل‌های صوتی را ابتدا در فضای کاری بارگذاری کن؛ مسیر را از ریشهٔ فضای کاری بنویس (مثلاً imports/hero.wav). شناسهٔ بیت باید دقیقاً با شناسهٔ سناریوی کامپایل‌شده یکی باشد. برای هر شخصیت، جایگاه دهان و نام شش attachment را مطابق پروژهٔ OpenBone وارد کن.</p>
