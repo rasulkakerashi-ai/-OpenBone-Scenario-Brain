@@ -538,7 +538,7 @@ try {
   for (const characterId of ["ci_actor", "ci_friend"]) {
     const rawImportedAnimations = overlapResult.characterRigs[characterId].importedAnimations ?? [];
     const importedAnimations = Array.isArray(rawImportedAnimations) ? rawImportedAnimations : Object.values(rawImportedAnimations);
-    assert.ok(importedAnimations.some(animation => /talk/iu.test(animation.name ?? "")),
+    assert.ok(importedAnimations.some(animation => /talk/iu.test(typeof animation === "string" ? animation : (animation.name ?? animation.animationName ?? ""))),
       `the ${characterId} rig must provide its native Talk animation for dialogue`);
     assert.ok(overlapResult.characterRigs[characterId].facialSlots?.mouth,
       `the ${characterId} rig must expose a mouth slot for dialogue acting`);
