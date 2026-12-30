@@ -851,6 +851,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       sparseAdditiveOverlays: sparseOverlayReports,
       facialActing,
       nativeQuality,
+      footLockPlan: footLockTasks.map(task => ({ animation: task.arguments.animation, bones: task.arguments.bones })),
       dialogueLipSync,
       dialogueAudioTracks,
       ...(characterRigs ? {
