@@ -1,4 +1,4 @@
-import { copyFile, mkdir, unlink } from "node:fs/promises";
+import { access, copyFile, constants, mkdir, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
 
@@ -19,7 +19,7 @@ export async function captureNativeVideoMotion(client, options = {}) {
   const track = resolve(String(options.track));
   const output = resolve(String(options.output ?? input.replace(/\\.obone$/iu, "") + "-capture.obone"));
   if (input === output) throw new Error("Capture output must differ from the source project.");
-  if (track === input || track === output || track === video) throw new Error("Pose-track output must be a separate file.");
+  if (track === input || track === output || track === video || output === video) throw new Error("Capture outputs must be separate from the source project and reference video.");
   if (!track.toLowerCase().endsWith(".pose.json")) throw new Error("Pose-track output must end in .pose.json.");
   const start = Number(options.start ?? 0);
   const end = options.end == null ? undefined : Number(options.end);
@@ -40,8 +40,19 @@ export async function captureNativeVideoMotion(client, options = {}) {
   }
   await mkdir(dirname(output), { recursive: true });
   await mkdir(dirname(track), { recursive: true });
-  await copyFile(input, output);
+  for (const destination of [output, track]) {
+    try {
+      await access(destination);
+      throw new Error(`Refusing to overwrite an existing capture output: ${destination}`);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  let outputCreated = false;
+  let trackCreated = false;
   try {
+    await copyFile(input, output, constants.COPYFILE_EXCL);
+    outputCreated = true;
     const opened = await client.callTool({ name: "open_project", arguments: { path: output } });
     if (opened?.isError) throw new Error("OpenBone could not open the copied project: " + resultText(opened));
     const args = {
@@ -59,13 +70,14 @@ export async function captureNativeVideoMotion(client, options = {}) {
       ...(options.tolerance == null ? {} : { tolerance: Number(options.tolerance) })
     };
     const tracked = await client.callTool({ name: "animate_from_video", arguments: args });
+    try { await access(track); trackCreated = true; } catch {}
     if (tracked?.isError) throw new Error("OpenBone video tracking failed. Confirm the editor is open and MCP is connected: " + resultText(tracked));
     const saved = await client.callTool({ name: "save_project", arguments: { path: output } });
     if (saved?.isError) throw new Error("OpenBone could not save the captured project: " + resultText(saved));
     return { project: output, video, track, tracking: resultText(tracked) || toolText(tracked), saved: true };
   } catch (error) {
-    await unlink(output).catch(() => {});
-    await unlink(track).catch(() => {});
+    if (outputCreated) await unlink(output).catch(() => {});
+    if (trackCreated) await unlink(track).catch(() => {});
     throw error;
   }
 }
