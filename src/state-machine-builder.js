@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
 import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
-import { measureAdjacentPoseContinuity, normalizePoseSnapshot } from "./pose-continuity.js";
+import { measureAdjacentPoseContinuity } from "./pose-continuity.js";
 import { planNativeFootLockPass } from "./native-quality.js";
 import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
 
@@ -217,19 +217,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
     const flatBeats = plan.scenes.flatMap(scene => scene.beats);
     const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
-    const generatedPoseHandoffs = [];
-    // A raw clip boundary may exceed the direct continuity tolerance while a
-    // measured, verified handoff bridges it in the actual state-machine track.
-    // Report those separately instead of calling a successfully bridged cut
-    // an unresolved discontinuity.
-    const verifiedHandoffPairs = new Set(generatedPoseHandoffs
-      .filter(item => item.verified)
-      .map(item => item.fromBeatId + "\\u0000" + item.toBeatId));
-    poseContinuity.bridgedTransitions = poseContinuity.checks.filter(check =>
-      verifiedHandoffPairs.has(check.fromBeatId + "\\u0000" + check.toBeatId)
-    ).length;
-    poseContinuity.unresolvedTransitions = poseContinuity.discontinuousTransitions - poseContinuity.bridgedTransitions;
-    poseContinuity.continuousAfterHandoffs = poseContinuity.continuousTransitions + poseContinuity.bridgedTransitions;
 
     let characterTracks;
     if (!concurrent) {
@@ -418,8 +405,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       beatsCreated: flatBeats.length,
       concurrent,
       characterLayers: layerReports,
-      poseHandoffsCreated: generatedPoseHandoffs.length,
-      poseHandoffs: generatedPoseHandoffs,
       rootMotionRebase,
       duration: renderDuration,
       storyDuration: plan.duration,
