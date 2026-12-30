@@ -37,7 +37,10 @@ export function inspectNativeBehaviorCompatibility(sourceDocument, targetDocumen
   for (const id of machine.scripts ?? []) {
     const script = scripts.get(id);
     if (!script) throw new Error(`State machine references missing script: ${id}`);
-    for (const match of script.code.matchAll(/ob\\.(?:bone|setBone)\\(\\s*["']([^"']+)["']/g)) requiredBones.add(match[1]);
+    for (const match of script.code.matchAll(/ob\.(?:bone|setBone)\(\s*["']([^"']+)["']/g)) requiredBones.add(match[1]);
+    for (const match of script.code.matchAll(/["']bone["']\s*:\s*["']([^"']+)["']/g)) requiredBones.add(match[1]);
+    const feet = script.code.match(/(?:const|let)\s+feet\s*=\s*\[([\s\S]*?)\]/);
+    if (feet) for (const match of feet[1].matchAll(/["']([^"']+)["']/g)) requiredBones.add(match[1]);
   }
   for (const state of states) {
     if (state.animation) requiredAnimations.add(animations.get(state.animation)?.name ?? state.animation);
