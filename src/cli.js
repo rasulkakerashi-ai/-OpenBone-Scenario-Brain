@@ -31,7 +31,7 @@ function usage() {
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character capture --project character.obone --video reference.mp4 --track walk.pose.json [--out character-capture.obone] [--start 0 --end 3] [--front-side left|right]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
-  console.log("  node src/cli.js character retarget --project target.obone --source donor.obone [--animations idle,walk,jump] [--map bones.json] [--on-conflict rename|replace|skip] [--out target-retargeted.obone]");
+  console.log("  node src/cli.js character retarget --project target.obone --source donor.obone [--animations idle,walk,jump] [--map bones.json] [--on-conflict rename|replace|skip] [--scale 1.0] [--out target-retargeted.obone]");
   console.log("  node src/cli.js character map --project imported-character.obone");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
