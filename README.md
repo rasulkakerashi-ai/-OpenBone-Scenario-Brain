@@ -36,8 +36,8 @@ Implemented:
 - Action/dialogue matching against real animation clips, with explicit JSON overrides.
 - Native OpenBone clip matching and explicit rejection of unmatched beats; no automatic custom bone-keyframe synthesis in the sequence executor.
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
-- Measured pose-boundary diagnostics and verified pose-handoff clips.
-- Occurrence-specific animation clips and measured root-motion rebasing without modifying reusable source clips.
+- Measured pose-boundary diagnostics; custom pose-handoff key generation has been removed.
+- Reuse of native source clips without custom root-motion rebasing; unsupported root continuity is reported rather than patched with hand-authored keys.
 - Optional MP4/WebM export through OpenBone only after explicit animation-quality acceptance (`OPENBONE_QUALITY_ACCEPTED=true`).
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
@@ -45,28 +45,17 @@ Implemented:
 - Multi-character imports using one existing `.obone` rig per declared character.
 - Long-form rendering architecture that splits stories at beat boundaries and carries measured per-character root positions forward; final MP4 joining remains gated until quality acceptance.
 
-**Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Simultaneous beats across different characters run on independent OpenBone state-machine layers with a shared timeline. On one character, one action may overlap one dialogue beat: the action stays on the base layer and dialogue uses OpenBone's native additive layer. Other same-character overlap combinations (action/action or dialogue/dialogue) are still rejected pending explicit body-part choreography. Pose-continuity diagnostics skip overlapping pairs because they are concurrent layers, not sequential handoffs. Characters use dialogue-aware initial blocking: the most frequent nearby speaker/responder exchange is placed as an adjacent focus pair, while explicit cast order remains stable. Imported rigs are placed using those calculated stage positions, and generated speaking/look clips receive a small directional head-and-torso gaze offset toward the focus partner. This is a first-pass rig-local rotation heuristic, not full eye tracking or calibrated facing; per-scene movement, physical interaction choreography and camera-aware staging remain future work. The segmented renderer still accepts sequential stories only and rejects overlapping plans; each OpenBone render is limited to 20 seconds before segmentation. Cross-segment continuity carries measured hip/pelvis/root translation, not full-body pose, and keeps a fixed stage artboard/camera. Camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Simple nod and listening reactions are generated as restrained head/torso keyframes when the rig exposes those bones. Unmatched dialogue is not silently replaced with idle.
+**Current limits:** multi-character builds require one existing `.obone` rig per declared character and a stage `.obone` project. Simultaneous beats across different characters use native OpenBone state-machine layers. One action plus one dialogue beat may overlap on a character only when compatible native clips exist; an additive layer is not a body-part mask. Unmatched beats are rejected before animation edits—Scenario Brain no longer synthesizes walk, gesture, dialogue, facial, root-motion or handoff keyframes. Root-motion rebasing and pose-handoff generation have been removed from the executor; source clips are preserved and continuity diagnostics report any discontinuity. Automatic facial-expression/blink key planning has also been removed; use authored native facial clips and OpenBone's native `lip_sync`. The pinned 0.6.2 catalog does not expose `lock_feet`, so foot-contact cleanup must not be claimed as available. Segmented rendering is temporarily disabled because its previous cross-segment continuity depended on custom root-motion keys. Each native OpenBone render remains limited to 20 seconds. Camera moves, scene transitions and audio mixing are still future work.
 
 ### Long-form rendering
 
-Stories can be rendered as real OpenBone segments and joined into one MP4 without cutting an action or dialogue beat in half:
+**Temporarily disabled in native-only mode.** The previous segmented renderer depended on custom root-motion key rebasing between segments, which violates the project's OpenBone-only animation rule. The planner-only `segment` command may still produce a `.segments.json` plan without editing an OpenBone project. Do not use `render-segments` until a verified native OpenBone cross-segment workflow replaces that custom rebasing.
 
-```bash
-node src/cli.js render-segments story.txt \
-  --project path/to/clean-stage.obone \
-  --character sara=path/to/sara.obone \
-  --character ali=path/to/ali.obone \
-  --max-seconds 18 --max-beats 10 \
-  --out-dir rendered-story --ollama
-```
-
-The command creates a separate stage-project copy for each segment, renders a GIF preview and MP4 for every segment, carries measured root positions forward per character, then joins the MP4 files with FFmpeg. It writes `render-manifest.json` with source time ranges, actual render durations, file sizes and cross-segment root-continuity checks. The fixed stage artboard is copied unchanged, and multi-character spacing uses the full story cast order so a character does not jump horizontally just because another character is absent from one segment.
-
-The existing `segment` command still writes a planning-only `.segments.json` manifest without touching OpenBone. If a beat exceeds the segment limit, rendering stops rather than silently cutting dialogue or motion. Use a clean stage project as the `--project` input; the renderer copies it for each segment. Multi-character stories need one `--character id=rig.obone` argument per declared character. FFmpeg-based MP4 joining is disabled until animation quality is explicitly accepted. Segment renders currently carry root translation and fixed camera framing; full-body pose handoffs across segment boundaries, camera moves, scene transitions and audio mixing remain future work.
+Single native OpenBone renders remain limited to 20 seconds. Longer stories must wait for a native solution rather than being silently joined through the old custom path.
 
 ## FFmpeg quality gate
 
-The project defaults to native OpenBone GIF previews and does not probe or invoke FFmpeg before the animation-quality milestone is accepted. MP4/WebM export and long-form MP4 joining are guarded in the orchestration layer. After the user has reviewed a real OpenBone output and explicitly accepted its quality, set the environment variable OPENBONE_QUALITY_ACCEPTED=true; GitHub Actions reads the repository Actions variable with the same name to enable optional FFmpeg integration coverage. Merely having FFmpeg installed does not enable it.
+The project defaults to native OpenBone GIF previews and does not probe or invoke FFmpeg before the animation-quality milestone is accepted. MP4/WebM export is guarded in the orchestration layer. Long-form segmented rendering is additionally disabled until native cross-segment continuity is available. After the user has reviewed a real OpenBone output and explicitly accepted its quality, set the environment variable OPENBONE_QUALITY_ACCEPTED=true; GitHub Actions reads the repository Actions variable with the same name to enable optional FFmpeg integration coverage. Merely having FFmpeg installed does not enable it.
 
 See [the quality acceptance checklist](docs/QUALITY_ACCEPTANCE.md) before changing this gate.
 
