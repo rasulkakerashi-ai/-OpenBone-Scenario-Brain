@@ -25,7 +25,7 @@ A lightweight, cross-platform project focused on one job: **turn a written 2D an
 
 This repository is an orchestration layer, not a replacement for OpenBone. OpenBone remains responsible for rigging, animation editing, rendering, validation and export. Its MCP server exposes those editor operations to the automation client.
 
-## Current milestone: 1.0 — real segmented rendering and video joining
+## Current milestone: native-only motion enforcement
 
 Implemented:
 - Persian/English scenario compiler with character roles, actions and dialogue.
@@ -43,7 +43,7 @@ Implemented:
 - Automated tests and Linux/Windows CI.
 - Real OpenBone MCP integration tests that create temporary rigs, verify motion and continuity, and render native GIF previews by default; MP4 export and FFmpeg joining are opt-in only after quality acceptance.
 - Multi-character imports using one existing `.obone` rig per declared character.
-- Long-form rendering architecture that splits stories at beat boundaries and carries measured per-character root positions forward; final MP4 joining remains gated until quality acceptance.
+- Planner-only story segmentation remains available; actual segmented rendering is disabled until cross-segment continuity can be handled natively.
 
 **Current limits:** multi-character builds require one existing `.obone` rig per declared character and a stage `.obone` project. Simultaneous beats across different characters use native OpenBone state-machine layers. One action plus one dialogue beat may overlap on a character only when compatible native clips exist; an additive layer is not a body-part mask. Unmatched beats are rejected before animation edits—Scenario Brain no longer synthesizes walk, gesture, dialogue, facial, root-motion or handoff keyframes. Root-motion rebasing and pose-handoff generation have been removed from the executor; source clips are preserved and continuity diagnostics report any discontinuity. Automatic facial-expression/blink key planning has also been removed; use authored native facial clips and OpenBone's native `lip_sync`. The pinned 0.6.2 catalog does not expose `lock_feet`, so foot-contact cleanup must not be claimed as available. Segmented rendering is temporarily disabled because its previous cross-segment continuity depended on custom root-motion keys. Each native OpenBone render remains limited to 20 seconds. Camera moves, scene transitions and audio mixing are still future work.
 
