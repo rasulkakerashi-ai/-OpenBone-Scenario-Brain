@@ -176,7 +176,7 @@ Example:
 }
 ```
 
-The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on the matched native dialogue clip. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
+The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on a per-beat copy of the matched native dialogue clip, leaving the reusable source clip untouched. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
 
 
 ## Long-story segmented rendering from the browser studio
