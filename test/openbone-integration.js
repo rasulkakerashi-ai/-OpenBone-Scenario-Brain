@@ -536,7 +536,8 @@ try {
   assert.equal(overlapResult.characterRigs.ci_actor.gazeDirection, 1, "the left speaker should look toward the right-hand dialogue partner");
   assert.equal(overlapResult.characterRigs.ci_friend.gazeDirection, -1, "the right speaker should look toward the left-hand dialogue partner");
   for (const characterId of ["ci_actor", "ci_friend"]) {
-    const importedAnimations = overlapResult.characterRigs[characterId].importedAnimations ?? [];
+    const rawImportedAnimations = overlapResult.characterRigs[characterId].importedAnimations ?? [];
+    const importedAnimations = Array.isArray(rawImportedAnimations) ? rawImportedAnimations : Object.values(rawImportedAnimations);
     assert.ok(importedAnimations.some(animation => /talk/iu.test(animation.name ?? "")),
       `the ${characterId} rig must provide its native Talk animation for dialogue`);
     assert.ok(overlapResult.characterRigs[characterId].facialSlots?.mouth,
