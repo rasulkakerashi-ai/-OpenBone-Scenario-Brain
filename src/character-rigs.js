@@ -157,17 +157,11 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
     const facialSlots = {};
     const stageSlots = afterSkeleton.slots ?? after.slots ?? [];
-    const sourceMouthSlots = (source.skeleton.slots ?? []).filter(slot =>
-      /mouth/iu.test(String(slot.name ?? "")) ||
-      Object.keys(defaultSkin?.attachments?.[slot.id] ?? {}).some(name => /^mouth_/u.test(name))
-    );
-    // OpenBone versions differ in whether imported slot IDs are preserved.
-    // First use the import delta, then fall back to the unique newly visible
-    // slot whose name retains the source facial-slot name (including suffixes).
+    // OpenBone may rename imported slots. The ID delta identifies slots added
+    // by this import; a name-prefix fallback handles renamed facial slots.
     const resolveImportedSlot = sourceSlot => addedSlots.find(slot => slot.name === sourceSlot.name) ??
-      addedSlots.find(slot => new RegExp(String(sourceSlot.name).replace(/[.*+?^${}()|[\]\\]/g, "\\    const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
-    const facialSlots = {};"), "iu").test(String(slot.name ?? ""))) ??
-      stageSlots.find(slot => !beforeSlotIds.has(slot.id) && String(slot.name ?? "").toLowerCase().startsWith(String(sourceSlot.name ?? "").toLowerCase()));
+      stageSlots.find(slot => !beforeSlotIds.has(slot.id) &&
+        String(slot.name ?? "").toLowerCase().startsWith(String(sourceSlot.name ?? "").toLowerCase()));
     for (const sourceSlot of source.skeleton.slots ?? []) {
       const sourceBoneName = (source.skeleton.bones ?? []).find(bone => bone.id === sourceSlot.bone)?.name;
       const importedBone = [root, ...rigBones].find(bone => bone.name === sourceBoneName);
