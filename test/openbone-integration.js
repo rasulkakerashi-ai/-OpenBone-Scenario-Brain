@@ -41,19 +41,15 @@ function createSpokenDialogueWav(path) {
 // This fixture authors its source clips directly through OpenBone's native
 // editor tools. Production Scenario Brain only copies those native keys with
 // paste_keys; it never calculates or writes replacement motion curves.
-async function addNativeFixtureClips(client, character, rootBone) {
+async function addNativeFixtureClips(client, character) {
   await call(client, "create_animation", { name: "Walk", duration: 2 });
   await call(client, "set_keys", {
-    animation: "Walk", target: "bone", id: rootBone.id ?? rootBone.name, property: "x", replace: true,
-    keys: [{ time: 0, value: 0 }, { time: 1, value: 30 }, { time: 2, value: 60 }]
-  });
-  await call(client, "set_keys", {
     animation: "Walk", target: "bone", id: character.boneIds["left-foot-target"], property: "y", replace: true,
-    keys: [{ time: 0, value: 0 }, { time: 0.5, value: 18 }, { time: 1, value: 0 }, { time: 1.5, value: 18 }, { time: 2, value: 0 }]
+    keys: [{ time: 0, value: 0 }, { time: 0.65, value: 0 }, { time: 1, value: 18 }, { time: 1.35, value: 18 }, { time: 2, value: 0 }]
   });
   await call(client, "set_keys", {
     animation: "Walk", target: "bone", id: character.boneIds["right-foot-target"], property: "y", replace: true,
-    keys: [{ time: 0, value: 18 }, { time: 0.5, value: 0 }, { time: 1, value: 18 }, { time: 1.5, value: 0 }, { time: 2, value: 18 }]
+    keys: [{ time: 0, value: 18 }, { time: 0.65, value: 18 }, { time: 1, value: 0 }, { time: 1.35, value: 0 }, { time: 2, value: 18 }]
   });
   await call(client, "set_keys", {
     animation: "Walk", target: "bone", id: character.boneIds["left-thigh"], property: "rotation", replace: true,
@@ -103,10 +99,7 @@ try {
   assert.equal((await stat(characterPreviewPath)).size > 1000, true);
 
   await call(client, "open_project", { path: projectPath });
-  const skeleton = JSON.parse(await call(client, "get_document", { section: "skeleton" }));
-  const rootBone = skeleton.bones.find(bone => bone.name === "root" || bone.id === "root" || !bone.parent);
-  assert.ok(rootBone, "the native project must expose its root bone");
-  await addNativeFixtureClips(client, created, rootBone);
+  await addNativeFixtureClips(client, created);
   const sourceBefore = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkBefore = sourceBefore.find(animation => animation.name === "Walk");
   const talkBefore = sourceBefore.find(animation => animation.name === "Talk");
@@ -117,7 +110,7 @@ try {
   const plan = compileScenario(parseScenario([
     "Character: hero | Hero",
     "Scene: Garden",
-    "Action: hero | walks to the gate | 2 | 0",
+    "Action: hero | walks in place | 2 | 0",
     "Dialogue: hero | Hello there | 2 | 1"
   ].join("\n")), { fps: 24 });
   assert.equal(plan.hasOverlaps, true);
@@ -144,7 +137,10 @@ try {
   assert.ok(result.occurrenceClips.every(item => item.copiedKeys > 0), "native source keys must be copied with OpenBone paste_keys");
   assert.equal(result.generatedMotions.length, 0, "Scenario Brain must not synthesize motion");
   assert.equal(result.rootMotionRebase.status, "skipped", "root motion must remain native and unmodified");
-  assert.ok(result.nativeQuality.some(item => item.tool === "lock_feet"), "OpenBone native foot locking must target the copied Walk clip");
+  const footLock = result.nativeQuality.find(item => item.tool === "lock_feet");
+  assert.ok(footLock, "OpenBone native foot locking must target the copied Walk clip");
+  const footLockReport = JSON.parse(footLock.result);
+  assert.ok(Object.values(footLockReport.contacts ?? {}).some(contacts => contacts.length > 0), "the native foot-lock pass must detect real stance contacts");
   assert.equal(result.dialogueLipSync[0]?.status, "applied", "OpenBone native lip_sync should process the supplied WAV");
   assert.equal(result.dialogueAudioTracks[0]?.status, "applied");
   assert.equal(result.dialogueAudioTracks[0]?.lipSync, true);
