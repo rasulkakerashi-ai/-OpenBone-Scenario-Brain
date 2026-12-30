@@ -203,7 +203,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
-    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter, boneIdsByCharacter });
+    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter });
 
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
