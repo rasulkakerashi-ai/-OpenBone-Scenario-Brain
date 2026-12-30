@@ -170,7 +170,7 @@ export async function createProceduralCharacter(client, options = {}) {
     // its parent's endpoint so the native two-bone IK chain is contiguous.
     const shin = await bone(`${side}-shin`, thigh, legLength, 0, shinLength, 0);
     const foot = await bone(`${side}-foot`, shin, shinLength, 0, 18 * heightScale, 90);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -85 * heightScale + depthOffset, 0, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, hipX, -85 * heightScale + depthOffset, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "left", softness: 2, stretch: false
@@ -183,7 +183,7 @@ export async function createProceduralCharacter(client, options = {}) {
   // Arms are behind the torso; forearms and hands remain independently poseable.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const armX = viewMode === "profile" ? (side === "right" ? 10.5 : 8.5) * buildScale : sign * 23 * buildScale;
+    const armX = viewMode === "profile" ? 9.5 * buildScale : sign * 23 * buildScale;
     const upper = await bone(`${side}-upper-arm`, root, armX, 55 * heightScale, 31 * heightScale, -90 + (viewMode === "profile" ? 0 : sign * 10));
     const fore = await bone(`${side}-forearm`, upper, 31 * heightScale, 0, 28 * heightScale, sign * -3);
     const hand = await bone(`${side}-hand`, fore, 28 * heightScale, 0, 12 * heightScale, 90);
