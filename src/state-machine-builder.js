@@ -317,6 +317,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           motion = buildProceduralMotion(beat, motionBones, plan.title, {
             gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
+            travelRootId: characterRigs?.[beat.characterId]?.rootId,
             travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs, inferMotionType(beat)) : 1,
             travelDistance: characterRigs && ["approach", "retreat"].includes(inferMotionType(beat))
               ? inferCharacterTravelDistance(beat, plan, characterRigs, inferMotionType(beat))
@@ -401,6 +402,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           const motion = buildProceduralMotion(beat, motionBones, plan.title, {
             gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
+            travelRootId: characterRigs?.[beat.characterId]?.rootId,
             travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
           });
           const overlayPlan = planSparseAdditiveOverlay({ motion, bones: motionBones });
