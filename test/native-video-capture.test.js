@@ -74,6 +74,27 @@ test("video capture rejects missing paths and invalid ranges before touching Ope
   assert.deepEqual(client.calls, []);
 });
 
+
+test("video capture rejects missing or non-file inputs before contacting OpenBone", async t => {
+  const files = await fixture(t);
+  const client = fakeClient();
+  await rm(files.video);
+  await assert.rejects(() => captureNativeVideoMotion(client, files), /Reference video is missing or cannot be accessed/);
+  assert.deepEqual(client.calls, []);
+
+  await writeFile(files.video, "video fixture");
+  await rm(files.project);
+  await assert.rejects(() => captureNativeVideoMotion(client, files), /Source OpenBone project is missing or cannot be accessed/);
+  assert.deepEqual(client.calls, []);
+
+  await writeFile(files.project, "source rig");
+  const directoryVideo = join(files.dir, "video-directory");
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(directoryVideo);
+  await assert.rejects(() => captureNativeVideoMotion(client, { ...files, video: directoryVideo }), /Reference video must be a regular file/);
+  assert.deepEqual(client.calls, []);
+});
+
 test("video capture requires OpenBone's connected-editor tracker", async t => {
   const files = await fixture(t);
   const client = {
