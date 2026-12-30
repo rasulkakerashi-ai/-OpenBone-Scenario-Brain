@@ -51,8 +51,10 @@ test("imports separate character rigs and preserves character-specific clip owne
     const rigs = await importCharacterRigs(
       { }, plan, paths, "stage-root", call, () => {}
     );
-    assert.equal(rigs.alice.bones.length, 1);
-    assert.equal(rigs.bob.bones.length, 1);
+    assert.equal(rigs.alice.bones.length, 2);
+    assert.equal(rigs.bob.bones.length, 2);
+    assert.equal(rigs.alice.bones[0].id, "alice-container", "the imported character root must be retained for whole-rig motion");
+    assert.equal(rigs.bob.bones[0].id, "bob-container", "each character keeps its own imported root");
     assert.equal(rigs.alice.x, -70);
     assert.equal(rigs.bob.x, 70);
     assert.equal(calls.filter(item => item.name === "import_data").length, 2);
@@ -163,7 +165,8 @@ test("directs approach and retreat toward the named or nearest staged partner", 
   };
   assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "approaches Guard" }, plan, rigs), 1);
   assert.equal(inferCharacterTravelDirection({ characterId: "sara", content: "moves closer" }, plan, rigs), 1);
-  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs), -1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "backs away from Sara" }, plan, rigs, "retreat"), 1);
+  assert.equal(inferCharacterTravelDirection({ characterId: "guard", content: "approaches Sara" }, plan, rigs, "approach"), -1);
   assert.equal(inferCharacterTravelDirection({ characterId: "ali", content: "approaches Sara" }, plan, rigs), -1);
 });
 
