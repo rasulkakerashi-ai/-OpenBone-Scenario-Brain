@@ -733,7 +733,12 @@ try {
       "approach must move toward its addressed partner, retreat away, and the second character toward Arin");
     assert.deepEqual(travelMotions.map(item => Math.sign(item.travelDistance)), [1, -1, -1],
       "reported root displacement must be signed in the actual stage-travel direction");
+    const distanceAnimations = JSON.parse(toolText(await client.callTool({
+      name: "get_document",
+      arguments: { section: "animations" }
+    })));
     const measuredTravel = [];
+    const rootTrackDiagnostics = [];
     for (let index = 0; index < travelMotions.length; index += 1) {
       const motion = travelMotions[index];
       const rig = distanceResult.characterRigs[motion.characterId];
@@ -755,13 +760,22 @@ try {
       const endRoot = findRoot(endPose);
       assert.ok(startRoot && endRoot, "OpenBone must return measured world poses for the imported character root");
       const actualDelta = Number((endRoot.worldX - startRoot.worldX).toFixed(3));
+      const clip = distanceAnimations.find(animation => animation.name === occurrence.animationName);
+      const rootTrack = clip?.timelines?.find(track => track.target === "bone" && track.id === rig.rootId && track.property === "x");
+      rootTrackDiagnostics.push({
+        characterId: motion.characterId, type: motion.type, clip: occurrence.animationName,
+        rootId: rig.rootId, plannedDirection: motion.travelDirection, plannedDistance: motion.travelDistance,
+        rootTrackKeys: rootTrack?.keys ?? null,
+        startWorldX: startRoot.worldX, endWorldX: endRoot.worldX, actualDelta
+      });
+      measuredTravel.push({ characterId: motion.characterId, type: motion.type, planned: motion.travelDistance, actual: actualDelta });
       assert.equal(Math.sign(actualDelta), motion.travelDirection,
         "the evaluated OpenBone root must move in the planned world-space direction");
       assert.ok(Math.abs(actualDelta) > 1 && Math.abs(actualDelta) <= 105,
         "the evaluated OpenBone root must travel a real, bounded distance");
-      measuredTravel.push({ characterId: motion.characterId, type: motion.type, planned: motion.travelDistance, actual: actualDelta });
     }
     console.log("DISTANCE_AWARE_NATIVE_POSE_CHECKS " + JSON.stringify(measuredTravel));
+    console.log("DISTANCE_AWARE_ROOT_TRACK_DIAGNOSTICS " + JSON.stringify(rootTrackDiagnostics));
     assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
     if (canExportMp4) {
       assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
