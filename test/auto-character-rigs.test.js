@@ -71,3 +71,24 @@ test("requires automatic character creation when a motion donor is supplied", as
     /requires --auto-characters/
   );
 });
+
+test("uses distinct safe filenames for Persian character IDs", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scenario-brain-persian-ids-"));
+  const client = {};
+  try {
+    const projects = await ensureScenarioCharacterRigs({ characters: [
+      { id: "قهرمان", name: "قهرمان" },
+      { id: "دوست", name: "دوست" }
+    ] }, {
+      autoCharacters: true,
+      characterOutputDir: directory,
+      client,
+      createCharacter: async (_client, options) => writeFile(options.output, "native rig")
+    });
+    assert.notEqual(projects["قهرمان"], projects["دوست"]);
+    assert.match(projects["قهرمان"], /character-1\\.obone$/);
+    assert.match(projects["دوست"], /character-2\\.obone$/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
