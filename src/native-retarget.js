@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
+import { transferNativeSceneBehavior } from "./native-scene-behavior.js";
 
 function parseToolJson(result, label) {
   const text = toolText(result);
@@ -85,6 +86,16 @@ export async function retargetNativeAnimations(client, options = {}) {
     if (!addedAnimations.length && onConflict !== "replace") {
       throw new Error("OpenBone did not add any animation clips. Check the source rig compatibility and conflict setting.");
     }
+    let behaviorTransfer = null;
+    if (options.behaviorMachine) {
+      const targetDocument = await invoke(client, "get_document", { section: "all" }, "checking target compatibility for native scene behavior");
+      behaviorTransfer = await transferNativeSceneBehavior(client, {
+        sourceDocument,
+        targetDocument,
+        machineName: options.behaviorMachine,
+        targetMachineName: options.targetBehaviorMachine
+      });
+    }
     const validation = await invoke(client, "validate", { hints: true }, "validating the retargeted project");
     if (validation.valid === false || validation.ok === false || (Array.isArray(validation.issues) && validation.issues.length)) {
       throw new Error("Retargeted project validation failed: " + JSON.stringify(validation.issues));
@@ -125,6 +136,7 @@ export async function retargetNativeAnimations(client, options = {}) {
         report: retarget
       },
       validation,
+      ...(behaviorTransfer ? { behaviorTransfer } : {}),
       preview: previewResult?.path ?? (previewError ? null : preview),
       ...(previewError ? { previewError } : {})
     };

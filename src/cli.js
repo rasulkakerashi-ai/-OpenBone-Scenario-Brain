@@ -53,6 +53,7 @@ export function parseOptions(argv, startIndex) {
     else if (argv[i] === "--on-conflict" && argv[i + 1]) options.onConflict = argv[++i];
     else if (argv[i] === "--scale" && argv[i + 1]) options.scale = Number(argv[++i]);
     else if (argv[i] === "--motion-donor" && argv[i + 1]) options.motionDonor = argv[++i];
+    else if (argv[i] === "--motion-behavior-machine" && argv[i + 1]) options.motionBehaviorMachine = argv[++i];
     else if (argv[i] === "--motion-animations" && argv[i + 1]) {
       const names = argv[++i].split(",").map(name => name.trim()).filter(Boolean);
       if (!names.length) throw new Error("--motion-animations requires one or more comma-separated clip names.");
@@ -169,7 +170,8 @@ export async function ensureScenarioCharacterRigs(plan, options = {}) {
           project: output,
           source: options.motionDonor,
           output: retargetOutput,
-          animations: options.motionAnimations
+          animations: options.motionAnimations,
+          behaviorMachine: options.motionBehaviorMachine
         });
         projects[character.id] = result.project;
       } else {
