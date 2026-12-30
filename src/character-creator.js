@@ -111,6 +111,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "creating the character project");
 
   const spec = options.spec ?? {};
+  const viewMode = options.viewMode === "profile" ? "profile" : "front";
   const bodySpec = spec.body ?? {};
   const appearance = spec.appearance ?? {};
   const buildScale = ({ slim:0.88, average:1, athletic:1.04, stocky:1.16, heavy:1.28 })[bodySpec.build] ?? 1;
@@ -239,15 +240,18 @@ export async function createProceduralCharacter(client, options = {}) {
     }
   }
 
-  for (const side of ["left", "right"]) {
+  // A profile character must not retain a pair of front-facing eyes.
+  // Keep the near-side eye and suppress the far-side facial features.
+  const visibleEyeSides = viewMode === "profile" ? ["right"] : ["left", "right"];
+  for (const side of visibleEyeSides) {
     const sign = side === "left" ? -1 : 1;
-    const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
+    const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: viewMode === "profile" ? 16 : sign * 12, y: 17, width: viewMode === "profile" ? 9 : 10, height: 15 }, palette.white, palette.outline, 1.5);
     await invoke(client, "add_shape", {
       slot: eyeSlot, name: "eye-closed", shape: "ellipse",
-      x: sign * 12, y: 17, width: 11, height: 2.5,
+      x: viewMode === "profile" ? 16 : sign * 12, y: 17, width: 11, height: 2.5,
       fill: palette.skin, stroke: palette.outline, strokeWidth: 1.5, activate: false
     }, `adding ${side} blink attachment`);
-    await part(`${side}-iris`, head, "ellipse", { x: sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
+    await part(`${side}-iris`, head, "ellipse", { x: viewMode === "profile" ? 19 : sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
   }
   await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
   await part("right-ear", head, "ellipse", { x: 28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
@@ -255,7 +259,9 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("right-eyebrow", head, "rect", { x: 12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
   await part("left-eye-glint", head, "ellipse", { x: -13, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
   await part("right-eye-glint", head, "ellipse", { x: 11, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
-  await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
+  await part("nose", head, "ellipse", viewMode === "profile"
+    ? { x: 28, y: 7, width: 11, height: 7 }
+    : { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
 
   // Native mouth attachments follow the same naming contract used by the
   // dialogue/lip-sync pipeline: one rest shape plus five phoneme-friendly poses.
@@ -494,7 +500,7 @@ export async function createProceduralCharacter(client, options = {}) {
     out: walkPreviewPath, transparent: false
   }, "exporting the native Walk animation preview");
   return {
-    name, designSpec: spec, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
+    name, designSpec: spec, viewMode, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
