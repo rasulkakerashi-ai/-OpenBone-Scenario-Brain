@@ -64,7 +64,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
+    "create_animation", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
     ...(concurrent ? ["add_layer"] : []),
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
