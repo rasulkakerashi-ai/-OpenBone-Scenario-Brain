@@ -254,6 +254,10 @@ async function handleApi(req,res,url) {
       try { data=JSON.parse(result.stdout); } catch {}
     }
     const workspaceRelative=path=>path && resolve(path).startsWith(WORK+sep)?resolve(path).slice(WORK.length+1).split(sep).join("/"):null;
+    if(data && mode==="build") {
+      data.previewWorkspacePath=workspaceRelative(data.previewPath);
+      data.exportWorkspacePath=workspaceRelative(data.exportPath);
+    }
     if(data && mode==="render-segments") {
       data.finalVideoWorkspacePath=workspaceRelative(data.finalVideoPath);
       data.manifestWorkspacePath=workspaceRelative(data.manifestPath);
