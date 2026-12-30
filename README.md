@@ -194,6 +194,16 @@ node src/cli.js character retarget --project target.obone --source donor.obone -
 
 Omit `--animations` to transfer all source clips. Use `--map bones.json` only when the native name/body-part matching needs a user-confirmed override. The default conflict policy is `rename`, so existing target clips are not silently replaced.
 
+### Automatic native motion for generated story characters
+
+When **ساخت خودکار کاراکترهای سناریو** is enabled, the Browser Studio can also accept a donor `.obone` project. Scenario Brain creates each missing character rig, then calls OpenBone's native `retarget_animations` tool to transfer the selected donor clips into a separate validated project copy. Choose the character view to match the donor. Omit the clip list to transfer all donor animations. This keeps generated characters from starting with an empty motion inventory while still avoiding custom keyframe synthesis.
+
+CLI example:
+
+```bash
+node src/cli.js build story.txt --project stage.obone --auto-characters --motion-donor examples/walker.obone --motion-animations idle,walk,jump --character-view-mode profile
+```
+
 ## Native motion-first workflow
 
 Before changing the orchestration layer, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). Do not add custom rigging or animation logic. It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
