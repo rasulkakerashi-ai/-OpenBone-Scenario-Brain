@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, stat, readdir, realpath } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat, readdir, realpath, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -181,6 +181,43 @@ async function handleApi(req,res,url) {
     const report=JSON.parse(result.stdout);
     const info=await stat(output);
     return json(res,200,{ok:true,result:report,file:{name:basename(output),path:output.slice(WORK.length+1).split(sep).join("/"),size:info.size}});
+  }
+  if(req.method==="POST" && url.pathname==="/api/retarget-motion") {
+    const target=await ensureWorkspaceFile(safeWorkspacePath(input.project));
+    const source=await ensureWorkspaceFile(safeWorkspacePath(input.source));
+    if(resolve(target)===resolve(source))throw new Error("پروژهٔ هدف و منبع حرکت باید دو فایل متفاوت باشند.");
+    const stamp=Date.now()+"-"+randomUUID().slice(0,6);
+    const output=join(OUTPUTS,basename(target,extname(target))+"-retargeted-"+stamp+".obone");
+    const preview=join(OUTPUTS,basename(target,extname(target))+"-retarget-preview-"+stamp+".gif");
+    const args=["character","retarget","--project",target,"--source",source,"--out",output,"--preview",preview];
+    if(input.animations!==undefined && input.animations!==null && input.animations!=="") {
+      const animations=Array.isArray(input.animations)?input.animations:String(input.animations).split(",").map(name=>name.trim()).filter(Boolean);
+      if(!animations.length || animations.some(name=>typeof name!=="string"||!name.trim()))throw new Error("نام کلیپ‌های حرکتی نامعتبر است.");
+      args.push("--animations",animations.join(","));
+    }
+    if(input.onConflict!==undefined)args.push("--on-conflict",String(input.onConflict));
+    if(input.scale!==undefined)args.push("--scale",String(input.scale));
+    let mappingPath=null;
+    if(input.mapping!==undefined && input.mapping!==null && input.mapping!=="") {
+      let mapping;
+      try { mapping=typeof input.mapping==="string"?JSON.parse(input.mapping):input.mapping; }
+      catch { throw new Error("نگاشت استخوان‌ها باید JSON معتبر باشد."); }
+      if(!mapping||typeof mapping!=="object"||Array.isArray(mapping))throw new Error("نگاشت استخوان‌ها باید یک شیء JSON باشد.");
+      mappingPath=join(OUTPUTS,"retarget-mapping-"+stamp+".json");
+      await writeFile(mappingPath,JSON.stringify(mapping,null,2),"utf8");
+      args.push("--map",mappingPath);
+    }
+    try {
+      const result=await runCli(args,30*60*1000);
+      const report=JSON.parse(result.stdout);
+      const outputInfo=await stat(output);
+      const relative=path=>resolve(path).startsWith(WORK+sep)?resolve(path).slice(WORK.length+1).split(sep).join("/"):null;
+      let previewFile=null;
+      try { const info=await stat(preview); previewFile={name:basename(preview),path:relative(preview),size:info.size}; } catch {}
+      return json(res,200,{ok:true,result:report,file:{name:basename(output),path:relative(output),size:outputInfo.size},preview:previewFile});
+    } finally {
+      if(mappingPath)await unlink(mappingPath).catch(()=>{});
+    }
   }
   if(req.method==="POST" && url.pathname==="/api/rig") {
     const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
