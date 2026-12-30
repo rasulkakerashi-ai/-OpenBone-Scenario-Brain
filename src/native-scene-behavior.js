@@ -138,6 +138,20 @@ export async function transferNativeSceneBehavior(client, options = {}) {
     }
   }
 
+  for (const binding of machine.bindings ?? []) {
+    await call(client, "add_binding", {
+      stateMachine: machineTarget,
+      input: inputMap.get(binding.input)?.name ?? binding.input,
+      target: binding.target,
+      object: binding.object,
+      property: binding.property,
+      ...(binding.inMin !== undefined ? { inMin: binding.inMin } : {}),
+      ...(binding.inMax !== undefined ? { inMax: binding.inMax } : {}),
+      outMin: binding.outMin,
+      outMax: binding.outMax
+    });
+  }
+
   for (let index = 0; index < (machine.layers ?? []).length; index++) {
     const sourceLayer = machine.layers[index];
     const layerName = layerNames[index];
