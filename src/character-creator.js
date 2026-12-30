@@ -389,10 +389,11 @@ export async function createProceduralCharacter(client, options = {}) {
       }, `keying ${name} motion`);
     }
   }
-  await animation("Blink", 0.18, [
-    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.45, "eye-closed"], [1, "left-eye-white"]], "slot", "stepped"],
-    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.45, "eye-closed"], [1, "right-eye-white"]], "slot", "stepped"]
-  ]);
+  await animation("Blink", 0.18, visibleEyeSides.map(side => [
+    slots[`${side}-eye-white`], "attachment",
+    [[0, `${side}-eye-white`], [0.45, "eye-closed"], [1, `${side}-eye-white`]],
+    "slot", "stepped"
+  ]));
   await animation("Idle", 2, [
     [torso, "y", [[0, 0], [0.25, 1.5], [0.5, 2], [0.75, 1.5], [1, 0]]],
     [torso, "rotation", [[0, 0], [0.5, 0.6], [1, 0]]],
@@ -401,9 +402,12 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-upper-arm"], "rotation", [[0, 0], [0.5, -1.2], [1, 0]]],
     [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
     [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]],
-    // Natural idle includes two quick blinks; the loop begins and ends with open eyes.
-    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.18, "left-eye-white"], [0.205, "eye-closed"], [0.245, "left-eye-white"], [0.72, "left-eye-white"], [0.745, "eye-closed"], [0.785, "left-eye-white"], [1, "left-eye-white"]], "slot", "stepped"],
-    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.18, "right-eye-white"], [0.205, "eye-closed"], [0.245, "right-eye-white"], [0.72, "right-eye-white"], [0.745, "eye-closed"], [0.785, "right-eye-white"], [1, "right-eye-white"]], "slot", "stepped"]
+    // Natural idle includes two quick blinks; only authored eyes receive keys.
+    ...visibleEyeSides.map(side => [
+      slots[`${side}-eye-white`], "attachment",
+      [[0, `${side}-eye-white`], [0.18, `${side}-eye-white`], [0.205, "eye-closed"], [0.245, `${side}-eye-white`], [0.72, `${side}-eye-white`], [0.745, "eye-closed"], [0.785, `${side}-eye-white`], [1, `${side}-eye-white`]],
+      "slot", "stepped"
+    ])
   ]);
   // Eight-phase grounded gait: stance holds the setup ground line (-85),
   // while the opposite foot lifts, swings, lands and compresses before support swaps.
