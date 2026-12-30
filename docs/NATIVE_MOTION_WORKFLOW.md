@@ -17,7 +17,7 @@ OpenBone can rig and animate artwork, but the verified MCP catalog does not expo
 3. Check the rig in the setup pose with `inspect_pose` and `render_frame`. Confirm that the near/far limbs and foot targets are correctly identified.
 4. Capture a side-view reference clip with one clearly visible person. Use `animate_from_video` from the connected OpenBone editor to track it and save the tracking data as a `.pose.json` file. This tool requires the connected editor/browser tracker.
 5. Apply the saved track to the target rig with `animate_from_pose_track`. This is the headless/repeatable stage; configure the bone-to-body-part mapping explicitly when names are ambiguous. Set `frontSide` to match the rig's near/front side.
-6. Use `smooth_keys` only when the tracked result has jitter. Then use `lock_feet` on the per-beat occurrence clip, not on reusable source clips.
+6. Use `smooth_keys` only when the tracked result has jitter. The pinned 0.6.2 live catalog does not expose `lock_feet`, so do not claim automatic foot locking is available; rely on the pose track's native IK-target tracking and inspect stance frames.
 7. Use `inspect_pose` at representative contact and swing frames, then render a short GIF with `render_gif`. Reject the take if planted feet slide, legs cross unnaturally, or the silhouette stops reading as side profile.
 8. Retarget a proven take with `retarget_animations` only after bone mapping and scale have been checked. Retargeting does not replace correct profile artwork or a correct target rig.
 
@@ -66,7 +66,7 @@ The capture and retarget stages are deliberately separate: the capture copy is a
 | Track a reference video | `animate_from_video` | Requires connected editor/browser tracker |
 | Reapply saved body tracking | `animate_from_pose_track` | Requires a previously saved `.pose.json` |
 | Smooth noisy tracking | `smooth_keys` | Use only for jitter, not as a generic quality filter |
-| Reduce foot sliding | `lock_feet` | Needs correctly identified foot/ankle/IK targets |
+| Foot-contact cleanup | No verified `lock_feet` tool in pinned 0.6.2 catalog | Use native pose-track IK targets and inspect contact frames; do not synthesize a replacement foot-lock solver |
 | Inspect actual pose | `inspect_pose` | Use at stance and swing frames |
 | Reuse motion on another rig | `retarget_animations` | Depends on correct bone mapping and scale |
 | Convert front-view artwork into profile artwork | No verified native tool | Requires profile art / view-specific parts |
