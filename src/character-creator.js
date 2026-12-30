@@ -187,9 +187,12 @@ export async function createProceduralCharacter(client, options = {}) {
     const upper = await bone(`${side}-upper-arm`, root, armX, 55 * heightScale, 31 * heightScale, -90 + (viewMode === "profile" ? 0 : sign * 10));
     const fore = await bone(`${side}-forearm`, upper, 31 * heightScale, 0, 28 * heightScale, sign * -3);
     const hand = await bone(`${side}-hand`, fore, 28 * heightScale, 0, 12 * heightScale, 90);
-    await part(`${side}-sleeve`, upper, "ellipse", { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 }, palette.shirt);
-    await part(`${side}-forearm-skin`, fore, "ellipse", { x: 14 * heightScale, y: 0, width: 15, height: 28 * heightScale, rotation: 90 }, palette.skin);
-    await part(`${side}-palm`, hand, "ellipse", { x: 5 * heightScale, y: 0, width: 18, height: 17 }, palette.skin);
+    // In profile, render only the near arm; keep the far bone chain for rig compatibility.
+    if (viewMode !== "profile" || side === "right") {
+      await part(`${side}-sleeve`, upper, "ellipse", { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 }, palette.shirt);
+      await part(`${side}-forearm-skin`, fore, "ellipse", { x: 14 * heightScale, y: 0, width: 15, height: 28 * heightScale, rotation: 90 }, palette.skin);
+      await part(`${side}-palm`, hand, "ellipse", { x: 5 * heightScale, y: 0, width: 18, height: 17 }, palette.skin);
+    }
   }
 
   const torso = await bone("torso", root, 0, 0, 74 * heightScale);
