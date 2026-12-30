@@ -21,7 +21,7 @@ function normalizeCharacterText(value) {
  * An explicitly named character wins; otherwise the nearest staged partner
  * is used, with the dialogue focus direction as a final fallback.
  */
-export function inferCharacterTravelDirection(beat, plan, rigs) {
+export function inferCharacterTravelDirection(beat, plan, rigs, type = "approach") {
   const current = rigs?.[beat?.characterId];
   const currentX = Number(current?.x);
   const fallback = Math.sign(current?.gazeDirection ?? 0) || 1;
@@ -40,7 +40,8 @@ export function inferCharacterTravelDirection(beat, plan, rigs) {
   const target = named ?? others.sort((a, b) =>
     Math.abs(Number(a.rig.x) - currentX) - Math.abs(Number(b.rig.x) - currentX)
   )[0];
-  return Math.sign(Number(target.rig.x) - currentX) || fallback;
+  const towardPartner = Math.sign(Number(target.rig.x) - currentX) || fallback;
+  return type === "retreat" ? -towardPartner : towardPartner;
 }
 
 /**
@@ -142,18 +143,46 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     const x = stageBlocking.positions[character.id];
     if (!Number.isFinite(x)) throw new Error('Character "' + character.id + '" is missing from the stable stage positions.');
     await call(client, "update_bone", { bone: root.id, x });
+    // Keep the in-memory rig descriptor aligned with OpenBone's updated stage root.
+    // Procedural timelines use these values as their absolute starting coordinates.
+    root.x = x;
     onMutation();
 
     const rigBones = descendantsOf(afterSkeleton.bones ?? after.bones ?? [], root.id);
     const rigBoneIds = new Set([root.id, ...rigBones.map(bone => bone.id)]);
-    const addedSlots = (afterSkeleton.slots ?? []).filter(slot => rigBoneIds.has(slot.bone));
+    // Slot ownership can be remapped independently of bone IDs during import.
+    // Identify this import's slots by the stage-before/stage-after ID delta;
+    // this is reliable even when OpenBone rewrites slot.bone references.
+    const addedSlots = (afterSkeleton.slots ?? after.slots ?? []).filter(slot => !beforeSlotIds.has(slot.id));
     const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
     const facialSlots = {};
+    const stageSlots = afterSkeleton.slots ?? after.slots ?? [];
+    if ((source.skeleton.slots ?? []).some(slot => /mouth/iu.test(String(slot.name ?? "")))) {
+      console.log("SCENARIO_BRAIN_FACIAL_SLOT_DIAGNOSTIC", JSON.stringify({
+        characterId: character.id,
+        sourceSlots: (source.skeleton.slots ?? []).filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
+        sourceSkinKeys: Object.keys(defaultSkin?.attachments ?? {}),
+        sourceMouthAttachments: defaultSkin?.attachments?.[(source.skeleton.slots ?? []).find(slot => /mouth/iu.test(String(slot.name ?? "")) )?.id] ?? null,
+        mappedMouthCandidates: stageSlots.filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone, isAdded: !beforeSlotIds.has(slot.id) })),
+        afterSlotCount: stageSlots.length,
+        beforeSlotCount: beforeSlotIds.size,
+        afterMouthSlots: stageSlots.filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
+        addedSlotCount: addedSlots.length
+      }));
+    }
+    // OpenBone may rename imported slots. The ID delta identifies slots added
+    // by this import; a name-prefix fallback handles renamed facial slots.
+    const resolveImportedSlot = sourceSlot => addedSlots.find(slot => slot.name === sourceSlot.name) ??
+      stageSlots.find(slot => !beforeSlotIds.has(slot.id) &&
+        String(slot.name ?? "").toLowerCase().startsWith(String(sourceSlot.name ?? "").toLowerCase()));
     for (const sourceSlot of source.skeleton.slots ?? []) {
       const sourceBoneName = (source.skeleton.bones ?? []).find(bone => bone.id === sourceSlot.bone)?.name;
       const importedBone = [root, ...rigBones].find(bone => bone.name === sourceBoneName);
+      // OpenBone may remap imported bone IDs (and slot ownership) while
+      // importing a rig. Prefer the exact slot name, then resolve facial
+      // slots from the newly-added imported slots without assuming IDs match.
       const importedSlot = addedSlots.find(slot => slot.name === sourceSlot.name && (!importedBone || slot.bone === importedBone.id)) ??
-        addedSlots.find(slot => /mouth/iu.test(String(slot.name ?? "")) && (!importedBone || slot.bone === importedBone.id));
+        resolveImportedSlot(sourceSlot);
       const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
       if (/mouth/iu.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
         if (attachments.length && importedSlot?.id) {
@@ -196,7 +225,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       gazeTargetId: gazeTargetId ?? null,
       gazeDirection,
       facialSlots,
-      bones: rigBones,
+      // Keep the imported character container root in the motion rig: stage travel must move the entire character, not only its pelvis.
+      bones: [root, ...rigBones],
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []
     };

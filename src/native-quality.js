@@ -1,7 +1,7 @@
 import { inferMotionType } from "./procedural-motion.js";
 
 const LOCOMOTION = new Set(["walk", "run", "approach", "retreat"]);
-const FOOT_TARGET = /(?:^|[ _-])(?:foot|feet|ankle|paw)(?:[ _-]?(?:ik|target))?(?:[ _-]?(?:l|r|left|right))?$|^(?:ik|target)[ _-]?(?:foot|feet|ankle|paw)(?:[ _-]?(?:l|r|left|right))?(?:$|[ _-])/iu;
+const FOOT_TARGET = /(?:foot|feet|ankle|paw)/iu;
 
 /**
  * Build a conservative plan for OpenBone's native lock_feet tool.
@@ -24,7 +24,11 @@ export function planNativeFootLockPass({ plan, matching, characterRigs, bones, a
       arguments: {
         animation: match.animationName,
         bones: targets.map(bone => String(bone.id ?? bone.name)),
-        fps: plan.fps ?? 30
+        fps: plan.fps ?? 30,
+        // Loosen native contact detection for short retreat steps: height=1 disables
+        // the default height gate, while threshold=1 accepts slower planted frames.
+        threshold: 1,
+        height: 1
       }
     });
   }

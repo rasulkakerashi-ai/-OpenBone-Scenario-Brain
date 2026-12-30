@@ -111,6 +111,7 @@ export async function createProceduralCharacter(client, options = {}) {
   }, "creating the character project");
 
   const spec = options.spec ?? {};
+  const viewMode = options.viewMode === "profile" ? "profile" : "front";
   const bodySpec = spec.body ?? {};
   const appearance = spec.appearance ?? {};
   const buildScale = ({ slim:0.88, average:1, athletic:1.04, stocky:1.16, heavy:1.28 })[bodySpec.build] ?? 1;
@@ -150,36 +151,48 @@ export async function createProceduralCharacter(client, options = {}) {
   }
 
   const legLength = 43 * heightScale, shinLength = 39 * heightScale;
-  const hipWidth = 25 * buildScale, torsoWidth = 53 * buildScale, torsoHeight = 72 * heightScale;
-  const headWidth = 59 * headScale, headHeight = 69 * headScale;
+  // A profile rig is built as a narrow side silhouette, not a front rig with one eye hidden.
+  const hipWidth = (viewMode === "profile" ? 8 : 25) * buildScale;
+  const torsoWidth = (viewMode === "profile" ? 22 : 53) * buildScale;
+  const torsoHeight = 72 * heightScale;
+  const headWidth = (viewMode === "profile" ? 43 : 59) * headScale;
+  const headHeight = 69 * headScale;
 
   // Legs: independent thigh, shin and foot chains.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const thigh = await bone(`${side}-thigh`, root, sign * hipWidth, -4, legLength, -90);
+    // In profile view both legs occupy almost the same depth plane. A
+    // front-view +/-hipWidth spread makes the gait read as a frontal pose.
+    const hipX = viewMode === "profile" ? (side === "left" ? -1.5 : 1.5) : sign * hipWidth;
+    const depthOffset = viewMode === "profile" ? (side === "left" ? -1.5 : 1.5) : 0;
+    const thigh = await bone(`${side}-thigh`, root, hipX, -4 + depthOffset, legLength, -90);
     // OpenBone bones extend along their local +X axis. Place each child at
     // its parent's endpoint so the native two-bone IK chain is contiguous.
     const shin = await bone(`${side}-shin`, thigh, legLength, 0, shinLength, 0);
     const foot = await bone(`${side}-foot`, shin, shinLength, 0, 18 * heightScale, 90);
-    const footTarget = await bone(`${side}-foot-target`, root, sign * hipWidth, -85 * heightScale, 0, 0);
+    const footTarget = await bone(`${side}-foot-target`, root, hipX, -85 * heightScale + depthOffset, 0, 0);
     await invoke(client, "add_ik_constraint", {
       name: `${side}-leg-ik`, bones: [thigh, shin], target: footTarget,
       mix: 1, bendPositive: side === "left", softness: 2, stretch: false
     }, `adding ${side} leg inverse kinematics`);
-    await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: 19 * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
-    await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: 16 * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
-    await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: 15 * buildScale }, palette.shoes);
+    await part(`${side}-trouser`, thigh, "rect", { x: legLength / 2, y: 0, width: (viewMode === "profile" ? 14 : 19) * buildScale, height: legLength, rotation: 90, radius: 8 }, palette.trousers);
+    await part(`${side}-shin-piece`, shin, "rect", { x: shinLength / 2, y: 0, width: (viewMode === "profile" ? 12 : 16) * buildScale, height: shinLength, rotation: 90, radius: 7 }, palette.trousers);
+    await part(`${side}-shoe`, foot, "ellipse", { x: 9 * heightScale, y: -2, width: 30 * buildScale, height: (viewMode === "profile" ? 12 : 15) * buildScale }, palette.shoes);
   }
 
   // Arms are behind the torso; forearms and hands remain independently poseable.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1;
-    const upper = await bone(`${side}-upper-arm`, root, sign * 23 * buildScale, 55 * heightScale, 31 * heightScale, -90 + sign * 10);
+    const armX = viewMode === "profile" ? 9.5 * buildScale : sign * 23 * buildScale;
+    const upper = await bone(`${side}-upper-arm`, root, armX, 55 * heightScale, 31 * heightScale, -90 + (viewMode === "profile" ? 0 : sign * 10));
     const fore = await bone(`${side}-forearm`, upper, 31 * heightScale, 0, 28 * heightScale, sign * -3);
     const hand = await bone(`${side}-hand`, fore, 28 * heightScale, 0, 12 * heightScale, 90);
-    await part(`${side}-sleeve`, upper, "ellipse", { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 }, palette.shirt);
-    await part(`${side}-forearm-skin`, fore, "ellipse", { x: 14 * heightScale, y: 0, width: 15, height: 28 * heightScale, rotation: 90 }, palette.skin);
-    await part(`${side}-palm`, hand, "ellipse", { x: 5 * heightScale, y: 0, width: 18, height: 17 }, palette.skin);
+    // In profile, render only the near arm; keep the far bone chain for rig compatibility.
+    if (viewMode !== "profile" || side === "right") {
+      await part(`${side}-sleeve`, upper, "ellipse", { x: 15.5 * heightScale, y: 0, width: 20 * buildScale, height: 31 * heightScale, rotation: 90 }, palette.shirt);
+      await part(`${side}-forearm-skin`, fore, "ellipse", { x: 14 * heightScale, y: 0, width: 15, height: 28 * heightScale, rotation: 90 }, palette.skin);
+      await part(`${side}-palm`, hand, "ellipse", { x: 5 * heightScale, y: 0, width: 18, height: 17 }, palette.skin);
+    }
   }
 
   const torso = await bone("torso", root, 0, 0, 74 * heightScale);
@@ -189,14 +202,18 @@ export async function createProceduralCharacter(client, options = {}) {
     ? { points: [-torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.46, 69 * heightScale, torsoWidth * 0.62, -3, -torsoWidth * 0.62, -3] }
     : { x: 0, y: 34 * heightScale, width: outfitStyle === "formal" ? torsoWidth * 0.92 : torsoWidth, height: torsoHeight, radius: outfitStyle === "work" ? 5 : 13 };
   await part("shirt-body", torso, torsoShape, torsoGeometry, palette.shirt);
-  await part("shirt-badge", torso, "ellipse", { x: 0, y: 46, width: 15, height: 15 }, palette.accent, palette.outline, 2);
+  await part("shirt-badge", torso, "ellipse", { x: viewMode === "profile" ? 9 : 0, y: 46, width: viewMode === "profile" ? 5 : 15, height: 15 }, palette.accent, palette.outline, 2);
   await part("shirt-collar", torso, "polygon", { points: [-10, 70, 0, 60, 10, 70, 5, 58, -5, 58] }, palette.white, palette.outline, 1.5);
-  await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
-  await part("shirt-pocket-flap", torso, "polygon", { points: [9, 43, 21, 43, 15, 37] }, palette.accent, palette.outline, 1);
-  await part("shirt-left-seam", torso, "rect", { x: -18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
-  await part("shirt-right-seam", torso, "rect", { x: 18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
-  await part("shirt-button-1", torso, "ellipse", { x: 0, y: 27, width: 3, height: 3 }, palette.accent, palette.accent, 0);
-  await part("shirt-button-2", torso, "ellipse", { x: 0, y: 18, width: 3, height: 3 }, palette.accent, palette.accent, 0);
+  if (viewMode !== "profile") {
+    await part("shirt-pocket", torso, "rect", { x: 15, y: 35, width: 11, height: 15, radius: 2 }, palette.shirt, palette.outline, 1.2);
+    await part("shirt-pocket-flap", torso, "polygon", { points: [9, 43, 21, 43, 15, 37] }, palette.accent, palette.outline, 1);
+  }
+  if (viewMode !== "profile") {
+    await part("shirt-left-seam", torso, "rect", { x: -18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
+    await part("shirt-right-seam", torso, "rect", { x: 18, y: 29, width: 2, height: 35, radius: 1 }, "#ffffff", "#ffffff", 0);
+    await part("shirt-button-1", torso, "ellipse", { x: 0, y: 27, width: 3, height: 3 }, palette.accent, palette.accent, 0);
+    await part("shirt-button-2", torso, "ellipse", { x: 0, y: 18, width: 3, height: 3 }, palette.accent, palette.accent, 0);
+  }
   await part("belt", torso, "rect", { x: 0, y: 1, width: 39, height: 7, radius: 2 }, "#5b4034", palette.outline, 1.5);
   await part("belt-buckle", torso, "rect", { x: 0, y: 1, width: 8, height: 8, radius: 1 }, palette.accent, palette.outline, 1);
 
@@ -204,11 +221,13 @@ export async function createProceduralCharacter(client, options = {}) {
   await part("neck-skin", neck, "rect", { x: 0, y: 1, width: 17, height: 22, radius: 5 }, palette.skin);
 
   const head = await bone("head", neck, 0, 18 * heightScale, 48 * headScale);
-  await part("face", head, "ellipse", { x: 0, y: 18 * headScale, width: headWidth, height: headHeight }, palette.skin);
-  await part("left-ear-inner", head, "ellipse", { x: -29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
-  await part("right-ear-inner", head, "ellipse", { x: 29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
-  await part("left-cheek", head, "ellipse", { x: -17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
-  await part("right-cheek", head, "ellipse", { x: 17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
+  await part("face", head, "ellipse", { x: viewMode === "profile" ? 5 : 0, y: 18 * headScale, width: headWidth, height: headHeight }, palette.skin);
+  if (viewMode !== "profile") {
+    await part("left-ear-inner", head, "ellipse", { x: -29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
+    await part("right-ear-inner", head, "ellipse", { x: 29, y: 12, width: 6, height: 10 }, "#c98578", "#c98578", 0);
+    await part("left-cheek", head, "ellipse", { x: -17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
+    await part("right-cheek", head, "ellipse", { x: 17, y: 3, width: 10, height: 5 }, "#d98f82", "#d98f82", 0);
+  }
   const hairStyle = appearance.hairStyle ?? "short";
   if (hairStyle !== "bald") {
     const hairGeometry = hairStyle === "long" ? { x:0,y:43,width:62*headScale,height:31*headScale } : hairStyle === "curly" ? { x:0,y:45,width:68*headScale,height:39*headScale } : { x:0,y:43,width:62*headScale,height:31*headScale };
@@ -239,23 +258,35 @@ export async function createProceduralCharacter(client, options = {}) {
     }
   }
 
-  for (const side of ["left", "right"]) {
+  // A profile character must not retain a pair of front-facing eyes.
+  // Keep the near-side eye and suppress the far-side facial features.
+  const visibleEyeSides = viewMode === "profile" ? ["right"] : ["left", "right"];
+  for (const side of visibleEyeSides) {
     const sign = side === "left" ? -1 : 1;
-    const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: sign * 12, y: 17, width: 10, height: 15 }, palette.white, palette.outline, 1.5);
+    const eyeSlot = await part(`${side}-eye-white`, head, "ellipse", { x: viewMode === "profile" ? 16 : sign * 12, y: 17, width: viewMode === "profile" ? 9 : 10, height: 15 }, palette.white, palette.outline, 1.5);
     await invoke(client, "add_shape", {
       slot: eyeSlot, name: "eye-closed", shape: "ellipse",
-      x: sign * 12, y: 17, width: 11, height: 2.5,
+      x: viewMode === "profile" ? 16 : sign * 12, y: 17, width: 11, height: 2.5,
       fill: palette.skin, stroke: palette.outline, strokeWidth: 1.5, activate: false
     }, `adding ${side} blink attachment`);
-    await part(`${side}-iris`, head, "ellipse", { x: sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
+    await part(`${side}-iris`, head, "ellipse", { x: viewMode === "profile" ? 19 : sign * 12, y: 16, width: 5, height: 8 }, palette.iris, palette.outline, 1);
   }
-  await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
-  await part("right-ear", head, "ellipse", { x: 28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
-  await part("left-eyebrow", head, "rect", { x: -12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
-  await part("right-eyebrow", head, "rect", { x: 12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
-  await part("left-eye-glint", head, "ellipse", { x: -13, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
-  await part("right-eye-glint", head, "ellipse", { x: 11, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
-  await part("nose", head, "ellipse", { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
+  if (viewMode === "profile") {
+    await part("right-ear", head, "ellipse", { x: -17, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+    await part("left-eyebrow", head, "rect", { x: 13, y: 29, width: 1, height: 3, radius: 1 }, palette.hair, palette.hair, 0);
+    await part("right-eyebrow", head, "rect", { x: 13, y: 29, width: 10, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
+    await part("right-eye-glint", head, "ellipse", { x: 18, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
+  } else {
+    await part("left-ear", head, "ellipse", { x: -28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+    await part("right-ear", head, "ellipse", { x: 28, y: 12, width: 13, height: 19 }, palette.skin, palette.outline, 2);
+    await part("left-eyebrow", head, "rect", { x: -12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
+    await part("right-eyebrow", head, "rect", { x: 12, y: 29, width: 12, height: 3, radius: 2 }, palette.hair, palette.hair, 0);
+    await part("left-eye-glint", head, "ellipse", { x: -13, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
+    await part("right-eye-glint", head, "ellipse", { x: 11, y: 19, width: 2.5, height: 3.5 }, palette.white, palette.white, 0);
+  }
+  await part("nose", head, "ellipse", viewMode === "profile"
+    ? { x: 28, y: 7, width: 11, height: 7 }
+    : { x: 0, y: 8, width: 5, height: 7 }, "#c98562", "#c98562", 0);
 
   // Native mouth attachments follow the same naming contract used by the
   // dialogue/lip-sync pipeline: one rest shape plus five phoneme-friendly poses.
@@ -326,6 +357,9 @@ export async function createProceduralCharacter(client, options = {}) {
       ["shirt-badge", "ellipse", { x: 0, y: 46, width: 15, height: 15 }, outfit.accent]
     ];
     for (const [slotName, shape, geometry, fill] of variants) {
+      // Profile rigs intentionally omit the far-side sleeve artwork slot.
+      // Only create skin variants for slots that exist in this view.
+      if (!slots[slotName]) continue;
       await invoke(client, "add_shape", {
         slot: slots[slotName], skin: outfit.name, name: slotName,
         shape, ...geometry, fill, stroke: palette.outline, strokeWidth: 2
@@ -383,10 +417,11 @@ export async function createProceduralCharacter(client, options = {}) {
       }, `keying ${name} motion`);
     }
   }
-  await animation("Blink", 0.18, [
-    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.45, "eye-closed"], [1, "left-eye-white"]], "slot", "stepped"],
-    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.45, "eye-closed"], [1, "right-eye-white"]], "slot", "stepped"]
-  ]);
+  await animation("Blink", 0.18, visibleEyeSides.map(side => [
+    slots[`${side}-eye-white`], "attachment",
+    [[0, `${side}-eye-white`], [0.45, "eye-closed"], [1, `${side}-eye-white`]],
+    "slot", "stepped"
+  ]));
   await animation("Idle", 2, [
     [torso, "y", [[0, 0], [0.25, 1.5], [0.5, 2], [0.75, 1.5], [1, 0]]],
     [torso, "rotation", [[0, 0], [0.5, 0.6], [1, 0]]],
@@ -395,9 +430,12 @@ export async function createProceduralCharacter(client, options = {}) {
     [bones["right-upper-arm"], "rotation", [[0, 0], [0.5, -1.2], [1, 0]]],
     [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
     [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]],
-    // Natural idle includes two quick blinks; the loop begins and ends with open eyes.
-    [slots["left-eye-white"], "attachment", [[0, "left-eye-white"], [0.18, "left-eye-white"], [0.205, "eye-closed"], [0.245, "left-eye-white"], [0.72, "left-eye-white"], [0.745, "eye-closed"], [0.785, "left-eye-white"], [1, "left-eye-white"]], "slot", "stepped"],
-    [slots["right-eye-white"], "attachment", [[0, "right-eye-white"], [0.18, "right-eye-white"], [0.205, "eye-closed"], [0.245, "right-eye-white"], [0.72, "right-eye-white"], [0.745, "eye-closed"], [0.785, "right-eye-white"], [1, "right-eye-white"]], "slot", "stepped"]
+    // Natural idle includes two quick blinks; only authored eyes receive keys.
+    ...visibleEyeSides.map(side => [
+      slots[`${side}-eye-white`], "attachment",
+      [[0, `${side}-eye-white`], [0.18, `${side}-eye-white`], [0.205, "eye-closed"], [0.245, `${side}-eye-white`], [0.72, `${side}-eye-white`], [0.745, "eye-closed"], [0.785, `${side}-eye-white`], [1, `${side}-eye-white`]],
+      "slot", "stepped"
+    ])
   ]);
   // Eight-phase grounded gait: stance holds the setup ground line (-85),
   // while the opposite foot lifts, swings, lands and compresses before support swaps.
@@ -494,7 +532,7 @@ export async function createProceduralCharacter(client, options = {}) {
     out: walkPreviewPath, transparent: false
   }, "exporting the native Walk animation preview");
   return {
-    name, designSpec: spec, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
+    name, designSpec: spec, viewMode, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],

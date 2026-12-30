@@ -68,7 +68,8 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
           typeof name === "string" && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]?\d+)?$/iu.test(name))
       : [];
     const allowedIds = rig ? [rig.rootId, ...rig.bones.map(bone => bone.id)] : null;
-    rootByCharacter[character.id] = findRootMotionBone(bones, preferred, allowedIds);
+    const importedRoot = rig ? bones.find(bone => bone.id === rig.rootId) : null;
+    rootByCharacter[character.id] = importedRoot ?? findRootMotionBone(bones, preferred, allowedIds);
   }
   const rootBoneCandidates = Object.fromEntries(plan.characters.map(character => {
     const rig = characterRigs?.[character.id];
@@ -272,6 +273,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   if (options.exportFormat && !allowedVideoFormats.has(options.exportFormat)) {
     throw new Error("Video export format must be one of: mp4, webm, avi or mov.");
   }
+  if (["mp4", "webm"].includes(options.exportFormat) && options.allowFfmpegPostProcessing !== true) {
+    throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after the user accepts the quality milestone.");
+  }
   let mutationCount = 0;
   const generatedMotions = [];
     const facialActing = [];
@@ -313,7 +317,8 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           motion = buildProceduralMotion(beat, motionBones, plan.title, {
             gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1,
+            travelRootId: characterRigs?.[beat.characterId]?.rootId,
+            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs, inferMotionType(beat)) : 1,
             travelDistance: characterRigs && ["approach", "retreat"].includes(inferMotionType(beat))
               ? inferCharacterTravelDistance(beat, plan, characterRigs, inferMotionType(beat))
               : undefined
@@ -362,6 +367,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           characterId: beat.characterId,
           type: motion.type,
           travelDirection: motion.travelDirection ?? null,
+          // The motion planner already supplies the signed displacement. Do not
+          // infer it from the first x-track: walk cycles may list foot targets first.
+          travelDistance: ["approach", "retreat"].includes(motion.type)
+            ? Number((motion.travelDirection * motion.travelDistance).toFixed(4))
+            : null,
           animation: motion.name,
           duration: motion.duration,
           boneTimelines: motion.timelines.length
@@ -392,6 +402,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
           const motion = buildProceduralMotion(beat, motionBones, plan.title, {
             gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
+            travelRootId: characterRigs?.[beat.characterId]?.rootId,
             travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
           });
           const overlayPlan = planSparseAdditiveOverlay({ motion, bones: motionBones });
@@ -840,12 +851,14 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       sparseAdditiveOverlays: sparseOverlayReports,
       facialActing,
       nativeQuality,
+      footLockPlan: footLockTasks.map(task => ({ animation: task.arguments.animation, bones: task.arguments.bones })),
       dialogueLipSync,
       dialogueAudioTracks,
       ...(characterRigs ? {
         characterRigs: Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, {
-          rootName: rig.rootName, x: rig.x, bones: rig.bones.length, importedAnimations: rig.importedAnimations.length,
-          gazeTargetId: rig.gazeTargetId, gazeDirection: rig.gazeDirection
+          rootId: rig.rootId, rootName: rig.rootName, x: rig.x, bones: rig.bones.length,
+          boneNames: rig.bones.map(bone => ({ id: bone.id, name: bone.name })), importedAnimations: rig.importedAnimations.length,
+          gazeTargetId: rig.gazeTargetId, gazeDirection: rig.gazeDirection, facialSlots: rig.facialSlots
         }]))
       } : {})
     };

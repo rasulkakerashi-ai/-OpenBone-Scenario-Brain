@@ -16,6 +16,7 @@ import { refineCharacterMeshes } from "./character-mesh.js";
 import { prepareCharacterImage } from "./character-image.js";
 import { suggestCharacterMappings } from "./character-mapping.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
+import { captureNativeVideoMotion } from "./native-video-capture.js";
 
 function usage() {
   console.log("Usage:");
@@ -27,6 +28,7 @@ function usage() {
   console.log("  node src/cli.js character create --prompt \"A tall old man with a white beard and cane\" --out characters/old-man.obone [--model qwen2.5:3b]");
   console.log("  node src/cli.js character create --name \"Story Hero\" --out characters/story-hero.obone [--skin #e8aa78] [--shirt #3978a8]");
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
+  console.log("  node src/cli.js character capture --project character.obone --video reference.mp4 --track walk.pose.json [--out character-capture.obone] [--start 0 --end 3] [--front-side left|right]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
   console.log("  node src/cli.js character map --project imported-character.obone");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
@@ -260,6 +262,41 @@ async function runCharacterMesh(argv) {
   } finally { await client.close().catch(() => {}); }
 }
 
+async function runCharacterCapture(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    if (flag === "--mirror") options.mirror = true;
+    else if (["--project","--video","--track","--out","--animation","--mapping","--start","--end","--at","--fps","--front-side","--root-motion","--mode","--smoothing","--tolerance"].includes(flag) && argv[i + 1] && !argv[i + 1].startsWith("--")) {
+      const value = argv[++i];
+      if (flag === "--project") options.project = value;
+      else if (flag === "--video") options.video = value;
+      else if (flag === "--track") options.track = value;
+      else if (flag === "--out") options.output = value;
+      else if (flag === "--animation") options.animation = value;
+      else if (flag === "--mapping") options.mapping = JSON.parse(await readFile(value, "utf8"));
+      else if (flag === "--start") options.start = Number(value);
+      else if (flag === "--end") options.end = Number(value);
+      else if (flag === "--at") options.at = Number(value);
+      else if (flag === "--fps") options.fps = Number(value);
+      else if (flag === "--front-side") options.frontSide = value;
+      else if (flag === "--root-motion") options.rootMotion = value;
+      else if (flag === "--mode") options.mode = value;
+      else if (flag === "--smoothing") options.smoothing = Number(value);
+      else if (flag === "--tolerance") options.tolerance = Number(value);
+    } else throw new Error(`Unknown or incomplete character capture option: ${flag}`);
+  }
+  if (!options.project || !options.video || !options.track) {
+    throw new Error("character capture requires --project <rig.obone> --video <reference.mp4> --track <motion.pose.json>.");
+  }
+  const client = await connectOpenBone();
+  try {
+    const result = await captureNativeVideoMotion(client, options);
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
+  } finally { await client.close().catch(() => {}); }
+}
+
 async function runCharacterMotion(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -295,6 +332,7 @@ async function runCharacterMotion(argv) {
 }
 
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "capture") return runCharacterCapture(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "map") {
     const projectIndex = argv.indexOf("--project");
@@ -355,6 +393,9 @@ async function main(argv) {
     if (!input) throw new Error("Usage: node src/cli.js render-segments <scenario.txt> --project <stage.obone> --character id=rig.obone");
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error("render-segments requires --project <stage.obone>.");
+    if (process.env.OPENBONE_QUALITY_ACCEPTED !== "true") {
+      throw new Error("Long-form MP4 joining is disabled until animation quality is explicitly accepted. Review native OpenBone GIF previews first.");
+    }
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
     const characterProjects = await ensureScenarioCharacterRigs(plan, options);
@@ -365,6 +406,7 @@ async function main(argv) {
       maxSegmentBeats: options.maxSegmentBeats ?? 12,
       outputDir: options.outputDir,
       finalVideoPath: options.exportPath,
+      allowFfmpegPostProcessing: process.env.OPENBONE_QUALITY_ACCEPTED === "true",
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,
       mouthMappings: options.mouthMappings
@@ -391,6 +433,10 @@ async function main(argv) {
     if (!input) throw new Error(`Usage: node src/cli.js ${mode} <scenario.txt> --project <project.obone>`);
     const options = parseOptions(argv, 2);
     if (!options.project) throw new Error(`${mode} requires --project <project.obone>.`);
+    if (mode === "build" && ["mp4", "webm"].includes(options.exportFormat) &&
+        process.env.OPENBONE_QUALITY_ACCEPTED !== "true") {
+      throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Review native OpenBone GIF previews first.");
+    }
     const plan = await loadScenario(input, options.fps ?? 24, options);
     const mapping = await loadMapping(options.mappingPath);
 
@@ -423,6 +469,7 @@ async function main(argv) {
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
       exportPath: options.exportPath,
+      allowFfmpegPostProcessing: process.env.OPENBONE_QUALITY_ACCEPTED === "true",
       characterProjects,
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,

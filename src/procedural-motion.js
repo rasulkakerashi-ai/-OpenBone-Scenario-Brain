@@ -145,10 +145,18 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     add(g.hips, "rotation", () => [[0, 0], [0.22, 2.8], [0.48, -1.6], [0.72, 2.2], [1, 0]]);
     add(g.hips, "y", () => [[0, 0], [0.12, type === "run" ? -2 : -1], [0.28, type === "run" ? 7 : 3], [0.5, 0], [0.72, type === "run" ? 6 : 2.5], [0.9, -1], [1, 0]]);
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
-    const travelBones = g.hips.length ? g.hips : g.roots;
+    // Prefer the imported character root so stage travel translates the complete rig.
+    // Pelvis translation is only a fallback for rigs without a dedicated root.
+    const explicitTravelRoot = options.travelRootId
+      ? bones.filter(bone => bone.id === options.travelRootId)
+      : [];
+    const travelBones = explicitTravelRoot.length
+      ? explicitTravelRoot
+      : g.roots.length ? g.roots : g.hips;
     if (travelBones.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
-      const direction = type === "retreat" ? -requestedDirection : (type === "approach" ? requestedDirection : /left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
+      // travelDirection is already the actor's world-space direction (including retreat inversion) when supplied by the character-aware planner. Do not invert retreat a second time.
+      const direction = (type === "approach" || type === "retreat") ? requestedDirection : (/left|چپ/u.test(normalize(beat.content)) ? -1 : 1);
       const requestedDistance = Number(options.travelDistance);
       const distance = (type === "approach" || type === "retreat") && Number.isFinite(requestedDistance)
         ? Math.max(0, Math.min(type === "retreat" ? 140 : 105, requestedDistance))

@@ -28,6 +28,9 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   if (maxDuration > 20) {
     throw new Error("OpenBone's current sequence renderer supports segments up to 20 seconds; use --max-seconds 20 or less.");
   }
+  if (options.allowFfmpegPostProcessing !== true) {
+    throw new Error("Long-form MP4 joining is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after acceptance.");
+  }
   const ffmpeg = options.ffmpegPath ?? process.env.FFMPEG_PATH ?? (process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
   const ffmpegCheck = spawnSync(ffmpeg, ["-version"], { encoding: "utf8", windowsHide: true });
   if (ffmpegCheck.error || ffmpegCheck.status !== 0) {

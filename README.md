@@ -38,12 +38,12 @@ Implemented:
 - State-machine construction through OpenBone MCP, clip speed adjustment, simulation, validation and GIF preview.
 - Measured pose-boundary diagnostics and verified pose-handoff clips.
 - Occurrence-specific animation clips and measured root-motion rebasing without modifying reusable source clips.
-- Optional MP4/WebM export through OpenBone when FFmpeg is installed.
+- Optional MP4/WebM export through OpenBone only after explicit animation-quality acceptance (`OPENBONE_QUALITY_ACCEPTED=true`).
 - Rollback of newly added state-machine edits if simulation, validation or preview fails.
 - Automated tests and Linux/Windows CI.
-- Real OpenBone MCP integration tests that create temporary rigs, generate seven motion types, verify per-character root/pose continuity, render GIF/MP4 output, and join long-form segments on Linux.
+- Real OpenBone MCP integration tests that create temporary rigs, verify motion and continuity, and render native GIF previews by default; MP4 export and FFmpeg joining are opt-in only after quality acceptance.
 - Multi-character imports using one existing `.obone` rig per declared character.
-- Long-form rendering that splits stories at beat boundaries, renders each segment in a fresh stage copy, carries measured per-character root positions forward, and joins MP4 segments with FFmpeg.
+- Long-form rendering architecture that splits stories at beat boundaries and carries measured per-character root positions forward; final MP4 joining remains gated until quality acceptance.
 
 **Current limits:** multi-character builds require a separate existing `.obone` project for every declared character and a stage `.obone` project to receive them. Simultaneous beats across different characters run on independent OpenBone state-machine layers with a shared timeline. On one character, one action may overlap one dialogue beat: the action stays on the base layer and dialogue uses OpenBone's native additive layer. Other same-character overlap combinations (action/action or dialogue/dialogue) are still rejected pending explicit body-part choreography. Pose-continuity diagnostics skip overlapping pairs because they are concurrent layers, not sequential handoffs. Characters use dialogue-aware initial blocking: the most frequent nearby speaker/responder exchange is placed as an adjacent focus pair, while explicit cast order remains stable. Imported rigs are placed using those calculated stage positions, and generated speaking/look clips receive a small directional head-and-torso gaze offset toward the focus partner. This is a first-pass rig-local rotation heuristic, not full eye tracking or calibrated facing; per-scene movement, physical interaction choreography and camera-aware staging remain future work. The segmented renderer still accepts sequential stories only and rejects overlapping plans; each OpenBone render is limited to 20 seconds before segmentation. Cross-segment continuity carries measured hip/pelvis/root translation, not full-body pose, and keeps a fixed stage artboard/camera. Camera pans/zooms/shots, scene transitions and audio mixing are not yet implemented. Root-motion rebasing recognizes hip/pelvis/root bone names and stops if matched source clips contain audio keys that cannot yet be copied losslessly. Procedural motion remains a conservative bone-name-driven first pass, not motion capture or professional acting; dialogue gestures are not phoneme-accurate lip sync. Simple nod and listening reactions are generated as restrained head/torso keyframes when the rig exposes those bones. Unmatched dialogue is not silently replaced with idle.
 
@@ -62,12 +62,18 @@ node src/cli.js render-segments story.txt \
 
 The command creates a separate stage-project copy for each segment, renders a GIF preview and MP4 for every segment, carries measured root positions forward per character, then joins the MP4 files with FFmpeg. It writes `render-manifest.json` with source time ranges, actual render durations, file sizes and cross-segment root-continuity checks. The fixed stage artboard is copied unchanged, and multi-character spacing uses the full story cast order so a character does not jump horizontally just because another character is absent from one segment.
 
-The existing `segment` command still writes a planning-only `.segments.json` manifest without touching OpenBone. If a beat exceeds the segment limit, rendering stops rather than silently cutting dialogue or motion. Use a clean stage project as the `--project` input; the renderer copies it for each segment. Multi-character stories need one `--character id=rig.obone` argument per declared character. FFmpeg is required for MP4 joining. Segment renders currently carry root translation and fixed camera framing; full-body pose handoffs across segment boundaries, camera moves, scene transitions and audio mixing remain future work.
+The existing `segment` command still writes a planning-only `.segments.json` manifest without touching OpenBone. If a beat exceeds the segment limit, rendering stops rather than silently cutting dialogue or motion. Use a clean stage project as the `--project` input; the renderer copies it for each segment. Multi-character stories need one `--character id=rig.obone` argument per declared character. FFmpeg-based MP4 joining is disabled until animation quality is explicitly accepted. Segment renders currently carry root translation and fixed camera framing; full-body pose handoffs across segment boundaries, camera moves, scene transitions and audio mixing remain future work.
+
+## FFmpeg quality gate
+
+The project defaults to native OpenBone GIF previews and does not probe or invoke FFmpeg before the animation-quality milestone is accepted. MP4/WebM export and long-form MP4 joining are guarded in the orchestration layer. After the user has reviewed a real OpenBone output and explicitly accepted its quality, set the environment variable OPENBONE_QUALITY_ACCEPTED=true; GitHub Actions reads the repository Actions variable with the same name to enable optional FFmpeg integration coverage. Merely having FFmpeg installed does not enable it.
+
+See [the quality acceptance checklist](docs/QUALITY_ACCEPTANCE.md) before changing this gate.
 
 ## Requirements
 
 - Node.js 20 or newer.
-- FFmpeg on PATH for MP4 export and long-form MP4 joining.
+- Native OpenBone GIF previews require no FFmpeg. MP4/WebM export and long-form joining require FFmpeg and remain disabled until explicit quality acceptance.
 - A local Ollama server and selected model only for free-form story interpretation.
 
 ## Quick start
@@ -102,7 +108,7 @@ node src/cli.js prepare story.txt --project path/to/character.obone --ollama
 node src/cli.js build story.txt --project path/to/stage.obone --character sara=path/to/sara.obone --character ali=path/to/ali.obone --ollama --export mp4
 ```
 
-The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, adding generated helper animations when needed and creating a new state machine. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` for a video file. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
+The `build` command modifies the selected OpenBone stage project by importing each `--character id=rig.obone` rig, adding generated helper animations when needed and creating a new state machine. For a single existing rig, `--character` remains optional. It validates the document, simulates the sequence and renders a uniquely named GIF preview. Add `--export mp4` only after animation quality is accepted and `OPENBONE_QUALITY_ACCEPTED=true` is set in the process environment. If sequence validation or rendering fails, it attempts to undo new edits; if optional MP4 export fails, it keeps the valid state machine and GIF and reports the export error.
 
 The browser studio also accepts per-beat dialogue recordings and explicit mouth-slot/attachment maps, then routes them through OpenBone's native audio and lip-sync tools. Dialogue recordings can be attached per dialogue beat with repeated `--dialogue-audio beat_id=voice.wav` options. For example, `build` accepts `--mouth-slot sara=Mouth` and repeated `--mouth-shape sara=rest=mouth_rest` (shapes: rest, closed, small, open, wide, round). WAV files with all six mouth attachments use OpenBone's native `lip_sync`; other supported audio files play through the native `add_audio_key` track. If lip-sync fails, audio playback falls back to `add_audio_key`. Beat IDs can be read from the compiled plan JSON. The segmented renderer accepts the same flags and resolves voice paths relative to the original stage project.
 
@@ -201,3 +207,8 @@ The scenario build panel enables segmented rendering by default. It calls the ex
 
 
 The browser storyboard now renders scene cards, per-beat timeline bars, character/dialogue labels, exact beat IDs with a copy action, and a collapsible raw JSON view. Timeline geometry is a visualization of the compiled plan; it does not pretend to edit or animate the OpenBone project.
+
+
+## Native motion-first workflow
+
+Before adding custom rigging or animation logic, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.

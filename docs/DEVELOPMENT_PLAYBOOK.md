@@ -33,12 +33,12 @@ This playbook is the visible, standing workflow for every Scenario Brain develop
 
 - **Before the animation-quality milestone is accepted:** use OpenBone's native capabilities for animation, rendering, and export. Do not introduce FFmpeg as a workaround for unfinished animation quality.
 - **After the user accepts the animation quality:** FFmpeg may be considered for long-form joining, format conversion, or post-processing where it adds real value.
-- Keep the boundary explicit in code, documentation, and reports. Do not silently enable an external rendering or animation path before that milestone.
+- Keep the boundary explicit in code, documentation, and reports. MP4/WebM export and long-form joining are guarded by OPENBONE_QUALITY_ACCEPTED=true; GitHub Actions must read the same repository variable. Do not silently enable an external rendering or animation path before that milestone.
 - If the current OpenBone version cannot perform a required operation, document the exact limitation and available native options. Do not silently substitute an external tool.
 
 ## 5. Acceptance means evidence
 
-A feature is not complete merely because code exists or a workflow is defined.
+A feature is not complete merely because code exists or a workflow is defined. Before enabling post-quality video processing, follow [the quality acceptance checklist](QUALITY_ACCEPTANCE.md) and wait for explicit user acceptance.
 
 For each batch, record:
 - What changed (files, behavior, and relevant commit/PR).

@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scenario-brain-${{ github.workflow }}-${{ github.ref }}
+  group: scenario-brain-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 on:
@@ -44,6 +44,8 @@ jobs:
 
   openbone-integration:
     name: Real OpenBone MCP integration
+    env:
+      OPENBONE_QUALITY_ACCEPTED: ${{ vars.OPENBONE_QUALITY_ACCEPTED }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -53,14 +55,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install FFmpeg for MP4 and dialogue-audio integration coverage
+      - name: Install eSpeak for offline dialogue fixtures
         timeout-minutes: 10
         run: |
           timeout 240s sudo apt-get update -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=2
-          timeout 360s sudo apt-get install -y --no-install-recommends ffmpeg espeak
-          command -v ffmpeg
+          timeout 360s sudo apt-get install -y --no-install-recommends espeak
           command -v espeak
-          ffmpeg -version
+      - name: Install FFmpeg after animation-quality acceptance
+        if: vars.OPENBONE_QUALITY_ACCEPTED == 'true'
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Discover every live OpenBone MCP tool and schema
@@ -101,6 +104,8 @@ jobs:
           name: openbone-preview-linux
           path: |
             openbone-generated-preview.gif
+            openbone-distance-aware-approach-retreat.gif
+            openbone-distance-aware-approach-retreat.mp4
             openbone-character-creator-preview.png
             openbone-character-adventure-preview.png
             openbone-character-formal-preview.png
@@ -134,6 +139,8 @@ jobs:
 
   openbone-integration-windows:
     name: Real OpenBone MCP integration / Windows
+    env:
+      OPENBONE_QUALITY_ACCEPTED: ${{ vars.OPENBONE_QUALITY_ACCEPTED }}
     runs-on: windows-latest
     needs: test
     steps:
@@ -141,7 +148,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install FFmpeg for MP4 integration coverage
+      - name: Install FFmpeg after animation-quality acceptance
+        if: vars.OPENBONE_QUALITY_ACCEPTED == 'true'
         run: choco install ffmpeg -y --no-progress
       - name: Install Scenario Brain dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
@@ -155,6 +163,8 @@ jobs:
           path: |
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
+            openbone-distance-aware-approach-retreat.gif
+            openbone-distance-aware-approach-retreat.mp4
             openbone-character-creator-preview.png
             openbone-character-adventure-preview.png
             openbone-character-formal-preview.png
