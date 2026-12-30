@@ -764,9 +764,14 @@ try {
       const rootTrack = clip?.timelines?.find(track => track.target === "bone" && track.id === rig.rootId && track.property === "x");
       const sourceClip = distanceAnimations.find(animation => animation.name === motion.animation);
       const sourceRootTrack = sourceClip?.timelines?.find(track => track.target === "bone" && track.id === rig.rootId && track.property === "x");
+      assert.ok(sourceRootTrack?.keys?.length >= 2,
+        "the generated native OpenBone source clip must contain x-translation keys for the exact imported root");
+      assert.ok(Math.abs(sourceRootTrack.keys.at(-1).value - sourceRootTrack.keys[0].value) > 1,
+        "the generated source clip must encode non-zero root displacement");
       rootTrackDiagnostics.push({
         characterId: motion.characterId, type: motion.type, clip: occurrence.animationName,
-        sourceClip: motion.animation, rootId: rig.rootId, plannedDirection: motion.travelDirection, plannedDistance: motion.travelDistance,
+        sourceClip: motion.animation, rootId: rig.rootId, rootName: rig.rootName,
+        plannedDirection: motion.travelDirection, plannedDistance: motion.travelDistance,
         sourceRootTrackKeys: sourceRootTrack?.keys ?? null,
         rootTrackKeys: rootTrack?.keys ?? null,
         startWorldX: startRoot.worldX, endWorldX: endRoot.worldX, actualDelta
