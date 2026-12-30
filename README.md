@@ -114,7 +114,7 @@ The browser studio also accepts per-beat dialogue recordings and explicit mouth-
 
 Run the real engine integration check with `npm run test:openbone`. It creates and removes its own temporary project and preview.
 
-See the [native-only architecture audit](docs/NATIVE_ONLY_ARCHITECTURE_AUDIT.md) before changing execution logic. It classifies brain responsibilities, native OpenBone operations, and remaining custom-keyframe paths. See the [OpenBone capability map](docs/openbone-capability-map.md) and the [live MCP tool catalog](docs/openbone-tool-catalog.md) before adding functionality; use `npm run openbone:catalog` to refresh the inventory from the connected server. See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [procedural motion generation](docs/procedural-motion.md) for the first generated keyframe actions.
+See the [native-only architecture audit](docs/NATIVE_ONLY_ARCHITECTURE_AUDIT.md) before changing execution logic. It classifies brain responsibilities, native OpenBone operations, and remaining custom-keyframe paths. See the [OpenBone capability map](docs/openbone-capability-map.md) and the [live MCP tool catalog](docs/openbone-tool-catalog.md) before adding functionality; use `npm run openbone:catalog` to refresh the inventory from the connected server. See [local Ollama interpretation](docs/ollama-interpreter.md) for model and endpoint options, and [deprecated legacy procedural-motion notes](docs/procedural-motion.md) for historical prototype details only.
 
 
 ## Concurrent scene timing
