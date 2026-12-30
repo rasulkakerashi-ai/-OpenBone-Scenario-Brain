@@ -435,8 +435,11 @@ try {
   ].join("\n"));
   const plan = compileScenario(scenario, { fps: 24 });
 
-  const ffmpegCheck = spawnSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], { stdio: "ignore" });
-  const canExportMp4 = ffmpegCheck.status === 0;
+  const qualityAcceptedForFfmpeg = process.env.OPENBONE_QUALITY_ACCEPTED === "true";
+  const ffmpegCheck = qualityAcceptedForFfmpeg
+    ? spawnSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], { stdio: "ignore" })
+    : { status: 1 };
+  const canExportMp4 = qualityAcceptedForFfmpeg && ffmpegCheck.status === 0;
   const videoPath = join(directory, "ci-preview.mp4");
   const facialDialogueWavPath = join(directory, "ci-facial-dialogue.wav");
   createSpokenDialogueWav(facialDialogueWavPath);
@@ -450,7 +453,7 @@ try {
       open: "mouth_open", wide: "mouth_wide", round: "mouth_round"
     } },
     previewPath,
-    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath } : {})
+    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: videoPath, allowFfmpegPostProcessing: true } : {})
   });
   assert.equal(result.status, "preview-rendered");
   const appliedFootLocks = (result.nativeQuality ?? []).filter(item => item.tool === "lock_feet" && item.status === "applied").length;
@@ -528,7 +531,7 @@ try {
         open: "mouth_open", wide: "mouth_wide", round: "mouth_round"
       }
     },
-    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: audioVideoPath } : {})
+    ...(canExportMp4 ? { exportFormat: "mp4", exportPath: audioVideoPath, allowFfmpegPostProcessing: true } : {})
   });
   assert.equal(audioResult.status, "preview-rendered");
   assert.equal(audioResult.dialogueLipSync.length, 1);
@@ -626,7 +629,8 @@ try {
       characterOrder: plan.characters.map(character => character.id),
       outputDir: segmentOutputDir,
       maxSegmentDuration: 3,
-      maxSegmentBeats: 3
+      maxSegmentBeats: 3,
+      allowFfmpegPostProcessing: true
     });
     assert.equal(segmentedResult.status, "segmented-video-rendered");
     assert.equal(segmentedResult.segmentCount, 3);
@@ -645,7 +649,7 @@ try {
 
   // A full one-minute story is rendered by OpenBone in six native 10-second
   // segments, leaving headroom for measured pose handoffs under the 20s cap.
-  let longStorySummary = { status: "skipped", reason: "FFmpeg unavailable on this runner" };
+  let longStorySummary = { status: "skipped", reason: "post-quality FFmpeg processing is disabled until explicit quality acceptance" };
   if (canExportMp4) {
   const longStoryText = await readFile(new URL("../examples/one-minute-story.txt", import.meta.url), "utf8");
   const longStoryPlan = compileScenario(parseScenario(longStoryText), { fps: 24 });
@@ -659,7 +663,8 @@ try {
     characterOrder: longStoryPlan.characters.map(character => character.id),
     outputDir: longStoryOutputDir,
     maxSegmentDuration: 10,
-    maxSegmentBeats: 20
+    maxSegmentBeats: 20,
+    allowFfmpegPostProcessing: true
   });
   assert.equal(longStoryResult.status, "segmented-video-rendered");
   assert.equal(longStoryResult.totalDuration, 60);
@@ -689,6 +694,51 @@ try {
 
   }
 
+  // Targeted distance-aware movement acceptance: this is compiled by Scenario Brain
+  // and rendered by the native OpenBone MCP engine, not a hand-authored preview.
+  {
+    const distanceStagePath = join(directory, "distance-aware-approach-retreat-stage.obone");
+    const distancePreviewPath = join(directory, "distance-aware-approach-retreat.gif");
+    const distanceVideoPath = join(directory, "distance-aware-approach-retreat.mp4");
+    const distanceStage = JSON.parse(toolText(await client.callTool({
+      name: "new_project",
+      arguments: { name: "Distance-aware Approach and Retreat", path: distanceStagePath, width: 480, height: 240 }
+    })));
+    assert.ok(distanceStage.rootBone, "OpenBone should create the distance-aware acceptance stage");
+    await addStageEnvironment(client, typeof distanceStage.rootBone === "string" ? distanceStage.rootBone : distanceStage.rootBone.id ?? distanceStage.rootBone.name);
+    const distanceScenario = parseScenario([
+      "Title: Meet, Pause and Step Back",
+      "Character: explorer | Arin | curious explorer",
+      "Character: mira | Mira | cartographer",
+      "Scene: Garden meeting",
+      "Action: explorer | approaches Mira | 1 | 0",
+      "Action: explorer | retreats from Mira | 1 | 1.2",
+      "Action: mira | approaches Arin | 1 | 2.4"
+    ].join("\n"));
+    const distancePlan = compileScenario(distanceScenario, { fps: 24 });
+    const distanceResult = await buildSequenceWithClient(client, distanceStagePath, distancePlan, {
+      characterProjects: { explorer: creatorProjectPath, mira: friendCharacterPath },
+      previewPath: distancePreviewPath,
+      ...(canExportMp4 ? { exportFormat: "mp4", exportPath: distanceVideoPath, allowFfmpegPostProcessing: true } : {})
+    });
+    assert.equal(distanceResult.status, "preview-rendered");
+    const travelMotions = distanceResult.generatedMotions.filter(item => ["approach", "retreat"].includes(item.type));
+    assert.deepEqual(travelMotions.map(item => item.type), ["approach", "retreat", "approach"]);
+    assert.ok(travelMotions.every(item => Number.isFinite(item.travelDistance) &&
+      Math.abs(item.travelDistance) > 0 && Math.abs(item.travelDistance) <= 105),
+      "native generated root translations must be finite, non-zero and bounded");
+    assert.deepEqual(travelMotions.map(item => item.travelDirection), [1, -1, -1],
+      "approach must move toward its addressed partner, retreat away, and the second character toward Arin");
+    assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
+    if (canExportMp4) {
+      assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
+      assert.ok((await stat(distanceVideoPath)).size > 10000, "targeted approach/retreat MP4 must be substantial");
+    }
+    if (process.env.GITHUB_WORKSPACE) {
+      await copyFile(distancePreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-distance-aware-approach-retreat.gif"));
+      if (canExportMp4) await copyFile(distanceVideoPath, join(process.env.GITHUB_WORKSPACE, "openbone-distance-aware-approach-retreat.mp4"));
+    }
+  }
   // A separate real-engine story uses two independently designed .obone rigs:
   // Arin (the default explorer) and Mira (curly hair, orange jacket, backpack).
   // This is the user-facing acceptance sample, not the simplified CI fixture.
