@@ -57,6 +57,6 @@ test("refuses incompatible donor behavior without changing the target", async ()
   targetDocument.skeleton.bones=targetDocument.skeleton.bones.filter(b=>b.name!=="front-foot");
   const calls=[];
   const client={callTool:async args=>{calls.push(args);return {content:[]};}};
-  await assert.rejects(()=>transferNativeSceneBehavior(client,{sourceDocument,targetDocument,machineName:"character"}),/missing bones/);
+  await assert.rejects(()=>transferNativeSceneBehavior(client,{sourceDocument,targetDocument,machineName:"character"}),/missingBones/);
   assert.equal(calls.length,0);
 });
