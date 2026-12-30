@@ -137,6 +137,8 @@ try {
   const autoProjectPath = autoProjects["generated-hero"];
   assert.ok(autoProjectPath, "automatic story character creation must return a retargeted native rig");
   assert.equal((await stat(autoProjectPath)).size > 1000, true, "automatic character motion transfer must save a new native project");
+  const autoRetargetPreviewPath = autoProjectPath.replace(/\\.obone$/iu, "-retarget-preview.gif");
+  assert.equal((await stat(autoRetargetPreviewPath)).size > 1000, true, "automatic character retargeting must render a native GIF preview");
   await call(client, "open_project", { path: autoProjectPath });
   const sourceBefore = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkBefore = sourceBefore.find(animation => animation.name === "Walk");
@@ -227,6 +229,7 @@ try {
     await copyFile(nativeWalkPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-walk-preview.gif"));
     await copyFile(characterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
     await copyFile(retargetPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-retarget-preview.gif"));
+    await copyFile(autoRetargetPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-auto-character-retarget-preview.gif"));
   }
 
   console.log(JSON.stringify({
@@ -236,7 +239,7 @@ try {
     speechFixture: speech.engine,
     character: { name: created.name, bones: created.bones, constraints: created.constraints },
     nativeMotionRetarget: { source: "separate native donor rig", clips: retargeted.addedAnimations, previewBytes: (await stat(retargetPreviewPath)).size },
-    automaticNativeMotionRetarget: { project: autoProjectPath, clips: sourceBefore.map(animation => animation.name).filter(name => ["Walk", "Talk"].includes(name)) },
+    automaticNativeMotionRetarget: { project: autoProjectPath, clips: sourceBefore.map(animation => animation.name).filter(name => ["Walk", "Talk"].includes(name)), previewBytes: (await stat(autoRetargetPreviewPath)).size },
     nativeSourceClips: ["Walk", "Talk"],
     occurrenceClips: result.occurrenceClips,
     generatedMotions: result.generatedMotions,
