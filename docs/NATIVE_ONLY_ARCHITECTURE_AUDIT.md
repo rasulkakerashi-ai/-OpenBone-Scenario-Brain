@@ -67,7 +67,7 @@ This branch has removed the main custom keyframe-writing paths from the sequence
 2. `src/pose-continuity.js` still contains a pure pose-handoff calculation helper. The executor now uses continuity checks only and does not create handoff animations.
 3. `src/dialogue-reactions.js` creates semantic listener-reaction beats from dialogue. These are not animation; they must still match a real native reaction clip or cause the scenario to be rejected.
 4. Segmented rendering is disabled until OpenBone 0.6.2 provides a verified native way to preserve motion continuity across separate segment projects.
-5. The live 0.6.2 catalog does not expose `lock_feet`; do not claim that automatic foot locking is available in this pinned version.
+5. Native `lock_feet` is available in the pinned catalog and may be used on per-beat native clips when suitable foot/IK targets exist.
 
 For any future motion authoring, inspect the exact live MCP schema first. Prefer native `animate_from_video`, `animate_from_pose_track`, `save_pose`, `apply_pose`, `pose_bones`, `retarget_animations`, existing clips, and native state-machine tools. For facial motion, use authored native facial clips and native `lip_sync`. If the pinned OpenBone version has no equivalent, document the gap and stop rather than implementing a replacement.
 
