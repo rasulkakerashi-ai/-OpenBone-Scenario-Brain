@@ -1,6 +1,10 @@
-# Procedural motion generation
+# DEPRECATED — legacy procedural motion module
 
-The executor can create deterministic, editable helper animations when the target rig has no matching clip. This is not a generative video model: it creates OpenBone keyframes from the rig's existing bone names and setup-pose values.
+> **Not used by the Scenario Brain sequence executor.** This file documents historical prototype behavior only. The native-only migration has removed automatic calls to this generator. Do not add new callers or extend its motion recipes. A beat without a suitable native OpenBone clip must be rejected and supplied with a native clip, saved pose/pose track, or reference-video capture.
+
+# Legacy procedural motion generation
+
+The legacy module below can create deterministic, editable helper animations, but this behavior is deprecated and must not be used by production execution. This is not a generative video model: it creates OpenBone keyframes from the rig's existing bone names and setup-pose values.
 
 First-pass supported actions:
 - Walk and run: alternating thigh/shin and arm motion, with optional torso/head counter-motion, hip bounce and forward travel through the hip bone. Phrases such as "walks in place" suppress forward travel.\n- Approach and retreat: a walk-cycle variant with a root-translation path toward or away from the partner; callers may set `travelDirection` from the stage layout. This is linear root motion, not collision-aware navigation.
