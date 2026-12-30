@@ -157,6 +157,17 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
     const facialSlots = {};
     const stageSlots = afterSkeleton.slots ?? after.slots ?? [];
+    if ((source.skeleton.slots ?? []).some(slot => /mouth/iu.test(String(slot.name ?? "")))) {
+      console.log("SCENARIO_BRAIN_FACIAL_SLOT_DIAGNOSTIC", JSON.stringify({
+        characterId: character.id,
+        sourceSlots: (source.skeleton.slots ?? []).filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
+        sourceSkinKeys: Object.keys(defaultSkin?.attachments ?? {}),
+        afterSlotCount: stageSlots.length,
+        beforeSlotCount: beforeSlotIds.size,
+        afterMouthSlots: stageSlots.filter(slot => /mouth/iu.test(String(slot.name ?? ""))).map(slot => ({ id: slot.id, name: slot.name, bone: slot.bone })),
+        addedSlotCount: addedSlots.length
+      }));
+    }
     // OpenBone may rename imported slots. The ID delta identifies slots added
     // by this import; a name-prefix fallback handles renamed facial slots.
     const resolveImportedSlot = sourceSlot => addedSlots.find(slot => slot.name === sourceSlot.name) ??
