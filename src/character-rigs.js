@@ -150,7 +150,10 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
 
     const rigBones = descendantsOf(afterSkeleton.bones ?? after.bones ?? [], root.id);
     const rigBoneIds = new Set([root.id, ...rigBones.map(bone => bone.id)]);
-    const addedSlots = (afterSkeleton.slots ?? []).filter(slot => rigBoneIds.has(slot.bone));
+    // Slot ownership can be remapped independently of bone IDs during import.
+    // Identify this import's slots by the stage-before/stage-after ID delta;
+    // this is reliable even when OpenBone rewrites slot.bone references.
+    const addedSlots = (afterSkeleton.slots ?? after.slots ?? []).filter(slot => !beforeSlotIds.has(slot.id));
     const defaultSkin = (source.skeleton.skins ?? []).find(skin => skin.name === "default") ?? source.skeleton.skins?.[0];
     const facialSlots = {};
     for (const sourceSlot of source.skeleton.slots ?? []) {
