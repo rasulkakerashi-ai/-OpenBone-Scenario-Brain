@@ -159,7 +159,7 @@ try {
     "Scene: Garden",
     "Action: hero | walks in place | 2 | 0",
     "Dialogue: hero | Hello there | 2 | 2"
-  ].join("\\n")), { fps: 24 });
+  ].join("\n")), { fps: 24 });
   assert.equal(sequentialPlan.hasOverlaps, false);
   const sequentialPreviewPath = join(directory, "native-only-crossfade.gif");
   const sequentialResult = await buildSequenceWithClient(client, projectPath, sequentialPlan, {
@@ -185,6 +185,7 @@ try {
 
   if (process.env.GITHUB_WORKSPACE) {
     await copyFile(scenarioPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-generated-preview.gif"));
+    await copyFile(sequentialPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-crossfade-preview.gif"));
     await copyFile(nativeWalkPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-walk-preview.gif"));
     await copyFile(characterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
   }
@@ -205,6 +206,7 @@ try {
     simulationLog: result.simulationLog,
     nativeWalkPreviewBytes: (await stat(nativeWalkPreviewPath)).size,
     previewBytes: (await stat(scenarioPreviewPath)).size,
+    nativeCrossfade: { transitionsCreated: sequentialResult.transitionsCreated, duration: sequentialResult.transitionDuration, previewBytes: (await stat(sequentialPreviewPath)).size },
     nativeCrossfade: { transitionsCreated: sequentialResult.transitionsCreated, duration: sequentialResult.transitionDuration, previewBytes: (await stat(sequentialPreviewPath)).size }
   }));
 } finally {
