@@ -198,9 +198,24 @@ async function handleApi(req,res,url) {
     if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
     if(input.autoCharacters)args.push("--auto-characters");
-    if(input.character && (mode==="build" || mode==="render-segments")) {
-      const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
-      args.push("--character",safeId(input.characterId||"hero")+"="+character);
+    if(mode==="build" || mode==="render-segments") {
+      const suppliedProjects=input.characterProjects;
+      if(suppliedProjects!==undefined && (!suppliedProjects || typeof suppliedProjects!=="object" || Array.isArray(suppliedProjects))) {
+        throw new Error("نگاشت فایل کاراکترها باید یک شیء JSON باشد.");
+      }
+      if(suppliedProjects) {
+        for(const [characterId,rawPath] of Object.entries(suppliedProjects)) {
+          if(!/^[\\p{L}\\p{N}_-]+$/u.test(characterId) || typeof rawPath!=="string" || !rawPath.trim()) {
+            throw new Error("هر کاراکتر باید شناسه و مسیر فایل معتبر داشته باشد.");
+          }
+          const character=await ensureWorkspaceFile(safeWorkspacePath(rawPath.trim()));
+          args.push("--character",safeId(characterId)+"="+character);
+        }
+      } else if(input.character) {
+        // Backward compatibility for clients using the original single-rig field.
+        const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
+        args.push("--character",safeId(input.characterId||"hero")+"="+character);
+      }
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
