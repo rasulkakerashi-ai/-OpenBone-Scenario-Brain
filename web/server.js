@@ -129,7 +129,7 @@ async function handleApi(req,res,url) {
     catch { throw new Error("Character creation returned an unreadable OpenBone report: "+String(result.stdout||"").slice(0,500)); }
     const workspaceFile=absolute=>absolute?absolute.slice(WORK.length+1).split(sep).join("/"):null;
     const files=[];
-    for(const path of [report.project,report.preview,report.walkPreview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})].filter(Boolean)) {
+    for(const path of [report.project,report.preview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})].filter(Boolean)) {
       const info=existsSync(path)?await stat(path):null;
       files.push({path:workspaceFile(path),name:basename(path),size:info?.size??0});
     }
