@@ -156,8 +156,12 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     for (const sourceSlot of source.skeleton.slots ?? []) {
       const sourceBoneName = (source.skeleton.bones ?? []).find(bone => bone.id === sourceSlot.bone)?.name;
       const importedBone = [root, ...rigBones].find(bone => bone.name === sourceBoneName);
+      // OpenBone may remap imported bone IDs (and slot ownership) while
+      // importing a rig. Prefer the exact slot name, then resolve facial
+      // slots from the newly-added imported slots without assuming IDs match.
       const importedSlot = addedSlots.find(slot => slot.name === sourceSlot.name && (!importedBone || slot.bone === importedBone.id)) ??
-        addedSlots.find(slot => /mouth/iu.test(String(slot.name ?? "")) && (!importedBone || slot.bone === importedBone.id));
+        addedSlots.find(slot => slot.name === sourceSlot.name) ??
+        addedSlots.find(slot => /mouth/iu.test(String(slot.name ?? "")));
       const attachments = Object.keys(defaultSkin?.attachments?.[sourceSlot.id] ?? {});
       if (/mouth/iu.test(String(sourceSlot.name ?? "")) || attachments.some(name => /^mouth_/u.test(name))) {
         if (attachments.length && importedSlot?.id) {
