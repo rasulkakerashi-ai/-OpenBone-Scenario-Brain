@@ -133,17 +133,7 @@ node src/cli.js inspect path/to/Bandit02.obone
 node src/cli.js prepare examples/bandit02-story.txt --project path/to/Bandit02.obone
 ```
 
-To render it, provide a separate clean stage project and import Bandit02 as the character rig:
-
-```bash
-node src/cli.js render-segments examples/bandit02-story.txt \
-  --project path/to/clean-stage.obone \
-  --character bandit=path/to/Bandit02.obone \
-  --max-seconds 10 --max-beats 12 \
-  --export-path bandit02-story.mp4
-```
-
-The Bandit02 matcher tests use the exact animation names and IDs read from the supplied `.obone` file. **Important verification boundary:** the automated OpenBone MCP render workflow currently creates its own temporary test rigs; it does not yet import or render this Bandit02 asset. Run the `inspect` command above against the actual file first, then attempt the render command locally with the real MCP server before treating Bandit02 playback as accepted.
+Long-form Bandit02 rendering is currently disabled. Use `inspect` and `prepare` to verify the asset; a short single-pass `build` can only be used when the scenario duration is within OpenBone's 20-second limit and every beat maps to a native clip.
 
 The project contains no dialogue/talking clip, so dialogue beats are intentionally reported as unmatched rather than replaced with idle. Since the rig has only one root bone and a flattened sprite sequence, it can play its seven authored actions but cannot provide independent arm/leg IK, custom limb gestures, or generated phoneme lip-sync. Targeted approach/retreat choreography also needs an explicit clip mapping or a future sprite-sequence-aware movement pass. Use a separate skeletal rig when a story requires those capabilities.
 
@@ -193,4 +183,4 @@ The browser storyboard now renders scene cards, per-beat timeline bars, characte
 
 ## Native motion-first workflow
 
-Before adding custom rigging or animation logic, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
+Before changing the orchestration layer, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). Do not add custom rigging or animation logic. It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
