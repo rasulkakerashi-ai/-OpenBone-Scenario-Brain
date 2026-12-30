@@ -722,6 +722,8 @@ try {
       ...(canExportMp4 ? { exportFormat: "mp4", exportPath: distanceVideoPath, allowFfmpegPostProcessing: true } : {})
     });
     assert.equal(distanceResult.status, "preview-rendered");
+    assert.equal(distanceResult.rootMotionRebase?.status, "applied",
+      "distance-aware clips must be rebased using each imported character root");
     const travelMotions = distanceResult.generatedMotions.filter(item => ["approach", "retreat"].includes(item.type));
     assert.deepEqual(travelMotions.map(item => item.type), ["approach", "retreat", "approach"]);
     assert.ok(travelMotions.every(item => Number.isFinite(item.travelDistance) &&
