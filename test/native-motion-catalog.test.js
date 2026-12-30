@@ -40,3 +40,13 @@ test("warns when a walk clip is only an in-place cycle", () => {
 test("rejects documents without native skeleton and animation data", () => {
   assert.throws(() => inspectNativeMotionCatalog({animations:[]}), /valid OpenBone project/);
 });
+
+test("recognizes Walker native foot-follow parallax script and warns retargeting is clip-only", () => {
+  const report = inspectNativeMotionCatalog({
+    name: "Walker",
+    skeleton: { bones: [{id:"f",name:"front-foot"},{id:"b",name:"back-foot"},{id:"g",name:"bg-ground"}] },
+    animations: [{name:"walk",duration:1,timelines:[
+      {id:"f",property:"x",keys:[{time:0,value:-30},{time:.5,value:30}]}
+    ]}],
+    stateMachines: [{name:"character",states:[{name:"idle"},{name:"locomotion"}]}],
+    scripts: [{name:"scroll",code:
