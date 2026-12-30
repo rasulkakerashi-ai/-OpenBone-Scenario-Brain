@@ -28,13 +28,13 @@ test("native motion capture uses OpenBone tracking, cleanup, inspection and rend
     frontSide: "right", duration: 2.5, out: "/tmp/walk.gif"
   });
   assert.deepEqual(client.calls.map(call => call.name), [
-    "animate_from_pose_track","smooth_keys","lock_feet","inspect_pose","render_gif"
+    "animate_from_pose_track","smooth_keys","lock_feet","inspect_pose","inspect_pose","render_gif"
   ]);
   assert.equal(client.calls[0].args.frontSide, "right");
   assert.equal(client.calls[0].args.mapping.hip, "hips");
   assert.equal(client.calls[0].args.mapping.lt, "leftThigh");
   assert.deepEqual(client.calls[2].args.bones, ["la","ra"]);
-  assert.equal(client.calls[4].args.out, "/tmp/walk.gif");
+  assert.equal(client.calls[5].args.out, "/tmp/walk.gif");
   assert.equal(result.animation, "walk_profile");
 });
 
