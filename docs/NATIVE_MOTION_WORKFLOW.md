@@ -21,6 +21,35 @@ OpenBone can rig and animate artwork, but the verified MCP catalog does not expo
 7. Use `inspect_pose` at representative contact and swing frames, then render a short GIF with `render_gif`. Reject the take if planted feet slide, legs cross unnaturally, or the silhouette stops reading as side profile.
 8. Retarget a proven take with `retarget_animations` only after bone mapping and scale have been checked. Retargeting does not replace correct profile artwork or a correct target rig.
 
+
+## Running the connected-editor capture command
+
+The repository now exposes the first stage as a CLI command. Keep OpenBone's editor open, open the target rig in that editor, and confirm the MCP bridge shows as connected before running it:
+
+```bash
+node src/cli.js character capture \
+  --project characters/side-profile.obone \
+  --video references/walk-side.mp4 \
+  --track captures/walk-side.pose.json \
+  --out captures/side-profile-captured.obone \
+  --start 0 --end 3 --front-side right
+```
+
+This command calls OpenBone's native `animate_from_video` tracker, saves a reusable `.pose.json`, and saves the animation into a copy of the rig. The original rig is preserved. The tracker requires one clearly visible person and a connected editor/browser; it is not a headless CI operation. If the editor is not connected, the command fails rather than substituting a homemade tracker.
+
+Then apply the saved track to a clean target rig with the existing headless command:
+
+```bash
+node src/cli.js character motion \
+  --project characters/side-profile.obone \
+  --track captures/walk-side.pose.json \
+  --animation WalkProfile \
+  --front-side right \
+  --out captures/side-profile-motion.obone
+```
+
+The capture and retarget stages are deliberately separate: the capture copy is a reference/diagnostic artifact, while the second command applies the reusable track to a clean target copy. Inspect the resulting native GIF before accepting the take.
+
 ## Scenario acting
 
 - Build the base locomotion and action from real native clips or pose-track-derived animations.
