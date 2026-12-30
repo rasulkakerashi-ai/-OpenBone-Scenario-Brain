@@ -411,14 +411,16 @@ export async function createProceduralCharacter(client, options = {}) {
   const render = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
   if (render?.isError) toolText(render);
   const previewPath = options.preview ?? output.replace(/\.obone$/iu, "-preview.png");
+  const stillPreviewAnimation = "__scenario_still_preview";
+  await invoke(client, "create_animation", { name: stillPreviewAnimation, duration: 1 }, "creating a temporary native still-preview frame");
   const exported = await invoke(client, "export_file", {
-    format: "png", out: previewPath, transparent: false, showBones: false
+    format: "png", out: previewPath, animation: stillPreviewAnimation, time: 0, transparent: false, showBones: false
   }, "exporting the character preview");
   const outfitPreviews = {};
   for (const outfit of outfitSkins) {
     const outfitPath = output.replace(/\.obone$/iu, `-${outfit.toLowerCase()}.png`);
     const outfitExport = await invoke(client, "export_file", {
-      format: "png", out: outfitPath, skin: outfit, transparent: false
+      format: "png", out: outfitPath, animation: stillPreviewAnimation, time: 0, skin: outfit, transparent: false
     }, `exporting the ${outfit} outfit preview`);
     outfitPreviews[outfit] = outfitExport.path ?? outfitPath;
   }
@@ -426,17 +428,20 @@ export async function createProceduralCharacter(client, options = {}) {
   for (const expression of expressions) {
     const expressionPath = output.replace(/\.obone$/iu, `-${expression.name.toLowerCase()}-expression.png`);
     const expressionExport = await invoke(client, "export_file", {
-      format: "png", out: expressionPath, skin: expression.name, transparent: false
+      format: "png", out: expressionPath, animation: stillPreviewAnimation, time: 0, skin: expression.name, transparent: false
     }, `exporting the ${expression.name} expression preview`);
     expressionPreviews[expression.name] = expressionExport.path ?? expressionPath;
   }
+  await invoke(client, "delete_animation", { animation: stillPreviewAnimation }, "removing the temporary still-preview frame");
+  await invoke(client, "save_project", { path: output }, "saving the native character structure");
+  const finalValidation = await invoke(client, "validate", { hints: true }, "validating the character after removing the preview frame");
   return {
     name, designSpec: spec, viewMode, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
     animations: [],
-    validation, stats, exported
+    validation: finalValidation, stats, exported
   };
 }
 
