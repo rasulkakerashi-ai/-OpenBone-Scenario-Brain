@@ -762,9 +762,12 @@ try {
       const actualDelta = Number((endRoot.worldX - startRoot.worldX).toFixed(3));
       const clip = distanceAnimations.find(animation => animation.name === occurrence.animationName);
       const rootTrack = clip?.timelines?.find(track => track.target === "bone" && track.id === rig.rootId && track.property === "x");
+      const sourceClip = distanceAnimations.find(animation => animation.name === motion.animation);
+      const sourceRootTrack = sourceClip?.timelines?.find(track => track.target === "bone" && track.id === rig.rootId && track.property === "x");
       rootTrackDiagnostics.push({
         characterId: motion.characterId, type: motion.type, clip: occurrence.animationName,
-        rootId: rig.rootId, plannedDirection: motion.travelDirection, plannedDistance: motion.travelDistance,
+        sourceClip: motion.animation, rootId: rig.rootId, plannedDirection: motion.travelDirection, plannedDistance: motion.travelDistance,
+        sourceRootTrackKeys: sourceRootTrack?.keys ?? null,
         rootTrackKeys: rootTrack?.keys ?? null,
         startWorldX: startRoot.worldX, endWorldX: endRoot.worldX, actualDelta
       });
