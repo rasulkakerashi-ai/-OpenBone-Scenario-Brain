@@ -24,7 +24,7 @@ class FakeClient {
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync", "add_layer"
+      "create_animation", "set_keys", "add_state", "add_transition", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync", "add_layer"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -176,7 +176,14 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(states[0].entry, false);
   assert.equal(states[0].onComplete, undefined);
   assert.equal(states[1].entry, true);
-  assert.equal(states[1].onComplete, "beat_002");
+  assert.equal(states[1].onComplete, undefined);
+  const transitions = client.calls.filter(call => call.name === "add_transition").map(call => call.args);
+  assert.deepEqual(transitions, [{
+    stateMachine: "sequence_sequence", layer: "sm1_layer1", from: "beat_001", to: "beat_002",
+    conditions: [], exitTime: 1, duration: 0.12, curve: "easeInOut"
+  }]);
+  assert.equal(result.transitionsCreated, 1);
+  assert.equal(result.transitionDuration, 0.12);
   assert.equal(states[0].speed, 0.5);
   assert.equal(states[1].speed, 0.5);
   assert.equal(result.statesCreated, 2);
@@ -186,6 +193,28 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.deepEqual(copiedWalk.timelines, [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 0 }, { time: 1, value: 5 }] }]);
   assert.equal(client.calls.some(call => call.name === "set_keys"), false);
   assert.equal(client.calls.some(call => call.name === "paste_keys"), true, "source clip timelines must be copied by OpenBone, not re-authored");
+});
+
+test("uses OpenBone native cross-fades between consecutive clips", async () => {
+  const client = new FakeClient();
+  const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "crossfade.gif", transitionDuration: 0.2 });
+  const transitions = client.calls.filter(call => call.name === "add_transition").map(call => call.args);
+  assert.equal(transitions.length, 1);
+  assert.equal(transitions[0].from, "beat_001");
+  assert.equal(transitions[0].to, "beat_002");
+  assert.equal(transitions[0].duration, 0.2);
+  assert.equal(transitions[0].curve, "easeInOut");
+  assert.equal(transitions[0].exitTime, 1);
+  assert.equal(result.transitionsCreated, 1);
+});
+
+test("rejects invalid native transition durations before project mutation", async () => {
+  const client = new FakeClient();
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", plan, { transitionDuration: 1.5 }),
+    /between 0 and 1 second/i
+  );
+  assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
 });
 
 test("rejects missing walk and speaking clips instead of generating custom keyframes", async () => {
