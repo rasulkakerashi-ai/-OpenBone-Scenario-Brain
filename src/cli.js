@@ -339,7 +339,7 @@ async function main(argv) {
     const project = projectIndex >= 0 ? argv[projectIndex + 1] : null;
     if (!project) throw new Error("Usage: node src/cli.js character map --project <imported-character.obone>");
     const report = await inspectOpenBoneProject(project);
-    console.log(JSON.stringify({ project: report.projectPath, structure: report.structure, mapping: suggestCharacterMappings(report.structure) }, null, 2));
+    console.log(JSON.stringify({ project: report.projectPath, structure: report.structure, capabilityProfile: report.capabilityProfile, mapping: suggestCharacterMappings(report.structure) }, null, 2));
     return 0;
   }
   if (argv[0] === "character" && argv[1] === "mesh") return runCharacterMesh(argv.slice(2));
