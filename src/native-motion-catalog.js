@@ -43,7 +43,7 @@ export function inspectNativeMotionCatalog(document) {
   const nativeSceneMotion = scripts.some(script => script.nativeFootFollowParallax || script.scrollsLayers);
   const stateMachines = (document.stateMachines || []).map(machine => ({
     name: machine.name || "Unnamed state machine",
-    stateCount: Array.isArray(machine.states) ? machine.states.length : 0
+    stateCount: Array.isArray(machine.states) ? machine.states.length : (machine.layers || []).reduce((sum, layer) => sum + (Array.isArray(layer.states) ? layer.states.length : 0), 0)
   }));
   const clips = document.animations.map(animation => {
     const tracks = (animation.timelines || []).map(timeline => ({
