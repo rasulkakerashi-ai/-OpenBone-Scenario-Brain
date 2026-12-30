@@ -431,6 +431,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         blend: track.blend,
         beats: track.beats.length,
         states: entries.length,
+        transitions: Math.max(0, entries.length - 1),
         scheduledDuration: cursor
       });
     }
