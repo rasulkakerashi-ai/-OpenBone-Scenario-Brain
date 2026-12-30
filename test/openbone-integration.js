@@ -745,7 +745,7 @@ try {
         rigs: Object.fromEntries(Object.entries(distanceResult.characterRigs).map(([id, rig]) => [id, {
           rootId: rig.rootId, boneNames: distanceResult.characterRigs[id].bones, rigBoneDetails: distanceResult.matching.characterRigs?.[id]?.bones?.map(bone => ({ id: bone.id, name: bone.name }))
         }])),
-        footLocks: distanceResult.nativeQuality.filter(item => item.tool === "lock_feet")
+        footLockPlan: distanceResult.footLockPlan,\n        footLocks: distanceResult.nativeQuality.filter(item => item.tool === "lock_feet")
       })
     );
     assert.ok(travelMotions.every(item => Number.isFinite(item.travelDistance) &&
