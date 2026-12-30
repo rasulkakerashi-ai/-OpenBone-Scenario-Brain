@@ -535,8 +535,9 @@ try {
   assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   assert.equal(overlapResult.characterRigs.ci_actor.gazeDirection, 1, "the left speaker should look toward the right-hand dialogue partner");
   assert.equal(overlapResult.characterRigs.ci_friend.gazeDirection, -1, "the right speaker should look toward the left-hand dialogue partner");
+  const overlapCharacterProjects = { ci_actor: creatorProjectPath, ci_friend: friendCharacterPath };
   for (const characterId of ["ci_actor", "ci_friend"]) {
-    const sourceRig = JSON.parse(await readFile(characterProjects[characterId], "utf8"));
+    const sourceRig = JSON.parse(await readFile(overlapCharacterProjects[characterId], "utf8"));
     assert.ok(sourceRig.animations.some(animation => /talk/iu.test(animation.name ?? "")),
       `the ${characterId} source rig must provide its native Talk animation for dialogue`);
     assert.ok(overlapResult.characterRigs[characterId].facialSlots?.mouth,
