@@ -15,6 +15,7 @@ export async function captureNativeVideoMotion(client, options = {}) {
   if (!options.video) throw new Error("A reference video is required.");
   if (!options.track) throw new Error("A destination .pose.json path is required.");
   const input = resolve(String(options.project));
+  if (!input.toLowerCase().endsWith(".obone")) throw new Error("Input project must end in .obone.");
   const video = resolve(String(options.video));
   const track = resolve(String(options.track));
   const output = resolve(String(options.output ?? input.replace(/\\.obone$/iu, "") + "-capture.obone"));
