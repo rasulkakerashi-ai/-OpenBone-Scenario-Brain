@@ -365,6 +365,7 @@ async function main(argv) {
       maxSegmentBeats: options.maxSegmentBeats ?? 12,
       outputDir: options.outputDir,
       finalVideoPath: options.exportPath,
+      allowFfmpegPostProcessing: process.env.OPENBONE_QUALITY_ACCEPTED === "true",
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,
       mouthMappings: options.mouthMappings
@@ -423,6 +424,7 @@ async function main(argv) {
       previewPath: options.previewPath,
       exportFormat: options.exportFormat,
       exportPath: options.exportPath,
+      allowFfmpegPostProcessing: process.env.OPENBONE_QUALITY_ACCEPTED === "true",
       characterProjects,
       dialogueAudio: options.dialogueAudio,
       mouthSlots: options.mouthSlots,
