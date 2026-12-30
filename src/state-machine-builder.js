@@ -34,6 +34,76 @@ async function call(client, name, args = {}) {
   return toolText(await client.callTool({ name, arguments: args }));
 }
 
+async function cloneNativeOccurrenceClips(client, plan, matching, animations, onMutation) {
+  const sourceByName = new Map(animations.map(animation => [animation.name, animation]));
+  const names = new Set(animations.map(animation => animation.name));
+  const beatById = new Map(plan.scenes.flatMap(scene => scene.beats).map(beat => [beat.id, beat]));
+  const matches = [];
+  const reports = [];
+
+  // Preflight every source before making the first edit.
+  for (const match of matching.matches) {
+    const source = sourceByName.get(match.animationName);
+    if (!source) throw new Error('Could not find native source animation "' + match.animationName + '" for beat "' + match.beatId + '".');
+    if (Array.isArray(source.audio) && source.audio.length) {
+      throw new Error('Native source animation "' + source.name + '" contains audio keys that paste_keys cannot clone losslessly. Remove or separately re-author that audio in OpenBone before using it.');
+    }
+  }
+
+  for (const match of matching.matches) {
+    const beat = beatById.get(match.beatId);
+    const source = sourceByName.get(match.animationName);
+    const base = "occ_" + safeName(match.beatId) + "_" + safeName(source.name);
+    let name = base;
+    let suffix = 2;
+    while (names.has(name)) name = base + "_" + suffix++;
+    names.add(name);
+
+    await call(client, "create_animation", { name, duration: match.animationDuration });
+    onMutation();
+
+    const keys = (source.timelines ?? []).flatMap(timeline =>
+      (timeline.keys ?? []).map(key => ({
+        target: timeline.target,
+        ...(timeline.id !== undefined ? { id: timeline.id } : {}),
+        ...(timeline.property !== undefined ? { property: timeline.property } : {}),
+        ...(timeline.attachment !== undefined ? { attachment: timeline.attachment } : {}),
+        ...(timeline.slots !== undefined ? { slots: timeline.slots } : {}),
+        time: key.time,
+        value: key.value,
+        ...(key.curve !== undefined ? { curve: key.curve } : {}),
+        ...(key.fade !== undefined ? { fade: key.fade } : {})
+      }))
+    );
+    const events = (source.events ?? []).map(event => ({
+      event: event.event,
+      time: event.time,
+      ...(event.int !== undefined ? { int: event.int } : {}),
+      ...(event.float !== undefined ? { float: event.float } : {}),
+      ...(event.string !== undefined ? { string: event.string } : {})
+    }));
+    if (keys.length || events.length) {
+      await call(client, "paste_keys", { animation: name, at: 0, ...(keys.length ? { keys } : {}), ...(events.length ? { events } : {}) });
+      onMutation();
+    }
+
+    matches.push({ ...match, animationName: name, sourceAnimationName: source.name });
+    reports.push({
+      beatId: beat?.id ?? match.beatId,
+      sourceAnimation: source.name,
+      occurrenceAnimation: name,
+      copiedTimelines: (source.timelines ?? []).length,
+      copiedKeys: keys.length,
+      copiedEvents: events.length
+    });
+  }
+
+  return {
+    matching: { ...matching, matches },
+    reports
+  };
+}
+
 
 export async function buildSequenceWithClient(client, projectPath, plan, options = {}) {
   const hasOverlaps = Boolean(plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
@@ -64,7 +134,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
+    "create_animation", "paste_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
     ...(concurrent ? ["add_layer"] : []),
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
@@ -130,9 +200,13 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
       throw new Error(`Scenario is not ready for native OpenBone execution. ${details || matching.limitations.join(" ")} Add or capture a suitable native OpenBone animation, save a native pose/pose track, or explicitly map the beat to an existing clip. Scenario Brain will not synthesize bone keyframes.`);
     }
+    const occurrenceClone = await cloneNativeOccurrenceClips(
+      client, plan, matching, animations, () => { mutationCount += 1; }
+    );
+    matching = occurrenceClone.matching;
     const rootMotionRebase = {
       status: "skipped",
-      reason: "Native-only execution preserves the source OpenBone clips; root-motion rebasing must be handled by a native pose-track or retargeting workflow."
+      reason: "Native source keys are copied unchanged into per-beat OpenBone clips. Root-motion offsets are not rewritten; continuity diagnostics report any discontinuity."
     };
     // Use OpenBone's own foot-contact cleanup on per-beat copies only. Never
     // mutate a reusable source clip shared by another scene or character.
@@ -418,6 +492,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
+      occurrenceClips: occurrenceClone.reports,
       sparseAdditiveOverlays: [],
       facialActing: [],
       nativeQuality,
