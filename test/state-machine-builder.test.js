@@ -295,7 +295,8 @@ test("keeps a valid state machine and GIF when optional MP4 export fails", async
   const client = new FakeClient({ failOn: "export_file" });
   const result = await buildSequenceWithClient(client, "character.obone", plan, {
     previewPath: "preview.gif",
-    exportFormat: "mp4"
+    exportFormat: "mp4",
+    allowFfmpegPostProcessing: true
   });
   assert.equal(result.status, "preview-rendered");
   assert.match(result.exportError, /simulated failure/);
