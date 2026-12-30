@@ -535,7 +535,13 @@ try {
   assert.deepEqual(new Set(overlapResult.characterLayers.map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
   assert.equal(overlapResult.characterRigs.ci_actor.gazeDirection, 1, "the left speaker should look toward the right-hand dialogue partner");
   assert.equal(overlapResult.characterRigs.ci_friend.gazeDirection, -1, "the right speaker should look toward the left-hand dialogue partner");
-  assert.deepEqual(new Set(overlapResult.generatedMotions.filter(item => item.type === "talk").map(item => item.characterId)), new Set(["ci_actor", "ci_friend"]));
+  for (const characterId of ["ci_actor", "ci_friend"]) {
+    const importedAnimations = overlapResult.characterRigs[characterId].importedAnimations ?? [];
+    assert.ok(importedAnimations.some(animation => /talk/iu.test(animation.name ?? "")),
+      `the ${characterId} rig must provide its native Talk animation for dialogue`);
+    assert.ok(overlapResult.characterRigs[characterId].facialSlots?.mouth,
+      `the ${characterId} rig must expose a mouth slot for dialogue acting`);
+  }
   assert.ok(overlapResult.generatedMotions.some(item => item.type === "nod" && item.characterId === "ci_friend"), "the listener should receive a generated nod reaction after hearing the reply");
   assert.ok(overlapResult.generatedMotions.some(item => item.type === "offer" && item.characterId === "ci_actor"), "the first character should generate an offer gesture");
   assert.ok(overlapResult.generatedMotions.some(item => item.type === "receive" && item.characterId === "ci_friend"), "the second character should generate a receiving gesture");
