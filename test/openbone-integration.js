@@ -728,6 +728,13 @@ try {
       "distance-aware clips must be rebased using each imported character root");
     const travelMotions = distanceResult.generatedMotions.filter(item => ["approach", "retreat"].includes(item.type));
     assert.deepEqual(travelMotions.map(item => item.type), ["approach", "retreat", "approach"]);
+    const travelBeatIds = new Set(distancePlan.scenes.flatMap(scene => scene.beats).map(beat => beat.id));
+    const travelFootLocks = distanceResult.nativeQuality.filter(item =>
+      item.tool === "lock_feet" && item.status === "applied" &&
+      distanceResult.matching.matches.some(match => travelBeatIds.has(match.beatId) && match.animationName === item.animation)
+    );
+    assert.equal(travelFootLocks.length, 3,
+      "OpenBone native foot locking must be applied to all three approach/retreat occurrence clips");
     assert.ok(travelMotions.every(item => Number.isFinite(item.travelDistance) &&
       Math.abs(item.travelDistance) > 0 && Math.abs(item.travelDistance) <= 105),
       "native generated root translations must be finite, non-zero and bounded");
