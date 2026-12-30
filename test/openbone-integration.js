@@ -122,6 +122,7 @@ try {
   assert.deepEqual(retargeted.addedAnimations.map(animation => animation.name).sort(), ["Talk", "Walk"]);
   assert.equal((await stat(retargetedProjectPath)).size > 1000, true, "native retargeting must save a separate target project");
   assert.equal((await stat(retargetPreviewPath)).size > 1000, true, "OpenBone must render a preview of the retargeted native clip");
+  assert.equal((await readFile(retargetPreviewPath)).subarray(0, 3).toString("ascii"), "GIF", "the native retarget preview must be an actual GIF, not a mislabeled project file");
 
   const autoCharacterDir = join(directory, "auto-generated-characters");
   const autoProjects = await ensureScenarioCharacterRigs({
@@ -139,6 +140,7 @@ try {
   assert.equal((await stat(autoProjectPath)).size > 1000, true, "automatic character motion transfer must save a new native project");
   const autoRetargetPreviewPath = autoProjectPath.replace(/\\.obone$/iu, "-retarget-preview.gif");
   assert.equal((await stat(autoRetargetPreviewPath)).size > 1000, true, "automatic character retargeting must render a native GIF preview");
+  assert.equal((await readFile(autoRetargetPreviewPath)).subarray(0, 3).toString("ascii"), "GIF", "automatic retarget preview must be a real GIF");
   await call(client, "open_project", { path: autoProjectPath });
   const sourceBefore = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkBefore = sourceBefore.find(animation => animation.name === "Walk");
