@@ -6,6 +6,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRingLogger } from "./diagnostics.js";
+import { inspectNativeMotionCatalog } from "../src/native-motion-catalog.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const WEB = join(ROOT, "web", "public");
@@ -142,6 +143,11 @@ async function handleApi(req,res,url) {
     const result=await runCli(args);
     const plan=JSON.parse(await readFile(out,"utf8"));
     return json(res,200,{ok:true,plan,output:out.slice(WORK.length+1).split(sep).join("/"),log:result.stdout});
+  }
+  if(req.method==="POST" && url.pathname==="/api/motion-catalog") {
+    const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
+    const document=JSON.parse(await readFile(project,"utf8"));
+    return json(res,200,{ok:true,report:inspectNativeMotionCatalog(document)});
   }
   if(req.method==="POST" && url.pathname==="/api/inspect") {
     const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
