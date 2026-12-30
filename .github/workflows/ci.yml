@@ -104,6 +104,8 @@ jobs:
           name: openbone-preview-linux
           path: |
             openbone-generated-preview.gif
+            openbone-distance-aware-approach-retreat.gif
+            openbone-distance-aware-approach-retreat.mp4
             openbone-character-creator-preview.png
             openbone-character-adventure-preview.png
             openbone-character-formal-preview.png
@@ -161,6 +163,8 @@ jobs:
           path: |
             openbone-generated-preview.gif
             openbone-generated-preview.mp4
+            openbone-distance-aware-approach-retreat.gif
+            openbone-distance-aware-approach-retreat.mp4
             openbone-character-creator-preview.png
             openbone-character-adventure-preview.png
             openbone-character-formal-preview.png
