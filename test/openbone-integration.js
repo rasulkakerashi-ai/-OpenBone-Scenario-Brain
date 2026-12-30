@@ -129,9 +129,11 @@ try {
   try {
     const created = await createProceduralCharacter(creatorClient, {
       name: "Scenario Brain Created Hero",
+      viewMode: "profile",
       output: creatorProjectPath,
       preview: creatorPreviewPath
     });
+    assert.equal(created.viewMode, "profile", "the native walk sample must be authored for a side-facing character");
     assert.equal(created.bones, 18);
     assert.equal(created.constraints, 2, "native two-leg IK constraints must be present");
     assert.deepEqual(created.skins, ["default", "Adventure", "Formal", "Happy", "Sad", "Surprised", "Angry"]);
