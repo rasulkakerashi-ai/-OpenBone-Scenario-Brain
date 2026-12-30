@@ -1,8 +1,10 @@
 # Native OpenBone motion-first workflow
 
+> Generic-character rule: read [the compatibility gate](GENERIC_CHARACTER_COMPATIBILITY.md) before choosing a motion source. The workflow is capability-first; it does not assume every rig is a human biped.
+
 ## Purpose
 
-Use OpenBone's own rigging, motion-tracking, pose, animation, inspection and rendering tools before writing custom animation logic. Scenario Brain is responsible for story interpretation, character roles, timing and safe orchestration only.
+Use OpenBone's own rigging, motion-tracking, pose, animation, inspection and rendering tools. Do not write custom rigging, motion-generation, keyframe, IK, facial-acting or rendering logic in Scenario Brain. Scenario Brain is responsible for story interpretation, character roles, timing, native-tool selection and safe orchestration only.
 
 ## Important limitation: a front-view drawing is not a profile drawing
 
@@ -12,12 +14,15 @@ OpenBone can rig and animate artwork, but the verified MCP catalog does not expo
 
 ## Recommended native motion-capture pipeline
 
+**Important scope limit:** the video/pose-track steps below apply only to a clearly visible human body that the 33-point tracker can recognize. They are not a universal motion-capture path for animals, quadrupeds, winged creatures or arbitrary cartoon figures. For those characters, prefer existing native clips, a compatible native retarget source, or a pose/animation authored in OpenBone and then inspected. If none exists, stop rather than forcing a human track onto the rig.
+
+
 1. Prepare/import a real side-profile character with distinct named body-part image or mesh slots.
 2. Use `auto_rig` with leg IK enabled when the imported parts are suitable; inspect its dry-run plan first.
 3. Check the rig in the setup pose with `inspect_pose` and `render_frame`. Confirm that the near/far limbs and foot targets are correctly identified.
 4. Capture a side-view reference clip with one clearly visible person. Use `animate_from_video` from the connected OpenBone editor to track it and save the tracking data as a `.pose.json` file. This tool requires the connected editor/browser tracker.
 5. Apply the saved track to the target rig with `animate_from_pose_track`. This is the headless/repeatable stage; configure the bone-to-body-part mapping explicitly when names are ambiguous. Set `frontSide` to match the rig's near/front side.
-6. Use `smooth_keys` only when the tracked result has jitter. Then use `lock_feet` on the per-beat occurrence clip, not on reusable source clips.
+6. Use `smooth_keys` only when the tracked result has jitter. Then use the native `lock_feet` tool on the per-beat occurrence clip, not on reusable source clips.
 7. Use `inspect_pose` at representative contact and swing frames, then render a short GIF with `render_gif`. Reject the take if planted feet slide, legs cross unnaturally, or the silhouette stops reading as side profile.
 8. Retarget a proven take with `retarget_animations` only after bone mapping and scale have been checked. Retargeting does not replace correct profile artwork or a correct target rig.
 

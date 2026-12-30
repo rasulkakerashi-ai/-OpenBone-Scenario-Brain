@@ -16,15 +16,15 @@ class FakeClient {
     this.calls = [];
     this.failOn = failOn;
     this.animations = animations ?? [
-      { id: "walk-id", name: "walk", duration: 1 },
-      { id: "talk-id", name: "talk", duration: 1 }
+      { id: "walk-id", name: "walk", duration: 1, timelines: [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 0 }, { time: 1, value: 5 }] }] },
+      { id: "talk-id", name: "talk", duration: 1, timelines: [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 5 }, { time: 1, value: 0 }] }] }
     ];
     this.bones = bones ?? [];
   }
   async listTools() {
     return { tools: [
       "open_project", "get_document", "validate", "create_state_machine",
-      "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync", "add_layer"
+      "create_animation", "set_keys", "add_state", "add_transition", "simulate_state_machine", "render_gif", "inspect_pose", "export_file", "undo", "paste_keys", "import_audio", "add_audio_key", "lip_sync", "add_layer"
     ].map(name => ({ name })) };
   }
   async callTool({ name, arguments: args }) {
@@ -47,6 +47,18 @@ class FakeClient {
     if (name === "create_animation") {
       this.animations.push({ id: `id_${args.name}`, name: args.name, duration: args.duration, timelines: [] });
       return { content: [{ type: "text", text: JSON.stringify({ id: `id_${args.name}` }) }] };
+    }
+    if (name === "paste_keys") {
+      const animation = this.animations.find(item => item.name === args.animation);
+      for (const key of args.keys ?? []) {
+        let timeline = animation.timelines.find(item => item.target === key.target && item.id === key.id && item.property === key.property);
+        if (!timeline) {
+          timeline = { target: key.target, id: key.id, property: key.property, keys: [] };
+          animation.timelines.push(timeline);
+        }
+        timeline.keys.push({ time: key.time, value: key.value, ...(key.curve ? { curve: key.curve } : {}) });
+      }
+      return { content: [{ type: "text", text: "{}" }] };
     }
     if (name === "set_keys") {
       const animation = this.animations.find(item => item.name === args.animation);
@@ -116,8 +128,8 @@ test("layers a dialogue beat additively over the same character's action without
   assert.match(addedLayer.args.name, /dialogue_add/);
   const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
   assert.equal(states.length, 3, "base action plus dialogue hold and dialogue animation should be scheduled");
-  assert.ok(states.some(state => state.animation === "walk"));
-  assert.ok(states.some(state => state.animation === "talk"));
+  assert.ok(states.some(state => String(state.animation).startsWith("occ_") && /walk/u.test(state.animation)));
+  assert.ok(states.some(state => String(state.animation).startsWith("occ_") && /talk/u.test(state.animation)));
   assert.equal(result.status, "preview-rendered");
   assert.equal(result.concurrent, true);
   assert.equal(client.calls.some(call => call.name === "import_data"), false, "single-character overlap must reuse its existing rig");
@@ -138,39 +150,21 @@ test("rejects unsupported same-character action/action overlaps before opening t
   assert.equal(client.calls.length, 0);
 });
 
-test("uses sparse native additive upper-body dialogue motion over a concurrent walk", async () => {
+test("uses only the existing native dialogue clip on the additive OpenBone layer", async () => {
   const overlap = compileScenario(parseScenario([
     "Character: sara | Sara",
     "Scene: Garden",
     "Action: sara | walks to the gate | 2 | 0",
     "Dialogue: sara | Hello there | 2 | 1"
   ].join("\n")));
-  const client = new FakeClient({
-    bones: [
-      { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
-      { id: "head", name: "head", parent: "root", x: 0, y: 0, rotation: 0 },
-      { id: "jaw", name: "jaw", parent: "head", x: 0, y: 0, rotation: 0 },
-      { id: "torso", name: "torso", parent: "root", x: 0, y: 0, rotation: 0 },
-      { id: "upper-arm", name: "right-upper-arm", parent: "torso", x: 0, y: 0, rotation: 0 },
-      { id: "forearm", name: "right-forearm", parent: "upper-arm", x: 0, y: 0, rotation: 0 },
-      { id: "hand", name: "right-hand", parent: "forearm", x: 0, y: 0, rotation: 0 },
-      { id: "thigh", name: "front-thigh", parent: "root", x: 0, y: 0, rotation: 0 }
-    ]
-  });
-  const result = await buildSequenceWithClient(client, "character.obone", overlap, { previewPath: "walk-talk-sparse.gif" });
-  const overlay = result.sparseAdditiveOverlays.find(item => item.beatId === "scene-1-beat-2");
-  assert.equal(overlay.status, "applied");
-  assert.equal(overlay.blend, "add");
-  assert.ok(overlay.tracks > 0);
-  assert.equal(overlay.bones.includes("thigh"), false, "sparse overlay must not key locomotion legs");
-  const overlayAnimation = client.calls.find(call => call.name === "create_animation" && call.args.name === overlay.animation);
-  assert.ok(overlayAnimation);
-  const overlayKeys = client.calls.filter(call => call.name === "set_keys" && call.args.animation === overlay.animation);
-  assert.ok(overlayKeys.length > 0);
-  assert.equal(overlayKeys.some(call => call.args.id === "thigh"), false);
-  const dialogueState = client.calls.find(call => call.name === "add_state" && call.args.animation === overlay.animation);
-  assert.ok(dialogueState, "the additive dialogue state must play the sparse overlay animation");
+  const client = new FakeClient();
+  const result = await buildSequenceWithClient(client, "character.obone", overlap, { previewPath: "walk-talk-native.gif" });
+  const dialogueState = client.calls.find(call => call.name === "add_state" && String(call.args.animation).startsWith("occ_") && /talk/u.test(call.args.animation));
+  assert.ok(dialogueState, "the additive layer must use the existing native talk clip");
   assert.equal(client.calls.some(call => call.name === "add_layer" && call.args.blend === "add"), true);
+  assert.equal(client.calls.some(call => call.name === "create_animation" && /dialogue_overlay/u.test(call.args.name)), false);
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false, "Scenario Brain must not author dialogue gesture keyframes");
+  assert.deepEqual(result.sparseAdditiveOverlays, []);
 });
 
 test("creates a sequential state machine in reverse dependency order", async () => {
@@ -178,21 +172,56 @@ test("creates a sequential state machine in reverse dependency order", async () 
   const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "preview.gif" });
   const states = client.calls.filter(call => call.name === "add_state").map(call => call.args);
   assert.equal(result.status, "preview-rendered");
-  assert.deepEqual(states.map(state => state.name), ["beat_002", "handoff_001", "beat_001"]);
+  assert.deepEqual(states.map(state => state.name), ["beat_002", "beat_001"]);
   assert.equal(states[0].entry, false);
   assert.equal(states[0].onComplete, undefined);
-  assert.equal(states[1].entry, false);
-  assert.equal(states[1].onComplete, "beat_002");
-  assert.equal(states[2].entry, true);
-  assert.equal(states[2].onComplete, "handoff_001");
+  assert.equal(states[1].entry, true);
+  assert.equal(states[1].onComplete, undefined);
+  const transitions = client.calls.filter(call => call.name === "add_transition").map(call => call.args);
+  assert.equal(transitions.length, 1);
+  assert.equal(transitions[0].from, "beat_001");
+  assert.equal(transitions[0].to, "beat_002");
+  assert.equal(transitions[0].layer, "sm1_layer1");
+  assert.deepEqual(transitions[0].conditions, []);
+  assert.equal(transitions[0].exitTime, 1);
+  assert.equal(transitions[0].duration, 0.12);
+  assert.equal(transitions[0].curve, "easeInOut");
+  assert.equal(result.transitionsCreated, 1);
+  assert.equal(result.transitionDuration, 0.12);
   assert.equal(states[0].speed, 0.5);
-  assert.equal(states[1].speed, 1);
-  assert.equal(result.poseHandoffsCreated, 1);
-  assert.equal(result.statesCreated, 3);
+  assert.equal(states[1].speed, 0.5);
+  assert.equal(result.statesCreated, 2);
   assert.equal(result.generatedMotions.length, 0);
+  assert.equal(result.rootMotionRebase.status, "skipped");
+  const copiedWalk = client.animations.find(animation => animation.name === states[1].animation);
+  assert.deepEqual(copiedWalk.timelines, [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 0 }, { time: 1, value: 5 }] }]);
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "paste_keys"), true, "source clip timelines must be copied by OpenBone, not re-authored");
 });
 
-test("creates missing walk and speaking clips from the target rig's bones", async () => {
+test("uses OpenBone native cross-fades between consecutive clips", async () => {
+  const client = new FakeClient();
+  const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "crossfade.gif", transitionDuration: 0.2 });
+  const transitions = client.calls.filter(call => call.name === "add_transition").map(call => call.args);
+  assert.equal(transitions.length, 1);
+  assert.equal(transitions[0].from, "beat_001");
+  assert.equal(transitions[0].to, "beat_002");
+  assert.equal(transitions[0].duration, 0.2);
+  assert.equal(transitions[0].curve, "easeInOut");
+  assert.equal(transitions[0].exitTime, 1);
+  assert.equal(result.transitionsCreated, 1);
+});
+
+test("rejects invalid native transition durations before project mutation", async () => {
+  const client = new FakeClient();
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", plan, { transitionDuration: 1.5 }),
+    /between 0 and 1 second/i
+  );
+  assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
+});
+
+test("rejects missing walk and speaking clips instead of generating custom keyframes", async () => {
   const client = new FakeClient({
     animations: [],
     bones: [
@@ -202,14 +231,14 @@ test("creates missing walk and speaking clips from the target rig's bones", asyn
       { id: "jaw", name: "jaw", rotation: 0 }
     ]
   });
-  const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "generated.gif" });
-  assert.equal(result.status, "preview-rendered");
-  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["talk", "walk"]);
-  assert.equal(client.calls.filter(call => call.name === "create_animation").length, 3);
-  assert.ok(client.calls.filter(call => call.name === "set_keys").length >= 4);
-  assert.equal(result.matching.unmatched.length, 0);
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", plan, { previewPath: "native-required.gif" }),
+    /not ready for native OpenBone execution.*will not synthesize bone keyframes/i
+  );
+  assert.equal(client.calls.some(call => call.name === "create_animation"), false);
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
 });
-
 
 test("plays supplied dialogue audio even when no mouth slot is configured", async () => {
   const rootTimelines = ["x", "y"].map(property => ({
@@ -262,7 +291,7 @@ test("rejects an unmapped dialogue before changing the project when the rig cann
     animations: [{ id: "idle", name: "idle", duration: 2 }],
     bones: [{ id: "root", name: "root" }]
   });
-  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /not ready for execution/i);
+  await assert.rejects(() => buildSequenceWithClient(client, "character.obone", plan), /not ready for native OpenBone execution/i);
   assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
   assert.equal(client.calls.some(call => call.name === "create_animation"), false);
 });
@@ -285,7 +314,7 @@ test("optionally exports an MP4 while preserving the rendered GIF preview", asyn
   assert.equal(exportCall.args.format, "mp4");
   assert.equal(exportCall.args.out.endsWith("final.mp4"), true);
   assert.equal(exportCall.args.audio, false);
-  assert.equal(exportCall.args.steps.length, Math.ceil((plan.duration + 0.16) * 24));
+  assert.equal(exportCall.args.steps.length, Math.ceil(plan.duration * 24));
   assert.equal(exportCall.args.steps[0].advance, 1 / 24);
   assert.equal(result.exportPath.endsWith("final.mp4"), true);
   assert.match(result.exportResult, /Saved/);
@@ -303,31 +332,22 @@ test("keeps a valid state machine and GIF when optional MP4 export fails", async
   assert.equal(client.calls.some(call => call.name === "undo"), false);
 });
 
-test("maps generated approach motions back to their exact scenario beats", async () => {
+test("does not synthesize approach keyframes when no native OpenBone clip exists", async () => {
   const approachPlan = compileScenario(parseScenario([
     "Character: sara | Sara",
     "Scene: Meeting",
     "Action: sara | approaches the gate | 1"
   ].join("\n")));
-  const client = new FakeClient({
-    animations: [],
-    bones: [
-      { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
-      { id: "hip", name: "hip", parent: "root", x: 0, y: 0, rotation: 0 },
-      { id: "thigh", name: "front-thigh", parent: "hip", x: 0, y: 0, rotation: 0 }
-    ]
-  });
-  const listTools = client.listTools.bind(client);
-  client.listTools = async () => {
-    const result = await listTools();
-    return { tools: result.tools.filter(tool => tool.name !== "paste_keys") };
-  };
-  const result = await buildSequenceWithClient(client, "character.obone", approachPlan, {
-    previewPath: "approach-preview.gif"
-  });
-  assert.equal(result.matching.readyForExecution, true);
-  assert.equal(result.matching.matches.length, 1);
-  assert.match(result.matching.matches[0].animationName, /approach/);
-  assert.equal(result.matching.matches[0].reason, "explicit mapping");
-  assert.equal(result.generatedMotions[0].type, "approach");
+  const client = new FakeClient({ animations: [], bones: [
+    { id: "root", name: "root", parent: null, x: 0, y: 0, rotation: 0 },
+    { id: "hip", name: "hip", parent: "root", x: 0, y: 0, rotation: 0 },
+    { id: "thigh", name: "front-thigh", parent: "hip", x: 0, y: 0, rotation: 0 }
+  ] });
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", approachPlan, { previewPath: "approach-preview.gif" }),
+    /not ready for native OpenBone execution.*will not synthesize bone keyframes/i
+  );
+  assert.equal(client.calls.some(call => call.name === "create_animation"), false);
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
 });

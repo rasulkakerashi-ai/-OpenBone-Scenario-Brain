@@ -2,14 +2,10 @@ import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { connectOpenBone, toolText } from "./openbone-client.js";
 import { matchPlanToAnimations } from "./action-matcher.js";
-import { buildProceduralMotion, inferMotionType } from "./procedural-motion.js";
-import { planNativeFacialActingForMatches } from "./facial-acting.js";
-import { importCharacterRigs, inferCharacterTravelDirection, inferCharacterTravelDistance, matchPlanByCharacter } from "./character-rigs.js";
-import { measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "./pose-continuity.js";
-import { buildRootTranslationKeys, findRootMotionBone, rootMotionOffset } from "./root-motion.js";
+import { importCharacterRigs, matchPlanByCharacter } from "./character-rigs.js";
+import { measureAdjacentPoseContinuity } from "./pose-continuity.js";
 import { planNativeFootLockPass } from "./native-quality.js";
 import { planNativeDialogueAudioPass, planNativeLipSyncPass } from "./dialogue-audio.js";
-import { planSparseAdditiveOverlay } from "./sparse-overlay.js";
 
 function parseJson(value, label) {
   try {
@@ -38,92 +34,35 @@ async function call(client, name, args = {}) {
   return toolText(await client.callTool({ name, arguments: args }));
 }
 
-
-async function inspectRootPose(client, animation, time, boneId, boneName) {
-  const result = await client.callTool({
-    name: "inspect_pose",
-    arguments: { animation, time, bones: [boneId] }
-  });
-  const pose = normalizePoseSnapshot(toolText(result)).get(boneName);
-  if (!pose) throw new Error('OpenBone could not measure root-motion bone "' + boneName + '" in "' + animation + '".');
-  return pose;
-}
-
-/**
- * Give every beat its own animation occurrence. Root translation is rebased
- * against the previous occurrence's measured end pose; source clips are never
- * edited, so reusing a walk/run clip cannot accumulate offsets in its source.
- */
-async function rebaseRootMotionOccurrences(client, plan, matching, animations, bones, characterRigs, onMutation, initialRootPositions = {}) {
-  const tools = await client.listTools();
-  if (!tools.tools.some(tool => tool.name === "paste_keys")) {
-    return { matching, status: "skipped", reason: "OpenBone MCP does not expose paste_keys." };
-  }
-
-  const rootByCharacter = {};
-  for (const character of plan.characters) {
-    const rig = characterRigs?.[character.id];
-    const preferred = rig
-      ? [rig.rootName, ...rig.bones.map(bone => bone.name)].filter(name =>
-          typeof name === "string" && /^(?:hip|hips|pelvis|root(?:[-_ ]?motion)?)(?:[ _-]?\d+)?$/iu.test(name))
-      : [];
-    const allowedIds = rig ? [rig.rootId, ...rig.bones.map(bone => bone.id)] : null;
-    const importedRoot = rig ? bones.find(bone => bone.id === rig.rootId) : null;
-    rootByCharacter[character.id] = importedRoot ?? findRootMotionBone(bones, preferred, allowedIds);
-  }
-  const rootBoneCandidates = Object.fromEntries(plan.characters.map(character => {
-    const rig = characterRigs?.[character.id];
-    const allowed = rig ? new Set([rig.rootId, ...rig.bones.map(bone => bone.id)]) : null;
-    return [character.id, bones.filter(bone => !allowed || allowed.has(bone.id)).map(bone => ({ id: bone.id, name: bone.name, parent: bone.parent }))];
-  }));
-  if (!Object.values(rootByCharacter).some(Boolean)) {
-    return { matching, status: "skipped", reason: "No recognizable hip, pelvis or root-motion bone was found." };
-  }
-
+async function cloneNativeOccurrenceClips(client, plan, matching, animations, onMutation) {
   const sourceByName = new Map(animations.map(animation => [animation.name, animation]));
-  const sourceAnimations = matching.matches.map(match => sourceByName.get(match.animationName));
-  if (sourceAnimations.some(animation => animation?.audio?.length)) {
-    return { matching, status: "skipped", reason: "A matched source clip contains audio keys that this OpenBone paste operation cannot clone without loss." };
+  const names = new Set(animations.map(animation => animation.name));
+  const beatById = new Map(plan.scenes.flatMap(scene => scene.beats).map(beat => [beat.id, beat]));
+  const matches = [];
+  const reports = [];
+
+  // Preflight every source before making the first edit.
+  for (const match of matching.matches) {
+    const source = sourceByName.get(match.animationName);
+    if (!source) throw new Error('Could not find native source animation "' + match.animationName + '" for beat "' + match.beatId + '".');
+    if (Array.isArray(source.audio) && source.audio.length) {
+      throw new Error('Native source animation "' + source.name + '" contains audio keys that paste_keys cannot clone losslessly. Remove or separately re-author that audio in OpenBone before using it.');
+    }
   }
 
-  const beats = plan.scenes.flatMap(scene => scene.beats).sort((a, b) => a.start - b.start || a.characterId.localeCompare(b.characterId));
-  const matchByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
-  const previousEndByCharacter = new Map(Object.entries(initialRootPositions).map(([id, point]) => [id, { x: point.x, y: point.y }]));
-  const seededCharacterIds = new Set(Object.keys(initialRootPositions));
-  const seenCharacterIds = new Set();
-  const missingRootCharacters = plan.characters.filter(character => !rootByCharacter[character.id]).map(character => character.id);
-  const clonedNames = new Set(animations.map(animation => animation.name));
-  const occurrenceMatches = [];
-  const verified = [];
-
-  for (const beat of beats) {
-    const originalMatch = matchByBeat.get(beat.id);
-    if (!originalMatch) continue;
-    const rootBone = rootByCharacter[beat.characterId];
-    if (!rootBone) {
-      occurrenceMatches.push(originalMatch);
-      continue;
-    }
-    const source = sourceByName.get(originalMatch.animationName);
-    if (!source) throw new Error('Could not find source animation "' + originalMatch.animationName + '" for root-motion cloning.');
-    const duration = originalMatch.animationDuration;
-    const endTime = Math.max(0, duration - 0.0001);
-    const [sourceStart, sourceEnd] = await Promise.all([
-      inspectRootPose(client, source.name, 0, rootBone.id, rootBone.name),
-      inspectRootPose(client, source.name, endTime, rootBone.id, rootBone.name)
-    ]);
-    const previousEnd = previousEndByCharacter.get(beat.characterId);
-    const offset = rootMotionOffset(previousEnd, sourceStart.local);
-    const baseName = "occ_" + safeName(beat.id) + "_" + safeName(source.name);
-    let occurrenceName = baseName;
+  for (const match of matching.matches) {
+    const beat = beatById.get(match.beatId);
+    const source = sourceByName.get(match.animationName);
+    const base = "occ_" + safeName(match.beatId) + "_" + safeName(source.name);
+    let name = base;
     let suffix = 2;
-    while (clonedNames.has(occurrenceName)) occurrenceName = baseName + "_" + suffix++;
-    clonedNames.add(occurrenceName);
+    while (names.has(name)) name = base + "_" + suffix++;
+    names.add(name);
 
-    parseJson(await call(client, "create_animation", { name: occurrenceName, duration }), "create occurrence animation");
+    await call(client, "create_animation", { name, duration: match.animationDuration });
     onMutation();
 
-    const copiedKeys = (source.timelines ?? []).flatMap(timeline =>
+    const keys = (source.timelines ?? []).flatMap(timeline =>
       (timeline.keys ?? []).map(key => ({
         target: timeline.target,
         ...(timeline.id !== undefined ? { id: timeline.id } : {}),
@@ -132,82 +71,39 @@ async function rebaseRootMotionOccurrences(client, plan, matching, animations, b
         ...(timeline.slots !== undefined ? { slots: timeline.slots } : {}),
         time: key.time,
         value: key.value,
-        curve: key.curve ?? "linear",
+        ...(key.curve !== undefined ? { curve: key.curve } : {}),
         ...(key.fade !== undefined ? { fade: key.fade } : {})
       }))
     );
-    const copiedEvents = (source.events ?? []).map(event => ({
+    const events = (source.events ?? []).map(event => ({
       event: event.event,
       time: event.time,
       ...(event.int !== undefined ? { int: event.int } : {}),
       ...(event.float !== undefined ? { float: event.float } : {}),
       ...(event.string !== undefined ? { string: event.string } : {})
     }));
-    if (copiedKeys.length || copiedEvents.length) {
-      await call(client, "paste_keys", { animation: occurrenceName, at: 0, keys: copiedKeys, events: copiedEvents });
+    if (keys.length || events.length) {
+      await call(client, "paste_keys", { animation: name, at: 0, ...(keys.length ? { keys } : {}), ...(events.length ? { events } : {}) });
       onMutation();
     }
 
-    const rootKeys = buildRootTranslationKeys(
-      source.timelines ?? [],
-      rootBone.id,
-      sourceStart.local,
-      sourceEnd.local,
-      offset,
-      duration
-    );
-    for (const item of rootKeys) {
-      await call(client, "set_keys", {
-        animation: occurrenceName,
-        target: "bone",
-        id: rootBone.id,
-        property: item.property,
-        keys: item.keys,
-        replace: true
-      });
-      onMutation();
-    }
-
-    const [actualStart, actualEnd] = await Promise.all([
-      inspectRootPose(client, occurrenceName, 0, rootBone.id, rootBone.name),
-      inspectRootPose(client, occurrenceName, endTime, rootBone.id, rootBone.name)
-    ]);
-    const startError = previousEnd
-      ? Math.max(Math.abs(actualStart.local.x - previousEnd.x), Math.abs(actualStart.local.y - previousEnd.y))
-      : Math.max(Math.abs(actualStart.local.x - sourceStart.local.x), Math.abs(actualStart.local.y - sourceStart.local.y));
-    if (startError > 0.15) {
-      throw new Error("Root-motion rebase for " + beat.id + " failed measured start-pose verification (error " + startError.toFixed(3) + ").");
-    }
-    const carriedFromPreviousSegment = seededCharacterIds.has(beat.characterId) && !seenCharacterIds.has(beat.characterId);
-    previousEndByCharacter.set(beat.characterId, { x: actualEnd.local.x, y: actualEnd.local.y });
-    seenCharacterIds.add(beat.characterId);
-    verified.push({
-      beatId: beat.id,
-      characterId: beat.characterId,
+    matches.push({ ...match, animationName: name, sourceAnimationName: source.name });
+    reports.push({
+      beatId: beat?.id ?? match.beatId,
       sourceAnimation: source.name,
-      occurrenceAnimation: occurrenceName,
-      rootBone: rootBone.name,
-      rootBoneId: rootBone.id,
-      offset,
-      startPosition: { x: actualStart.local.x, y: actualStart.local.y },
-      endPosition: { x: actualEnd.local.x, y: actualEnd.local.y },
-      carriedFromPreviousSegment,
-      startError: Number(startError.toFixed(4))
+      occurrenceAnimation: name,
+      copiedTimelines: (source.timelines ?? []).length,
+      copiedKeys: keys.length,
+      copiedEvents: events.length
     });
-    occurrenceMatches.push({ ...originalMatch, animationName: occurrenceName });
   }
 
   return {
-    matching: { ...matching, matches: occurrenceMatches },
-    status: verified.length ? "applied" : "skipped",
-    missingRootCharacters,
-    rootBoneSelections: Object.fromEntries(Object.entries(rootByCharacter).map(([id, bone]) => [id, bone ? { id: bone.id, name: bone.name } : null])),
-    rootBoneCandidates,
-    finalRootPositions: Object.fromEntries(previousEndByCharacter),
-    ...(verified.length ? { rootBones: [...new Set(verified.map(item => item.rootBone))], rootBoneIds: [...new Set(verified.map(item => item.rootBoneId))], clonedOccurrences: verified.length, verified } : {}),
-    ...(!verified.length ? { reason: "No matched beat had a measurable root-motion bone." } : {})
+    matching: { ...matching, matches },
+    reports
   };
 }
+
 
 export async function buildSequenceWithClient(client, projectPath, plan, options = {}) {
   const hasOverlaps = Boolean(plan.hasOverlaps || plan.scenes?.some(scene => scene.beats?.some((beat, index, beats) =>
@@ -238,7 +134,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   const available = new Set(tools.tools.map(tool => tool.name));
   const required = [
     "open_project", "get_document", "validate", "create_state_machine",
-    "create_animation", "set_keys", "add_state", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
+    "create_animation", "paste_keys", "add_state", "add_transition", "simulate_state_machine", "render_gif", "inspect_pose", "undo",
     ...(concurrent ? ["add_layer"] : []),
     ...(options.exportFormat ? ["export_file"] : []),
     ...(options.characterProjects ? ["import_data", "update_bone"] : [])
@@ -276,13 +172,12 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
   if (["mp4", "webm"].includes(options.exportFormat) && options.allowFfmpegPostProcessing !== true) {
     throw new Error("MP4/WebM export is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after the user accepts the quality milestone.");
   }
+  const transitionDuration = options.transitionDuration ?? 0.12;
+  if (!Number.isFinite(transitionDuration) || transitionDuration < 0 || transitionDuration > 1) {
+    throw new Error("Native transition duration must be between 0 and 1 second.");
+  }
   let mutationCount = 0;
   const generatedMotions = [];
-    const facialActing = [];
-  const generationFailures = [];
-  const sparseOverlayReports = [];
-  const sparseOverlayAnimationByBeat = new Map();
-  const generatedByType = new Map();
   const generatedMapping = { ...(options.mapping ?? {}) };
   let characterRigs = null;
 
@@ -304,159 +199,19 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       ? matchPlanByCharacter(plan, animations, characterRigs, generatedMapping)
       : matchPlanToAnimations(plan, animations, generatedMapping);
     let matching = rematch();
-    if (matching.unmatched.length) {
-      const flatBeats = plan.scenes.flatMap(scene => scene.beats);
-      for (const unmatched of matching.unmatched) {
-        const beat = flatBeats.find(item => item.id === unmatched.beatId);
-        if (!beat) continue;
-        const explicit = generatedMapping[beat.id] ?? generatedMapping[beat.content] ?? generatedMapping[beat.kind];
-        if (typeof explicit === "string") continue;
-
-        let motion;
-        try {
-          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
-          motion = buildProceduralMotion(beat, motionBones, plan.title, {
-            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelRootId: characterRigs?.[beat.characterId]?.rootId,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs, inferMotionType(beat)) : 1,
-            travelDistance: characterRigs && ["approach", "retreat"].includes(inferMotionType(beat))
-              ? inferCharacterTravelDistance(beat, plan, characterRigs, inferMotionType(beat))
-              : undefined
-          });
-        } catch (error) {
-          generationFailures.push(`${beat.id}: ${error.message}`);
-          motion = null;
-        }
-        const directionKey = motion && ["approach", "retreat"].includes(motion.type) ? `:${motion.travelDirection}:${motion.travelDistance}` : "";
-        const motionKey = `${beat.characterId}:${motion?.type ?? "unknown"}${directionKey}`;
-        if (!motion) continue;
-        const reusedMotion = generatedByType.get(motionKey);
-        if (reusedMotion) {
-          generatedMapping[beat.id] = reusedMotion;
-          continue;
-        }
-
-        const existingNames = new Set(animations.map(animation => animation.name));
-        const baseMotionName = characterRigs
-          ? `${safeName(beat.characterId)}_${motion.name}`
-          : motion.name;
-        let motionName = baseMotionName;
-        let motionSuffix = 2;
-        while (existingNames.has(motionName)) motionName = `${baseMotionName}_${motionSuffix++}`;
-        motion.name = motionName;
-
-        const createdMotion = parseJson(await call(client, "create_animation", { name: motion.name, duration: motion.duration }), "create_animation");
-        mutationCount += 1;
-        if (characterRigs?.[beat.characterId] && createdMotion.id) {
-          characterRigs[beat.characterId].animationIds.push(createdMotion.id);
-        }
-        for (const item of motion.timelines) {
-          await call(client, "set_keys", {
-            animation: motion.name,
-            target: "bone",
-            id: item.boneId,
-            property: item.property,
-            keys: item.keys,
-            replace: true
-          });
-          mutationCount += 1;
-        }
-        generatedByType.set(motionKey, motion.name);
-        generatedMapping[beat.id] = motion.name;
-        generatedMotions.push({
-          characterId: beat.characterId,
-          type: motion.type,
-          travelDirection: motion.travelDirection ?? null,
-          // The motion planner already supplies the signed displacement. Do not
-          // infer it from the first x-track: walk cycles may list foot targets first.
-          travelDistance: ["approach", "retreat"].includes(motion.type)
-            ? Number((motion.travelDirection * motion.travelDistance).toFixed(4))
-            : null,
-          animation: motion.name,
-          duration: motion.duration,
-          boneTimelines: motion.timelines.length
-        });
-      }
-
-      if (generatedMotions.length) {
-        animations = parseJson(await call(client, "get_document", { section: "animations" }), "generated animations");
-        matching = rematch();
-      }
-    }
 
     if (!matching.readyForExecution) {
       const details = matching.unmatched.map(item => `${item.beatId}: ${item.reason}`).join("; ");
-      const motionDetails = generationFailures.length ? ` Procedural motion could not be generated: ${generationFailures.join("; ")}.` : "";
-      throw new Error(`Scenario is not ready for execution. ${details || matching.limitations.join(" ")}${motionDetails}`);
+      throw new Error(`Scenario is not ready for native OpenBone execution. ${details || matching.limitations.join(" ")} Add or capture a suitable native OpenBone animation, save a native pose/pose track, or explicitly map the beat to an existing clip. Scenario Brain will not synthesize bone keyframes.`);
     }
-    // For same-character action + dialogue overlaps, replace the full-body
-    // dialogue clip on the additive layer with a sparse upper-body overlay.
-    // OpenBone remains responsible for blending and state-machine playback.
-    if (concurrent) {
-      const flatBeatsForOverlays = plan.scenes.flatMap(scene => scene.beats);
-      const overlappingDialogue = flatBeatsForOverlays.filter(beat => beat.kind === "dialogue" &&
-        flatBeatsForOverlays.some(other => other.characterId === beat.characterId && other.kind === "action" &&
-          beat.start < other.end - 1e-9 && beat.end > other.start + 1e-9));
-      for (const beat of overlappingDialogue) {
-        try {
-          const motionBones = characterRigs?.[beat.characterId]?.bones ?? bones;
-          const motion = buildProceduralMotion(beat, motionBones, plan.title, {
-            gazeDirection: characterRigs?.[beat.characterId]?.gazeDirection ?? 0,
-            travelRootId: characterRigs?.[beat.characterId]?.rootId,
-            travelDirection: characterRigs ? inferCharacterTravelDirection(beat, plan, characterRigs) : 1
-          });
-          const overlayPlan = planSparseAdditiveOverlay({ motion, bones: motionBones });
-          if (overlayPlan.status !== "planned") {
-            sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: overlayPlan.reason, skippedTracks: overlayPlan.skippedTracks });
-            continue;
-          }
-          const existingNames = new Set(animations.map(animation => animation.name));
-          const base = "dialogue_overlay_" + safeName(beat.id);
-          let animationName = base;
-          let index = 2;
-          while (existingNames.has(animationName)) animationName = base + "_" + index++;
-          parseJson(await call(client, "create_animation", { name: animationName, duration: overlayPlan.duration }), "create sparse dialogue overlay");
-          mutationCount += 1;
-          for (const track of overlayPlan.tracks) {
-            await call(client, "set_keys", {
-              animation: animationName, target: "bone", id: track.boneId,
-              property: track.property,
-              keys: track.keys.map(key => ({ time: key.time, value: track.setupValue + key.value, curve: key.curve })),
-              replace: true
-            });
-            mutationCount += 1;
-          }
-          sparseOverlayAnimationByBeat.set(beat.id, { animationName, duration: overlayPlan.duration });
-          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "applied", animation: animationName, blend: "add", tracks: overlayPlan.tracks.length, bones: overlayPlan.selectedBones });
-        } catch (error) {
-          sparseOverlayReports.push({ beatId: beat.id, characterId: beat.characterId, status: "skipped", reason: error.message });
-        }
-      }
-    }
-
-    const rootMotionRebase = await rebaseRootMotionOccurrences(
-      client, plan, matching, animations, bones, characterRigs, () => { mutationCount += 1; }, options.initialRootPositions
+    const occurrenceClone = await cloneNativeOccurrenceClips(
+      client, plan, matching, animations, () => { mutationCount += 1; }
     );
-    matching = rootMotionRebase.matching;
-    // Facial keys are authored on reusable source clips, then copied with all
-    // timelines into each measured occurrence. Report the occurrence actually
-    // played by the state machine so downstream checks compare the same clip.
-    const occurrenceByBeat = new Map((matching.matches ?? []).map(item => [item.beatId, item.animationName]));
-    for (const item of facialActing) {
-      const occurrenceAnimation = occurrenceByBeat.get(item.beatId);
-      if (occurrenceAnimation) item.animation = occurrenceAnimation;
-    }
-    // Apply face acting to the exact per-beat occurrence clip used at runtime.
-    // This also covers imported/reused dialogue animations, not just generated clips.
-    const facialTasks = planNativeFacialActingForMatches({ plan, matching, characterRigs });
-    for (const task of facialTasks) {
-      await call(client, task.tool, { animation: task.animation, ...task.arguments });
-      mutationCount += 1;
-      facialActing.push({
-        beatId: task.beatId, characterId: task.characterId,
-        animation: task.animation, expression: task.expression, status: "applied"
-      });
-    }
+    matching = occurrenceClone.matching;
+    const rootMotionRebase = {
+      status: "skipped",
+      reason: "Native source keys are copied unchanged into per-beat OpenBone clips. Root-motion offsets are not rewritten; continuity diagnostics report any discontinuity."
+    };
     // Use OpenBone's own foot-contact cleanup on per-beat copies only. Never
     // mutate a reusable source clip shared by another scene or character.
     const nativeQuality = [];
@@ -526,13 +281,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         const bonesByCharacter = characterRigs
       ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, [rig.rootId, ...rig.bones.map(bone => bone.id)]]))
       : Object.fromEntries(plan.characters.map(character => [character.id, bones.map(bone => bone.name).filter(Boolean)]));
-    const boneIdsByCharacter = characterRigs
-      ? Object.fromEntries(Object.entries(characterRigs).map(([id, rig]) => [id, Object.fromEntries([
-          [rig.rootName, rig.rootId],
-          ...rig.bones.map(bone => [bone.name, bone.id])
-        ])]))
-      : {};
-    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter, boneIdsByCharacter });
+    const poseContinuity = await measureAdjacentPoseContinuity(client, plan, matching, { bonesByCharacter });
 
     if (plan.duration <= 0 || plan.duration > 20) {
       throw new Error("The first sequence executor supports complete preview renders up to 20 seconds. Longer scenes need the segmented-render milestone.");
@@ -546,72 +295,6 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
     const flatBeats = plan.scenes.flatMap(scene => scene.beats);
     const matchesByBeat = new Map(matching.matches.map(match => [match.beatId, match]));
-    const handoffByBeat = new Map();
-    const generatedPoseHandoffs = [];
-    for (const check of (concurrent ? [] : poseContinuity.checks)) {
-      if (!check.handoff) continue;
-      const base = `handoff_${safeName(check.fromBeatId)}_${safeName(check.toBeatId)}`;
-      const existingNames = new Set(animations.map(animation => animation.name));
-      let animationName = base;
-      let suffix = 2;
-      while (existingNames.has(animationName)) animationName = `${base}_${suffix++}`;
-      const handoff = check.handoff;
-      parseJson(await call(client, "create_animation", { name: animationName, duration: handoff.duration }), "create pose handoff animation");
-      mutationCount += 1;
-      for (const item of handoff.bones) {
-        for (const property of ["x", "y", "rotation"]) {
-          await call(client, "set_keys", {
-            animation: animationName,
-            target: "bone",
-            id: item.id ?? item.bone,
-            property,
-            keys: [
-              { time: 0, value: item.from[property], curve: "easeInOut" },
-              { time: handoff.duration, value: item.to[property], curve: "easeInOut" }
-            ],
-            replace: true
-          });
-          mutationCount += 1;
-        }
-      }
-      const handoffBones = handoff.bones.map(item => item.id ?? item.bone);
-      const handoffEndTime = Math.max(0, handoff.duration - 0.0001);
-      const [handoffStartText, handoffEndText] = await Promise.all([
-        client.callTool({ name: "inspect_pose", arguments: { animation: animationName, time: 0, bones: handoffBones } }),
-        client.callTool({ name: "inspect_pose", arguments: { animation: animationName, time: handoffEndTime, bones: handoffBones } })
-      ]);
-      const verification = verifyPoseHandoff(
-        normalizePoseSnapshot(toolText(handoffStartText)),
-        normalizePoseSnapshot(toolText(handoffEndText)),
-        handoff
-      );
-      if (!verification.valid) {
-        throw new Error(`OpenBone pose handoff "${animationName}" failed its measured start/end verification.`);
-      }
-      const record = {
-        fromBeatId: check.fromBeatId,
-        toBeatId: check.toBeatId,
-        animationName,
-        duration: handoff.duration,
-        bones: handoff.bones.length,
-        verified: verification.valid,
-        verificationMaxError: Math.max(verification.maxStartError, verification.maxEndError)
-      };
-      handoffByBeat.set(check.fromBeatId, record);
-      generatedPoseHandoffs.push(record);
-    }
-    // A raw clip boundary may exceed the direct continuity tolerance while a
-    // measured, verified handoff bridges it in the actual state-machine track.
-    // Report those separately instead of calling a successfully bridged cut
-    // an unresolved discontinuity.
-    const verifiedHandoffPairs = new Set(generatedPoseHandoffs
-      .filter(item => item.verified)
-      .map(item => item.fromBeatId + "\\u0000" + item.toBeatId));
-    poseContinuity.bridgedTransitions = poseContinuity.checks.filter(check =>
-      verifiedHandoffPairs.has(check.fromBeatId + "\\u0000" + check.toBeatId)
-    ).length;
-    poseContinuity.unresolvedTransitions = poseContinuity.discontinuousTransitions - poseContinuity.bridgedTransitions;
-    poseContinuity.continuousAfterHandoffs = poseContinuity.continuousTransitions + poseContinuity.bridgedTransitions;
 
     let characterTracks;
     if (!concurrent) {
@@ -697,56 +380,22 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
 
         const match = matchesByBeat.get(beat.id);
         if (!match) throw new Error(`No animation match was retained for beat "${beat.id}".`);
-        const sparseOverlay = sparseOverlayAnimationByBeat.get(beat.id);
         entries.push({
           name: concurrent
             ? `beat_${safeName(track.key ?? track.characterId)}_${String(index + 1).padStart(3, "0")}`
             : `beat_${String(index + 1).padStart(3, "0")}`,
-          animation: sparseOverlay?.animationName ?? match.animationName,
-          animationDuration: sparseOverlay?.duration ?? match.animationDuration,
+          animation: match.animationName,
+          animationDuration: match.animationDuration,
           duration: beat.duration,
           kind: "beat",
           beatId: beat.id,
-          ...(sparseOverlay ? { sparseAdditiveOverlay: true } : {})
         });
         cursor = beat.end;
 
-        // An additive animation holds its last keyed pose when it completes.
-        // Follow it with an empty native animation on the same additive layer
-        // so the layer contributes zero again before the next dialogue beat.
-        if (sparseOverlay) {
-          const neutralDuration = 0.12;
-          const neutralName = `neutral_${safeName(beat.id)}`;
-          const neutralAnimation = parseJson(await call(client, "create_animation", {
-            name: neutralName,
-            duration: neutralDuration
-          }), "create sparse overlay neutral animation");
-          mutationCount += 1;
-          entries.push({
-            name: `neutral_${safeName(beat.id)}`,
-            animation: neutralAnimation.name ?? neutralName,
-            animationDuration: neutralDuration,
-            duration: neutralDuration,
-            kind: "overlay-neutral",
-            beatId: beat.id
-          });
-          cursor += neutralDuration;
-        }
 
-        const handoff = concurrent ? null : handoffByBeat.get(beat.id);
-        if (handoff) {
-          entries.push({
-            name: `handoff_${String(index + 1).padStart(3, "0")}`,
-            animation: handoff.animationName,
-            animationDuration: handoff.duration,
-            duration: handoff.duration,
-            kind: "handoff"
-          });
-          cursor += handoff.duration;
-        }
+
       }
 
-      let nextState;
       for (let index = entries.length - 1; index >= 0; index -= 1) {
         const entry = entries[index];
         await call(client, "add_state", {
@@ -757,11 +406,22 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
           animation: entry.animation,
           loop: false,
           speed: entry.animationDuration / entry.duration,
-          entry: index === 0,
-          ...(nextState ? { onComplete: nextState } : {})
+          entry: index === 0
         });
         mutationCount += 1;
-        nextState = entry.name;
+      }
+      for (let index = 0; index < entries.length - 1; index += 1) {
+        await call(client, "add_transition", {
+          stateMachine: machineName,
+          layer: layerRef,
+          from: entries[index].name,
+          to: entries[index + 1].name,
+          conditions: [],
+          exitTime: 1,
+          duration: transitionDuration,
+          curve: "easeInOut"
+        });
+        mutationCount += 1;
       }
       stateEntries.push(...entries);
       layerReports.push({
@@ -771,12 +431,13 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         blend: track.blend,
         beats: track.beats.length,
         states: entries.length,
+        transitions: Math.max(0, entries.length - 1),
         scheduledDuration: cursor
       });
     }
     const renderDuration = concurrent
       ? Math.max(plan.duration, ...layerReports.map(item => item.scheduledDuration))
-      : plan.duration + generatedPoseHandoffs.reduce((sum, item) => sum + item.duration, 0);
+      : plan.duration;
 
     const validation = await call(client, "validate", { hints: false });
     ensureNoValidationIssues(validation);
@@ -794,6 +455,7 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       : `${absolutePath}.scenario-${outputToken}.gif`;
     const preview = await call(client, "render_gif", {
       stateMachine: machineName,
+      steps,
       duration: renderDuration,
       fps,
       scale: 0.5,
@@ -830,11 +492,11 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       stateMachine: machineName,
       layer: created.layer ?? layerName,
       statesCreated: stateEntries.length,
+      transitionsCreated: layerReports.reduce((sum, item) => sum + item.transitions, 0),
+      transitionDuration: options.transitionDuration ?? 0.12,
       beatsCreated: flatBeats.length,
       concurrent,
       characterLayers: layerReports,
-      poseHandoffsCreated: generatedPoseHandoffs.length,
-      poseHandoffs: generatedPoseHandoffs,
       rootMotionRebase,
       duration: renderDuration,
       storyDuration: plan.duration,
@@ -848,8 +510,9 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
       matching,
       poseContinuity,
       generatedMotions,
-      sparseAdditiveOverlays: sparseOverlayReports,
-      facialActing,
+      occurrenceClips: occurrenceClone.reports,
+      sparseAdditiveOverlays: [],
+      facialActing: [],
       nativeQuality,
       footLockPlan: footLockTasks.map(task => ({ animation: task.arguments.animation, bones: task.arguments.bones })),
       dialogueLipSync,

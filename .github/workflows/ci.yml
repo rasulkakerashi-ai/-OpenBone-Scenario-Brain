@@ -71,7 +71,7 @@ jobs:
       - name: Create a temporary rig, build a sequence and render a GIF/video
         run: node test/openbone-integration.js
       - name: Commit the live OpenBone tool catalog to the project
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.actor != 'github-actions[bot]'
         run: |
           BRANCH="${{ github.head_ref || github.ref_name }}"
           mkdir -p "$RUNNER_TEMP/openbone-catalog"
@@ -104,6 +104,10 @@ jobs:
           name: openbone-preview-linux
           path: |
             openbone-generated-preview.gif
+            openbone-native-walk-preview.gif
+            openbone-native-crossfade-preview.gif
+            openbone-native-retarget-preview.gif
+            openbone-auto-character-retarget-preview.gif
             openbone-distance-aware-approach-retreat.gif
             openbone-distance-aware-approach-retreat.mp4
             openbone-character-creator-preview.png
@@ -124,6 +128,7 @@ jobs:
             openbone-two-character-story.mp4
             openbone-two-character-story-segment-001.gif
             openbone-generated-preview.mp4
+            openbone-native-retarget-preview.gif
             openbone-overlap-preview.gif
             openbone-segmented-story.mp4
             openbone-segment-001.gif

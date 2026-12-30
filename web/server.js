@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, stat, readdir, realpath } from "node:fs/promises";
+import { mkdir, readFile, writeFile, stat, readdir, realpath, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -129,11 +129,11 @@ async function handleApi(req,res,url) {
     catch { throw new Error("Character creation returned an unreadable OpenBone report: "+String(result.stdout||"").slice(0,500)); }
     const workspaceFile=absolute=>absolute?absolute.slice(WORK.length+1).split(sep).join("/"):null;
     const files=[];
-    for(const path of [report.project,report.preview,report.walkPreview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})].filter(Boolean)) {
+    for(const path of [report.project,report.preview,...Object.values(report.outfitPreviews||{}),...Object.values(report.expressionPreviews||{})].filter(Boolean)) {
       const info=existsSync(path)?await stat(path):null;
       files.push({path:workspaceFile(path),name:basename(path),size:info?.size??0});
     }
-    return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),walkPreview:workspaceFile(report.walkPreview),files,report,log:result.stdout});
+    return json(res,200,{ok:true,output:workspaceFile(report.project),preview:workspaceFile(report.preview),files,report,log:result.stdout});
   }
   if(req.method==="POST" && url.pathname==="/api/plan") {
     const scenario=await saveScenario(input.scenario);
@@ -182,6 +182,43 @@ async function handleApi(req,res,url) {
     const info=await stat(output);
     return json(res,200,{ok:true,result:report,file:{name:basename(output),path:output.slice(WORK.length+1).split(sep).join("/"),size:info.size}});
   }
+  if(req.method==="POST" && url.pathname==="/api/retarget-motion") {
+    const target=await ensureWorkspaceFile(safeWorkspacePath(input.project));
+    const source=await ensureWorkspaceFile(safeWorkspacePath(input.source));
+    if(resolve(target)===resolve(source))throw new Error("پروژهٔ هدف و منبع حرکت باید دو فایل متفاوت باشند.");
+    const stamp=Date.now()+"-"+randomUUID().slice(0,6);
+    const output=join(OUTPUTS,basename(target,extname(target))+"-retargeted-"+stamp+".obone");
+    const preview=join(OUTPUTS,basename(target,extname(target))+"-retarget-preview-"+stamp+".gif");
+    const args=["character","retarget","--project",target,"--source",source,"--out",output,"--preview",preview];
+    if(input.animations!==undefined && input.animations!==null && input.animations!=="") {
+      const animations=Array.isArray(input.animations)?input.animations:String(input.animations).split(",").map(name=>name.trim()).filter(Boolean);
+      if(!animations.length || animations.some(name=>typeof name!=="string"||!name.trim()))throw new Error("نام کلیپ‌های حرکتی نامعتبر است.");
+      args.push("--animations",animations.join(","));
+    }
+    if(input.onConflict!==undefined)args.push("--on-conflict",String(input.onConflict));
+    if(input.scale!==undefined)args.push("--scale",String(input.scale));
+    let mappingPath=null;
+    if(input.mapping!==undefined && input.mapping!==null && input.mapping!=="") {
+      let mapping;
+      try { mapping=typeof input.mapping==="string"?JSON.parse(input.mapping):input.mapping; }
+      catch { throw new Error("نگاشت استخوان‌ها باید JSON معتبر باشد."); }
+      if(!mapping||typeof mapping!=="object"||Array.isArray(mapping))throw new Error("نگاشت استخوان‌ها باید یک شیء JSON باشد.");
+      mappingPath=join(OUTPUTS,"retarget-mapping-"+stamp+".json");
+      await writeFile(mappingPath,JSON.stringify(mapping,null,2),"utf8");
+      args.push("--map",mappingPath);
+    }
+    try {
+      const result=await runCli(args,30*60*1000);
+      const report=JSON.parse(result.stdout);
+      const outputInfo=await stat(output);
+      const relative=path=>resolve(path).startsWith(WORK+sep)?resolve(path).slice(WORK.length+1).split(sep).join("/"):null;
+      let previewFile=null;
+      try { const info=await stat(preview); previewFile={name:basename(preview),path:relative(preview),size:info.size}; } catch {}
+      return json(res,200,{ok:true,result:report,file:{name:basename(output),path:relative(output),size:outputInfo.size},preview:previewFile});
+    } finally {
+      if(mappingPath)await unlink(mappingPath).catch(()=>{});
+    }
+  }
   if(req.method==="POST" && url.pathname==="/api/rig") {
     const project=await ensureWorkspaceFile(safeWorkspacePath(input.project));
     const args=["character","rig","--project",project];
@@ -197,10 +234,40 @@ async function handleApi(req,res,url) {
     const reportPath=join(OUTPUTS,"preparation-"+Date.now()+".json");
     if(mode==="prepare")args.push("--out",reportPath);
     if(input.ai)args.push("--ollama","--model",String(input.model||"qwen2.5:3b"));
-    if(input.autoCharacters)args.push("--auto-characters");
-    if(input.character && (mode==="build" || mode==="render-segments")) {
-      const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
-      args.push("--character",safeId(input.characterId||"hero")+"="+character);
+    if(input.autoCharacters)args.push("--auto-characters","--character-dir",join(OUTPUTS,"characters"));
+    if((mode==="build"||mode==="render-segments") && input.motionDonor) {
+      if(!input.autoCharacters)throw new Error("برای انتقال خودکار حرکت، ساخت خودکار کاراکترها را فعال کن.");
+      const donor=await ensureWorkspaceFile(safeWorkspacePath(input.motionDonor));
+      args.push("--motion-donor",donor);
+    }
+    if((mode==="build"||mode==="render-segments") && input.motionAnimations!==undefined && input.motionAnimations!==null && input.motionAnimations!=="") {
+      if(!input.motionDonor)throw new Error("انتخاب کلیپ‌ها به پروژهٔ منبع حرکت نیاز دارد.");
+      const names=Array.isArray(input.motionAnimations)?input.motionAnimations:String(input.motionAnimations).split(",").map(name=>name.trim()).filter(Boolean);
+      if(!names.length || names.some(name=>typeof name!=="string"||!name.trim()))throw new Error("نام کلیپ‌های حرکتی نامعتبر است.");
+      args.push("--motion-animations",names.join(","));
+    }
+    if((mode==="build"||mode==="render-segments") && input.characterViewMode!==undefined) {
+      if(!["front","profile"].includes(input.characterViewMode))throw new Error("نمای کاراکتر باید front یا profile باشد.");
+      args.push("--character-view-mode",input.characterViewMode);
+    }
+    if(mode==="build" || mode==="render-segments") {
+      const suppliedProjects=input.characterProjects;
+      if(suppliedProjects!==undefined && (!suppliedProjects || typeof suppliedProjects!=="object" || Array.isArray(suppliedProjects))) {
+        throw new Error("نگاشت فایل کاراکترها باید یک شیء JSON باشد.");
+      }
+      if(suppliedProjects) {
+        for(const [characterId,rawPath] of Object.entries(suppliedProjects)) {
+          if(!/^[\\p{L}\\p{N}_-]+$/u.test(characterId) || typeof rawPath!=="string" || !rawPath.trim()) {
+            throw new Error("هر کاراکتر باید شناسه و مسیر فایل معتبر داشته باشد.");
+          }
+          const character=await ensureWorkspaceFile(safeWorkspacePath(rawPath.trim()));
+          args.push("--character",characterId+"="+character);
+        }
+      } else if(input.character) {
+        // Backward compatibility for clients using the original single-rig field.
+        const character=await ensureWorkspaceFile(safeWorkspacePath(input.character));
+        args.push("--character",safeId(input.characterId||"hero")+"="+character);
+      }
     }
     if(input.exportVideo && mode==="build")args.push("--export","mp4");
     if(input.exportVideo && mode==="build")args.push("--export-path",join(OUTPUTS,"story-"+Date.now()+".mp4"));
@@ -239,6 +306,10 @@ async function handleApi(req,res,url) {
       try { data=JSON.parse(result.stdout); } catch {}
     }
     const workspaceRelative=path=>path && resolve(path).startsWith(WORK+sep)?resolve(path).slice(WORK.length+1).split(sep).join("/"):null;
+    if(data && mode==="build") {
+      data.previewWorkspacePath=workspaceRelative(data.previewPath);
+      data.exportWorkspacePath=workspaceRelative(data.exportPath);
+    }
     if(data && mode==="render-segments") {
       data.finalVideoWorkspacePath=workspaceRelative(data.finalVideoPath);
       data.manifestWorkspacePath=workspaceRelative(data.manifestPath);

@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
 import { inspectOpenBoneProject } from "./openbone-client.js";
@@ -17,6 +18,7 @@ import { prepareCharacterImage } from "./character-image.js";
 import { suggestCharacterMappings } from "./character-mapping.js";
 import { interpretCharacterDescription, characterSpecToOptions } from "./character-spec.js";
 import { captureNativeVideoMotion } from "./native-video-capture.js";
+import { retargetNativeAnimations } from "./native-retarget.js";
 
 function usage() {
   console.log("Usage:");
@@ -30,17 +32,36 @@ function usage() {
   console.log("  node src/cli.js character rig --project layered-parts.obone [--out character-rigged.obone] [--no-ik] [--details share|bones] [--dry-run]");
   console.log("  node src/cli.js character capture --project character.obone --video reference.mp4 --track walk.pose.json [--out character-capture.obone] [--start 0 --end 3] [--front-side left|right]");
   console.log("  node src/cli.js character motion --project character.obone --track walk.pose.json [--animation Walk] [--mapping bones.json] [--out character-motion.obone]");
+  console.log("  node src/cli.js character retarget --project target.obone --source donor.obone [--animations idle,walk,jump] [--map bones.json] [--on-conflict rename|replace|skip] [--scale 1.0] [--out target-retargeted.obone]");
   console.log("  node src/cli.js character map --project imported-character.obone");
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters --motion-donor donor.obone --motion-animations idle,walk] [--character-view-mode front|profile] [--character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
   const options = {};
   for (let i = startIndex; i < argv.length; i += 1) {
     if (argv[i] === "--project" && argv[i + 1]) options.project = argv[++i];
+    else if (argv[i] === "--source" && argv[i + 1]) options.source = argv[++i];
+    else if (argv[i] === "--animations" && argv[i + 1]) {
+      const names = argv[++i].split(",").map(name => name.trim()).filter(Boolean);
+      if (!names.length) throw new Error("--animations requires one or more comma-separated native clip names.");
+      options.animations = [...(options.animations ?? []), ...names];
+    }
+    else if (argv[i] === "--on-conflict" && argv[i + 1]) options.onConflict = argv[++i];
+    else if (argv[i] === "--scale" && argv[i + 1]) options.scale = Number(argv[++i]);
+    else if (argv[i] === "--motion-donor" && argv[i + 1]) options.motionDonor = argv[++i];
+    else if (argv[i] === "--motion-animations" && argv[i + 1]) {
+      const names = argv[++i].split(",").map(name => name.trim()).filter(Boolean);
+      if (!names.length) throw new Error("--motion-animations requires one or more comma-separated clip names.");
+      options.motionAnimations = [...(options.motionAnimations ?? []), ...names];
+    }
+    else if (argv[i] === "--character-view-mode" && argv[i + 1]) {
+      options.characterViewMode = argv[++i];
+      if (!["front", "profile"].includes(options.characterViewMode)) throw new Error("--character-view-mode must be front or profile.");
+    }
     else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
     else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
     else if (argv[i] === "--out-dir" && argv[i + 1]) options.outputDir = argv[++i];
@@ -116,22 +137,47 @@ async function loadScenario(input, fps = 24, options = {}) {
   return compileScenario(parsed, { fps, autoDialogueReactions: options.autoDialogueReactions });
 }
 
-async function ensureScenarioCharacterRigs(plan, options) {
+export async function ensureScenarioCharacterRigs(plan, options = {}) {
   const projects = { ...(options.characterProjects ?? {}) };
-  if (!options.autoCharacters) return projects;
+  if (!options.autoCharacters) {
+    if (options.motionDonor) throw new Error("--motion-donor requires --auto-characters; use the project inspector to retarget an existing rig.");
+    if (options.motionAnimations?.length) throw new Error("--motion-animations requires --motion-donor.");
+    return projects;
+  }
+  if (options.motionAnimations?.length && !options.motionDonor) throw new Error("--motion-animations requires --motion-donor.");
   const outputDir = options.characterOutputDir ?? "characters";
   await mkdir(outputDir, { recursive: true });
-  for (const character of plan.characters) {
+  const createCharacter = options.createCharacter ?? createProceduralCharacter;
+  const retarget = options.retarget ?? retargetNativeAnimations;
+  const usedSafeIds = new Set();
+  for (const [index, character] of plan.characters.entries()) {
     if (projects[character.id]) continue;
-    const safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || "character";
+    let safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || `character-${index + 1}`;
+    if (usedSafeIds.has(safeId)) safeId = `${safeId}-${index + 1}`;
+    usedSafeIds.add(safeId);
     const output = join(outputDir, `${safeId}.obone`);
-    const client = await connectOpenBone();
+    const client = options.client ?? await connectOpenBone();
     try {
-      await createProceduralCharacter(client, { name: character.name || character.id, output });
+      await createCharacter(client, {
+        name: character.name || character.id,
+        output,
+        viewMode: options.characterViewMode ?? (options.motionDonor ? "profile" : "front")
+      });
+      if (options.motionDonor) {
+        const retargetOutput = join(outputDir, `${safeId}-native-motion-${randomUUID().slice(0, 6)}.obone`);
+        const result = await retarget(client, {
+          project: output,
+          source: options.motionDonor,
+          output: retargetOutput,
+          animations: options.motionAnimations
+        });
+        projects[character.id] = result.project;
+      } else {
+        projects[character.id] = output;
+      }
     } finally {
-      await client.close().catch(() => {});
+      if (!options.client) await client.close().catch(() => {});
     }
-    projects[character.id] = output;
   }
   return projects;
 }
@@ -331,7 +377,27 @@ async function runCharacterMotion(argv) {
   }
 }
 
+async function runCharacterRetarget(argv) {
+  const options = parseOptions(argv, 0);
+  if (!options.project || !options.source) {
+    throw new Error("character retarget requires --project <target.obone> and --source <donor.obone>.");
+  }
+  if (options.mappingPath) options.mapping = JSON.parse(await readFile(options.mappingPath, "utf8"));
+  const client = await connectOpenBone();
+  try {
+    const result = await retargetNativeAnimations(client, {
+      ...options,
+      preview: options.previewPath
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return result.validation?.issues?.length ? 1 : 0;
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
 async function main(argv) {
+  if (argv[0] === "character" && argv[1] === "retarget") return runCharacterRetarget(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "capture") return runCharacterCapture(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "motion") return runCharacterMotion(argv.slice(2));
   if (argv[0] === "character" && argv[1] === "map") {
@@ -339,7 +405,7 @@ async function main(argv) {
     const project = projectIndex >= 0 ? argv[projectIndex + 1] : null;
     if (!project) throw new Error("Usage: node src/cli.js character map --project <imported-character.obone>");
     const report = await inspectOpenBoneProject(project);
-    console.log(JSON.stringify({ project: report.projectPath, structure: report.structure, mapping: suggestCharacterMappings(report.structure) }, null, 2));
+    console.log(JSON.stringify({ project: report.projectPath, structure: report.structure, capabilityProfile: report.capabilityProfile, mapping: suggestCharacterMappings(report.structure) }, null, 2));
     return 0;
   }
   if (argv[0] === "character" && argv[1] === "mesh") return runCharacterMesh(argv.slice(2));

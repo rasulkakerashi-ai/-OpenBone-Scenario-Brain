@@ -1,4 +1,4 @@
-# Procedural Character Creator
+# Native Character Structure Creator
 
 Scenario Brain can now ask the native OpenBone MCP server to create an editable cartoon humanoid from native vector shapes. It does not create a parallel animation format or renderer.
 
@@ -15,7 +15,7 @@ The interpreter validates all generated fields before OpenBone is modified. Supp
 
 ## One-click sample character in Browser Studio
 
-Open **آزمایشگاه کاراکتر** and choose **ساخت شخصیت آزمایشی آماده**. No uploaded `.obone`, image, prompt or running Ollama server is required. The studio calls the same native OpenBone character creator with its built-in starter design, then registers the `.obone` project, default PNG, outfit/expression PNGs and animated Walk GIF in the workspace file list. It opens the still preview and walk animation so the first-time user can inspect the result immediately. All generated assets remain inside `.scenario-brain-workspace/outputs/`.
+Open **آزمایشگاه کاراکتر** and choose **ساخت شخصیت آزمایشی آماده**. No uploaded `.obone`, image, prompt or running Ollama server is required. The studio calls the same native OpenBone character structure workflow with its built-in starter design, then registers the `.obone` project and default/outfit/expression PNG previews in the workspace file list. No animation clips or Walk GIF are generated; motion must come from native OpenBone clips or a saved pose track. All generated assets remain inside `.scenario-brain-workspace/outputs/`.
 
 ## Inspect and map an imported character
 
@@ -45,9 +45,9 @@ The browser studio offers the same read-only **پیشنهاد نگاشت قطع�
 node src/cli.js character create --name "Story Hero" --out characters/story-hero.obone
 ```
 
-The built-in template creates an 18-bone rig with separate torso, neck, head, jaw, upper arms, forearms, hands, thighs, shins, feet and independent foot IK targets. Native two-bone IK constraints are added to both legs so the feet can be repositioned without manually solving the leg joints. Face details are separate vector attachments. The `Mouth` slot includes `mouth_rest`, `mouth_closed`, `mouth_small`, `mouth_open`, `mouth_wide` and `mouth_round` attachments, with a jaw bone for generated speaking gestures. This makes the starter rig compatible with the project's six-shape dialogue/lip-sync mapping. It creates eight editable native clips (`Blink`, `Idle`, `Walk`, `Run`, `Talk`, `Wave`, `Jump`, `Point`). The Walk clip uses four alternating stride phases and calls OpenBone's native `lock_feet` tool on both leg IK targets, followed by native `find_loop` analysis with loop cropping enabled. The creator returns both native reports, and the real-engine integration test asserts that both operations ran. Blink swaps the eye-slot attachment using OpenBone's native slot-attachment timeline keys. Four expression skins (`Happy`, `Sad`, `Surprised`, `Angry`) replace the brow and mouth attachments without changing the rig. Native skin sets combine each expression with both outfit skins, so a user can select an outfit and expression together. The creator validates the project, measures rig complexity with `get_stats` and exports default/outfit/expression PNG previews plus a Walk GIF. The face and outfit include ears, brows, eye highlights, collar, pocket, belt and buckle details, all as separate recolourable vector attachments. Left/right shoes are mirrored around the foot bones. The leg IK bend directions are explicitly mirrored, and long hair receives separate native physics-driven swing bones.
+The built-in template creates an 18-bone rig with separate torso, neck, head, jaw, upper arms, forearms, hands, thighs, shins, feet and independent foot IK targets. Native two-bone IK constraints are added to both legs so the feet can be repositioned by OpenBone. Face details are separate vector attachments. The `Mouth` slot includes `mouth_rest`, `mouth_closed`, `mouth_small`, `mouth_open`, `mouth_wide` and `mouth_round` attachments, with a jaw bone; this makes the starter rig compatible with the project's six-shape native dialogue/lip-sync mapping. The creator deliberately does not author `Blink`, `Idle`, `Walk`, `Run`, `Talk`, `Wave`, `Jump` or `Point` clips and does not call `create_animation` or `set_keys`. Four expression skins (`Happy`, `Sad`, `Surprised`, `Angry`) replace the brow and mouth attachments without changing the rig. Native skin sets combine each expression with both outfit skins, so a user can select an outfit and expression together. The creator validates the project, measures rig complexity with `get_stats` and exports default/outfit/expression PNG previews only. The face and outfit include ears, brows, eye highlights, collar, pocket, belt and buckle details, all as separate recolourable vector attachments. Left/right shoes are mirrored around the foot bones. The leg IK bend directions are explicitly mirrored, and long hair receives separate native physics-driven swing bones.
 
-Two additional editable OpenBone outfit skins are included: `Adventure` and `Formal`. They reuse the existing garment slots and attachment names, so outfit switching does not alter the skeleton, mouth mapping or animation clips. The creator exports three still previews (default, Adventure and Formal) plus a native one-second `Walk` GIF next to the `.obone` file. The result JSON reports the skin names, constraint count, rig statistics and preview paths.
+Two additional editable OpenBone outfit skins are included: `Adventure` and `Formal`. They reuse the existing garment slots and attachment names, so outfit switching does not alter the skeleton or mouth mapping. The creator exports still previews (default, Adventure, Formal and expressions) next to the `.obone` file. The result JSON reports the skin names, constraint count, rig statistics and preview paths.
 
 Optional palette flags:
 - `--skin #e8aa78`
@@ -60,7 +60,7 @@ Optional palette flags:
 
 This is a modular flat-vector character generator with a validated natural-language design path, not yet a high-detail illustrated character. The design vocabulary is intentionally bounded so every generated property maps to a known native rig/shape operation. The current generated artwork is front-facing; side/back turnarounds, more outfit variants, a complete expression library, custom imported-part editor and a drag-and-drop visual character builder remain future work. Existing user-supplied `.obone` rigs remain preferred and are not overwritten by auto-generation.
 
-The implementation uses native OpenBone operations, including `new_project`, `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, `add_skin`, `create_animation`, `set_keys`, `get_stats`, `validate`, `render_frame` and `export_file`. Scenario Brain orchestrates these operations; it does not create a parallel rig format or renderer.
+The implementation uses native OpenBone operations, including `new_project`, `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, `add_skin`, `add_skin_set`, `get_stats`, `validate`, `render_frame` and `export_file`. Scenario Brain orchestrates these native structure tools; it does not author animation curves or create a parallel rig format or renderer.
 
 ## Inspect an imported character before mapping parts
 
@@ -86,13 +86,13 @@ AutoRig expects separate image/mesh attachments in named slots and uses their ov
 
 ## Use generated characters directly in a story
 
-For a scenario whose characters do not yet have rig files, the build and segmented-render commands can create native starter rigs automatically and import them into the stage:
+For a scenario whose characters do not yet have rig files, the build command can create native starter rig structures and import them into the stage. Every action/dialogue beat still needs a matching native OpenBone clip or a separately applied native pose track; automatic starter rigs do not imply automatic motion:
 
 ```bash
 node src/cli.js build story.txt --project stage.obone --auto-characters --export mp4
 ```
 
-By default, generated rigs are written to `characters/<character-id>.obone`. Change that folder with `--character-dir path/to/rigs`. Existing `--character id=path.obone` entries take priority, so a mixed cast can combine custom rigs with automatically generated characters. The same flags work with `render-segments`.
+By default, generated rig structures are written to `characters/<character-id>.obone`. Change that folder with `--character-dir path/to/rigs`. Existing `--character id=path.obone` entries take priority, so a mixed cast can combine custom rigs with automatically generated character structures. Segmented rendering is currently disabled.
 
 Automatic creation requires the local OpenBone MCP server and writes new character project files before the scenario build begins. Review the generated rigs and keep backups of the stage project before rendering.
 
@@ -176,9 +176,9 @@ Example:
 }
 ```
 
-The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on the matched per-beat occurrence animation. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
+The build uses OpenBone's native `import_audio` and `add_audio_key` for dialogue playback. For WAV, an explicitly supplied mouth slot, and all six explicit attachment names, it uses native `lip_sync`, which analyses the recording and keys those mouth attachments on a per-beat copy of the matched native dialogue clip, leaving the reusable source clip untouched. If the six-name mapping is incomplete, lip-sync is skipped rather than allowing OpenBone to guess attachment names. MP3/OGG/FLAC are scheduled as audio only. The original source clips are not edited. No voice recording, mouth slot or attachment mapping is invented. Audio file paths are resolved inside the local studio workspace.
 
 
 ## Long-story segmented rendering from the browser studio
 
-The **رندر بخش‌بندی‌شده برای سناریوی بلند** option uses the existing native `render-segments` pipeline. It splits a story into render-sized chunks (up to 20 seconds and 12 beats), renders every chunk through OpenBone on a fresh copy of the stage, measures and carries character root positions between chunks, validates non-empty GIF/MP4 outputs, and joins MP4 files with FFmpeg. Simultaneous acting by different characters stays in the same segment. FFmpeg must be installed and available on PATH. The final video and per-segment files are kept in the local workspace outputs folder. This option is separate from the single-pass build path.
+**Temporarily disabled.** The previous implementation carried root positions between segment projects by rewriting animation keys. That path has been removed; the browser control is disabled until OpenBone provides a verified native cross-segment continuity workflow.

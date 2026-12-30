@@ -61,22 +61,6 @@ export function comparePoseSnapshots(fromValue, toValue, options = {}) {
   };
 }
 
-export function buildPoseHandoff(previous, next, duration = 0.16) {
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Pose handoff duration must be positive.");
-  const bones = [...previous.keys()].filter(name => next.has(name)).sort().map(name => {
-    const from = previous.get(name).local;
-    const target = next.get(name).local;
-    const rotationDelta = ((target.rotation - from.rotation + 180) % 360 + 360) % 360 - 180;
-    const to = { ...target, rotation: from.rotation + rotationDelta };
-    return { bone: name, from, to };
-  });
-  if (!bones.length) return null;
-  const changed = bones.some(item => Math.abs(item.from.x - item.to.x) > 0.001 ||
-    Math.abs(item.from.y - item.to.y) > 0.001 ||
-    Math.abs(((item.from.rotation - item.to.rotation + 180) % 360 + 360) % 360 - 180) > 0.001);
-  return changed ? { duration, bones } : null;
-}
-
 export async function measureAdjacentPoseContinuity(client, plan, matching, options = {}) {
   const available = new Set((await client.listTools()).tools.map(tool => tool.name));
   if (!available.has("inspect_pose")) {
@@ -112,18 +96,12 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
     ]);
     const from = normalizePoseSnapshot(fromText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
     const to = normalizePoseSnapshot(toText.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "");
-    const handoff = buildPoseHandoff(from, to, options.handoffDuration ?? 0.16);
-    if (handoff && options.boneIdsByCharacter?.[previousBeat.characterId]) {
-      const ids = options.boneIdsByCharacter[previousBeat.characterId];
-      handoff.bones = handoff.bones.map(item => ({ ...item, id: ids[item.bone] ?? item.bone }));
-    }
     checks.push({
       characterId: previousBeat.characterId,
       fromBeatId: previousBeat.id,
       toBeatId: nextBeat.id,
       fromAnimation: previous.animationName,
       toAnimation: next.animationName,
-      handoff,
       ...comparePoseSnapshots(from, to, options)
     });
     }
@@ -139,37 +117,3 @@ export async function measureAdjacentPoseContinuity(client, plan, matching, opti
   };
 }
 
-export function verifyPoseHandoff(startValue, endValue, handoff, tolerance = 0.15) {
-  if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error("Pose handoff verification tolerance must be non-negative.");
-  const start = startValue instanceof Map ? startValue : normalizePoseSnapshot(startValue);
-  const end = endValue instanceof Map ? endValue : normalizePoseSnapshot(endValue);
-  const checks = handoff.bones.map(item => {
-    const actualStart = start.get(item.bone)?.local;
-    const actualEnd = end.get(item.bone)?.local;
-    if (!actualStart || !actualEnd) return { bone: item.bone, valid: false, reason: "bone missing from measured handoff" };
-    const startError = Math.max(
-      Math.abs(actualStart.x - item.from.x),
-      Math.abs(actualStart.y - item.from.y),
-      angleDelta(actualStart.rotation, item.from.rotation)
-    );
-    const endError = Math.max(
-      Math.abs(actualEnd.x - item.to.x),
-      Math.abs(actualEnd.y - item.to.y),
-      angleDelta(actualEnd.rotation, item.to.rotation)
-    );
-    return {
-      bone: item.bone,
-      valid: startError <= tolerance && endError <= tolerance,
-      startError: Number(startError.toFixed(4)),
-      endError: Number(endError.toFixed(4))
-    };
-  });
-  return {
-    valid: checks.length === handoff.bones.length && checks.every(item => item.valid),
-    checkedBones: checks.length,
-    tolerance,
-    maxStartError: Math.max(0, ...checks.map(item => item.startError ?? Infinity)),
-    maxEndError: Math.max(0, ...checks.map(item => item.endError ?? Infinity)),
-    checks
-  };
-}

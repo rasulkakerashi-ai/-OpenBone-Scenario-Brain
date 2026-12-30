@@ -3,6 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { profileOpenBoneCharacter } from "./character-capabilities.js";
 
 export function toolText(result) {
   if (result?.isError) {
@@ -136,7 +137,12 @@ export async function inspectOpenBoneProject(projectPath, options = {}) {
       animations: parseJsonOrText(toolText(animations)),
       document: parseJsonOrText(toolText(document)),
       structure: summarizeOpenBoneStructure(parseJsonOrText(toolText(document))),
-      validation: parseJsonOrText(toolText(validation))
+      validation: parseJsonOrText(toolText(validation)),
+      capabilityProfile: profileOpenBoneCharacter(
+        parseJsonOrText(toolText(document)),
+        parseJsonOrText(toolText(animations)),
+        parseJsonOrText(toolText(validation))
+      )
     };
   } finally {
     await client.close().catch(() => {});

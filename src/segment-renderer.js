@@ -31,6 +31,7 @@ export async function renderSegmentedSequenceWithClient(client, projectPath, pla
   if (options.allowFfmpegPostProcessing !== true) {
     throw new Error("Long-form MP4 joining is disabled until animation quality is explicitly accepted. Set OPENBONE_QUALITY_ACCEPTED=true only after acceptance.");
   }
+  throw new Error("Segmented rendering is temporarily disabled in native-only mode: the previous cross-segment root-motion rebasing authored custom keyframes. Use a single native OpenBone motion clip/scene until a verified native cross-segment workflow is available.");
   const ffmpeg = options.ffmpegPath ?? process.env.FFMPEG_PATH ?? (process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
   const ffmpegCheck = spawnSync(ffmpeg, ["-version"], { encoding: "utf8", windowsHide: true });
   if (ffmpegCheck.error || ffmpegCheck.status !== 0) {

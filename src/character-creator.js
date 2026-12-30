@@ -406,115 +406,21 @@ export async function createProceduralCharacter(client, options = {}) {
     }
   }
 
-  // Native reusable acting clips. The scenario compiler can still generate
-  // beat-specific motion, while these named clips provide clean editable bases.
-  async function animation(name, duration, tracks) {
-    await invoke(client, "create_animation", { name, duration }, `creating ${name} animation`);
-    for (const [id, property, keys, target = "bone", curve = "easeInOut"] of tracks) {
-      await invoke(client, "set_keys", {
-        animation: name, target, id, property,
-        keys: keys.map(([time, value]) => ({ time: time * duration, value, curve }))
-      }, `keying ${name} motion`);
-    }
-  }
-  await animation("Blink", 0.18, visibleEyeSides.map(side => [
-    slots[`${side}-eye-white`], "attachment",
-    [[0, `${side}-eye-white`], [0.45, "eye-closed"], [1, `${side}-eye-white`]],
-    "slot", "stepped"
-  ]));
-  await animation("Idle", 2, [
-    [torso, "y", [[0, 0], [0.25, 1.5], [0.5, 2], [0.75, 1.5], [1, 0]]],
-    [torso, "rotation", [[0, 0], [0.5, 0.6], [1, 0]]],
-    [head, "rotation", [[0, 0], [0.25, -0.8], [0.5, -1.5], [0.75, -0.8], [1, 0]]],
-    [bones["left-upper-arm"], "rotation", [[0, 0], [0.5, 1.2], [1, 0]]],
-    [bones["right-upper-arm"], "rotation", [[0, 0], [0.5, -1.2], [1, 0]]],
-    [bones["left-forearm"], "rotation", [[0, 0], [0.5, 0.8], [1, 0]]],
-    [bones["right-forearm"], "rotation", [[0, 0], [0.5, -0.8], [1, 0]]],
-    // Natural idle includes two quick blinks; only authored eyes receive keys.
-    ...visibleEyeSides.map(side => [
-      slots[`${side}-eye-white`], "attachment",
-      [[0, `${side}-eye-white`], [0.18, `${side}-eye-white`], [0.205, "eye-closed"], [0.245, `${side}-eye-white`], [0.72, `${side}-eye-white`], [0.745, "eye-closed"], [0.785, `${side}-eye-white`], [1, `${side}-eye-white`]],
-      "slot", "stepped"
-    ])
-  ]);
-  // Eight-phase grounded gait: stance holds the setup ground line (-85),
-  // while the opposite foot lifts, swings, lands and compresses before support swaps.
-  // The cycle starts and ends on the same asymmetric pose for a seamless loop.
-  await animation("Walk", 1, [
-    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.125, -hipWidth], [0.25, -hipWidth + 10 * buildScale], [0.375, -hipWidth + 12 * buildScale], [0.5, -hipWidth], [0.625, -hipWidth], [0.75, -hipWidth - 10 * buildScale], [0.875, -hipWidth - 12 * buildScale], [1, -hipWidth]]],
-    [bones["left-foot-target"], "y", [[0, -85 * heightScale], [0.125, -85 * heightScale], [0.25, -72 * heightScale], [0.375, -78 * heightScale], [0.5, -85 * heightScale], [0.625, -85 * heightScale], [0.75, -72 * heightScale], [0.875, -78 * heightScale], [1, -85 * heightScale]]],
-    [bones["right-foot-target"], "x", [[0, hipWidth], [0.125, hipWidth], [0.25, hipWidth - 10 * buildScale], [0.375, hipWidth - 12 * buildScale], [0.5, hipWidth], [0.625, hipWidth], [0.75, hipWidth + 10 * buildScale], [0.875, hipWidth + 12 * buildScale], [1, hipWidth]]],
-    [bones["right-foot-target"], "y", [[0, -72 * heightScale], [0.125, -78 * heightScale], [0.25, -85 * heightScale], [0.375, -85 * heightScale], [0.5, -72 * heightScale], [0.625, -78 * heightScale], [0.75, -85 * heightScale], [0.875, -85 * heightScale], [1, -72 * heightScale]]],
-    [bones["left-upper-arm"], "rotation", [[0, 16], [0.25, -4], [0.5, -16], [0.75, 4], [1, 16]]],
-    [bones["right-upper-arm"], "rotation", [[0, -16], [0.25, 4], [0.5, 16], [0.75, -4], [1, -16]]],
-    [bones["left-forearm"], "rotation", [[0, 3], [0.25, -5], [0.5, -3], [0.75, 5], [1, 3]]],
-    [bones["right-forearm"], "rotation", [[0, -3], [0.25, 5], [0.5, 3], [0.75, -5], [1, -3]]],
-    [bones["left-hand"], "rotation", [[0, 0], [0.25, 4], [0.5, 0], [0.75, -4], [1, 0]]],
-    [bones["right-hand"], "rotation", [[0, 0], [0.25, -4], [0.5, 0], [0.75, 4], [1, 0]]],
-    [torso, "rotation", [[0, -2], [0.25, 1], [0.5, 2], [0.75, -1], [1, -2]]],
-    [head, "rotation", [[0, 1], [0.25, -1], [0.5, -1], [0.75, 1], [1, 1]]],
-    [torso, "y", [[0, 0], [0.25, 2], [0.5, 0], [0.75, 2], [1, 0]]]
-  ]);
-  // Let OpenBone's native foot-contact solver pin stance phases in place,
-  // then ask its loop analyzer to crop/synchronize the cleanest seamless cycle.
-  const walkFootLocks = await invoke(client, "lock_feet", {
-    animation: "Walk", fps: 30,
-    bones: [bones["left-foot-target"], bones["right-foot-target"]],
-    height: 0.35, minFrames: 3, blend: 3, tolerance: 0.05
-  }, "locking planted feet in the native walk cycle");
-  const walkLoop = await invoke(client, "find_loop", {
-    animation: "Walk", fps: 30, minLength: 0.8, maxLength: 1,
-    crop: true
-  }, "finding and closing the native walk loop");
-
-  await animation("Run", 0.72, [
-    [bones["left-foot-target"], "x", [[0, -hipWidth], [0.5, -hipWidth - 13], [1, -hipWidth]]],
-    [bones["left-foot-target"], "y", [[0, -82 * heightScale], [0.5, -58 * heightScale], [1, -82 * heightScale]]],
-    [bones["right-foot-target"], "x", [[0, hipWidth], [0.5, hipWidth + 13], [1, hipWidth]]],
-    [bones["right-foot-target"], "y", [[0, -58 * heightScale], [0.5, -82 * heightScale], [1, -58 * heightScale]]],
-    [bones["left-upper-arm"], "rotation", [[0, 27], [0.5, -27], [1, 27]]],
-    [bones["right-upper-arm"], "rotation", [[0, -27], [0.5, 27], [1, -27]]],
-    [torso, "rotation", [[0, -4], [0.5, 4], [1, -4]]]
-  ]);
-  await animation("Talk", 1.2, [
-    [bones.jaw, "rotation", [[0, 0], [0.2, 9], [0.4, 1], [0.6, 11], [0.8, 0], [1, 8]]],
-    [head, "rotation", [[0, 0], [0.5, 2], [1, 0]]],
-    [torso, "rotation", [[0, 0], [0.5, 1.5], [1, 0]]]
-  ]);
-  await animation("Wave", 1.4, [
-    [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, -38], [0.5, -48], [0.8, -42], [1, 0]]],
-    [bones["right-forearm"], "rotation", [[0, 0], [0.2, -28], [0.5, -8], [0.8, -28], [1, 0]]],
-    [bones["right-hand"], "rotation", [[0, 0], [0.3, 18], [0.5, -18], [0.7, 18], [1, 0]]]
-  ]);
-  // Leg IK owns thigh and shin rotations. Jump, like Walk and Run, must
-  // animate only the foot targets; direct thigh keys fight the native solver.
-  await animation("Jump", 1.15, [
-    [bones["left-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
-    [bones["right-foot-target"], "y", [[0, -72 * heightScale], [0.2, -58 * heightScale], [0.5, -44 * heightScale], [0.8, -58 * heightScale], [1, -72 * heightScale]]],
-    [bones["left-upper-arm"], "rotation", [[0, 0], [0.2, -15], [0.5, 42], [0.8, -8], [1, 0]]],
-    [bones["right-upper-arm"], "rotation", [[0, 0], [0.2, 15], [0.5, -42], [0.8, 8], [1, 0]]],
-    [torso, "y", [[0, 0], [0.2, -5], [0.5, 25], [0.8, -4], [1, 0]]]
-  ]);
-  await animation("Point", 0.95, [
-    [bones["right-upper-arm"], "rotation", [[0, 0], [0.25, -24], [0.6, -30], [1, -28]]],
-    [bones["right-forearm"], "rotation", [[0, 0], [0.25, -18], [0.6, -12], [1, -14]]],
-    [bones["right-hand"], "rotation", [[0, 0], [0.25, 8], [0.6, 12], [1, 10]]],
-    [head, "rotation", [[0, 0], [0.4, 7], [1, 7]]]
-  ]);
-
   const validation = await invoke(client, "validate", { hints: true }, "validating the generated character");
   const stats = await invoke(client, "get_stats", {}, "measuring generated character complexity");
   const render = await client.callTool({ name: "render_frame", arguments: { showBones: false, showBoundingBoxes: false } });
   if (render?.isError) toolText(render);
   const previewPath = options.preview ?? output.replace(/\.obone$/iu, "-preview.png");
+  const stillPreviewAnimation = "__scenario_still_preview";
+  await invoke(client, "create_animation", { name: stillPreviewAnimation, duration: 1 }, "creating a temporary native still-preview frame");
   const exported = await invoke(client, "export_file", {
-    format: "png", out: previewPath, transparent: false, showBones: false
+    format: "png", out: previewPath, animation: stillPreviewAnimation, time: 0, transparent: false, showBones: false
   }, "exporting the character preview");
   const outfitPreviews = {};
   for (const outfit of outfitSkins) {
     const outfitPath = output.replace(/\.obone$/iu, `-${outfit.toLowerCase()}.png`);
     const outfitExport = await invoke(client, "export_file", {
-      format: "png", out: outfitPath, skin: outfit, transparent: false
+      format: "png", out: outfitPath, animation: stillPreviewAnimation, time: 0, skin: outfit, transparent: false
     }, `exporting the ${outfit} outfit preview`);
     outfitPreviews[outfit] = outfitExport.path ?? outfitPath;
   }
@@ -522,23 +428,20 @@ export async function createProceduralCharacter(client, options = {}) {
   for (const expression of expressions) {
     const expressionPath = output.replace(/\.obone$/iu, `-${expression.name.toLowerCase()}-expression.png`);
     const expressionExport = await invoke(client, "export_file", {
-      format: "png", out: expressionPath, skin: expression.name, transparent: false
+      format: "png", out: expressionPath, animation: stillPreviewAnimation, time: 0, skin: expression.name, transparent: false
     }, `exporting the ${expression.name} expression preview`);
     expressionPreviews[expression.name] = expressionExport.path ?? expressionPath;
   }
-  const walkPreviewPath = output.replace(/\.obone$/iu, "-walk.gif");
-  const walkExport = await invoke(client, "export_file", {
-    format: "gif", animation: "Walk", duration: 1, fps: 12,
-    out: walkPreviewPath, transparent: false
-  }, "exporting the native Walk animation preview");
+  await invoke(client, "delete_animation", { animation: stillPreviewAnimation }, "removing the temporary still-preview frame");
+  await invoke(client, "save_project", { path: output }, "saving the native character structure");
+  const finalValidation = await invoke(client, "validate", { hints: true }, "validating the character after removing the preview frame");
   return {
     name, designSpec: spec, viewMode, project: output, boneIds: { ...bones }, preview: exported.path ?? previewPath, outfitPreviews, expressionPreviews,
-    walkPreview: walkExport.path ?? walkPreviewPath, walkFootLocks, walkLoop,
     bones: Object.keys(bones).length, constraints: 2 + (hairStyle === "long" ? 2 : 0),
     skins: ["default", ...outfitSkins, ...expressions.map(item => item.name)],
     skinSets: outfitSkins.flatMap(outfit => expressions.map(item => `${outfit}-${item.name}`)),
-    animations: ["Blink", "Idle", "Walk", "Run", "Talk", "Wave", "Jump", "Point"],
-    validation, stats, exported
+    animations: [],
+    validation: finalValidation, stats, exported
   };
 }
 
