@@ -67,3 +67,20 @@ test("parses automatic scenario character generation and output directory", () =
   assert.equal(options.autoCharacters, true);
   assert.equal(options.characterOutputDir, "assets/generated");
 });
+
+test("parses native retarget source, selected clips, mapping, conflict mode and scale", () => {
+  const options = parseOptions([
+    "character", "retarget", "--project", "hero.obone", "--source", "walker.obone",
+    "--animations", "idle, walk", "--animations", "jump",
+    "--mapping", "bones.json", "--on-conflict", "rename", "--scale", "1.1",
+    "--out", "hero-retargeted.obone", "--preview", "hero-retargeted.gif"
+  ], 2);
+  assert.equal(options.project, "hero.obone");
+  assert.equal(options.source, "walker.obone");
+  assert.deepEqual(options.animations, ["idle", "walk", "jump"]);
+  assert.equal(options.mappingPath, "bones.json");
+  assert.equal(options.onConflict, "rename");
+  assert.equal(options.scale, 1.1);
+  assert.equal(options.output, "hero-retargeted.obone");
+  assert.equal(options.previewPath, "hero-retargeted.gif");
+});
