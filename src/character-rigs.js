@@ -143,6 +143,9 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
     const x = stageBlocking.positions[character.id];
     if (!Number.isFinite(x)) throw new Error('Character "' + character.id + '" is missing from the stable stage positions.');
     await call(client, "update_bone", { bone: root.id, x });
+    // Keep the in-memory rig descriptor aligned with OpenBone's updated stage root.
+    // Procedural timelines use these values as their absolute starting coordinates.
+    root.x = x;
     onMutation();
 
     const rigBones = descendantsOf(afterSkeleton.bones ?? after.bones ?? [], root.id);
