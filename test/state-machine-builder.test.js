@@ -174,7 +174,7 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(result.generatedMotions.length, 0);
 });
 
-test("creates missing walk and speaking clips from the target rig's bones", async () => {
+test("rejects missing walk and speaking clips instead of generating custom keyframes", async () => {
   const client = new FakeClient({
     animations: [],
     bones: [
@@ -184,14 +184,14 @@ test("creates missing walk and speaking clips from the target rig's bones", asyn
       { id: "jaw", name: "jaw", rotation: 0 }
     ]
   });
-  const result = await buildSequenceWithClient(client, "character.obone", plan, { previewPath: "generated.gif" });
-  assert.equal(result.status, "preview-rendered");
-  assert.deepEqual(result.generatedMotions.map(item => item.type).sort(), ["talk", "walk"]);
-  assert.equal(client.calls.filter(call => call.name === "create_animation").length, 3);
-  assert.ok(client.calls.filter(call => call.name === "set_keys").length >= 4);
-  assert.equal(result.matching.unmatched.length, 0);
+  await assert.rejects(
+    () => buildSequenceWithClient(client, "character.obone", plan, { previewPath: "native-required.gif" }),
+    /not ready for native OpenBone execution.*will not synthesize bone keyframes/i
+  );
+  assert.equal(client.calls.some(call => call.name === "create_animation"), false);
+  assert.equal(client.calls.some(call => call.name === "set_keys"), false);
+  assert.equal(client.calls.some(call => call.name === "create_state_machine"), false);
 });
-
 
 test("plays supplied dialogue audio even when no mouth slot is configured", async () => {
   const rootTimelines = ["x", "y"].map(property => ({
