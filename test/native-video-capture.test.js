@@ -103,3 +103,28 @@ test("video capture removes its copy if native tracking fails", async t => {
   await assert.rejects(() => access(files.output));
   await assert.rejects(() => access(files.track));
 });
+
+test("video capture rolls back a partially written pose track when native tracking throws", async t => {
+  const files = await fixture(t);
+  const client = {
+    ...fakeClient(),
+    async callTool({ name, arguments: args }) {
+      if (name === "animate_from_video") {
+        await writeFile(args.saveTrack, "partial native track");
+        throw new Error("editor connection dropped");
+      }
+      return { content: [{ type: "text", text: "ok" }] };
+    }
+  };
+  await assert.rejects(() => captureNativeVideoMotion(client, files), /editor connection dropped/);
+  await assert.rejects(() => access(files.output));
+  await assert.rejects(() => access(files.track));
+});
+
+test("video capture rejects project/video and output path collisions", async t => {
+  const files = await fixture(t);
+  const client = fakeClient();
+  await assert.rejects(() => captureNativeVideoMotion(client, { ...files, video: files.project }), /separate/);
+  await assert.rejects(() => captureNativeVideoMotion(client, { ...files, track: files.video }), /separate/);
+  assert.deepEqual(client.calls, []);
+});
