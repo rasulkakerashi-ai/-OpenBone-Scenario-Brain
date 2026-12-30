@@ -61,7 +61,7 @@ The pinned live catalog includes native operations such as:
 ## Changes in this audit branch
 
 1. Removed the executor's automatic call to `buildProceduralMotion`. A beat with no matching native clip now fails before creating an animation or writing keys.
-2. Removed the custom sparse additive dialogue-overlay generator. Concurrent dialogue uses an existing matched native clip on OpenBone's additive layer.
+2. Removed the custom sparse additive dialogue-overlay generator. Concurrent dialogue uses an occurrence-specific copy of the matched native clip on OpenBone's additive layer; the copy is made by native `create_animation` and `paste_keys` calls.
 3. Removed root-motion occurrence rebasing and pose-handoff key creation from the executor. Source clips remain untouched; pose continuity is diagnostic only.
 4. Removed automatic facial-expression/blink key planning from the executor. Native `lip_sync` remains available for explicitly supplied supported WAV audio.
 5. Removed the sample character creator's scripted animation library; it no longer calls `create_animation` or `set_keys` to invent sample motions.
