@@ -207,3 +207,8 @@ The scenario build panel enables segmented rendering by default. It calls the ex
 
 
 The browser storyboard now renders scene cards, per-beat timeline bars, character/dialogue labels, exact beat IDs with a copy action, and a collapsible raw JSON view. Timeline geometry is a visualization of the compiled plan; it does not pretend to edit or animate the OpenBone project.
+
+
+## Native motion-first workflow
+
+Before adding custom rigging or animation logic, follow [the native OpenBone motion workflow](docs/NATIVE_MOTION_WORKFLOW.md). It documents the verified MCP tools, the reference-video/pose-track path, and the visual acceptance gate—including the fact that front-view artwork cannot be converted into true profile artwork by a native animation tool.
