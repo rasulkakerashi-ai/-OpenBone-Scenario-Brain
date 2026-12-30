@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPoseHandoff, comparePoseSnapshots, measureAdjacentPoseContinuity, normalizePoseSnapshot, verifyPoseHandoff } from "../src/pose-continuity.js";
+import { comparePoseSnapshots, measureAdjacentPoseContinuity, normalizePoseSnapshot } from "../src/pose-continuity.js";
 
 const pose = (overrides = {}) => [
   { bone: "root", worldX: 0, worldY: 0, worldRotation: 0, local: { x: 0, y: 0, rotation: 0 }, ...overrides.root },
@@ -44,32 +44,7 @@ test("validates malformed pose payloads and tolerances", () => {
   assert.throws(() => comparePoseSnapshots(pose(), pose(), { maxPositionDelta: -1 }), /tolerances/);
 });
 
-test("builds local transform handoffs and avoids full-turn rotation snaps", () => {
-  const from = normalizePoseSnapshot([{ bone: "arm", worldX: 0, worldY: 0, worldRotation: 350, local: { x: 2, y: 3, rotation: 350 } }]);
-  const to = normalizePoseSnapshot([{ bone: "arm", worldX: 0, worldY: 0, worldRotation: 10, local: { x: 8, y: 9, rotation: 10 } }]);
-  const handoff = buildPoseHandoff(from, to, 0.2);
-  assert.equal(handoff.duration, 0.2);
-  assert.deepEqual(handoff.bones[0].from, { x: 2, y: 3, rotation: 350 });
-  assert.deepEqual(handoff.bones[0].to, { x: 8, y: 9, rotation: 370 });
-  assert.equal(buildPoseHandoff(from, from), null);
-  assert.throws(() => buildPoseHandoff(from, to, 0), /positive/);
-});
-
-test("verifies generated handoff start and end poses against measured OpenBone snapshots", () => {
-  const from = normalizePoseSnapshot([{ bone: "arm", worldX: 2, worldY: 3, worldRotation: 350, local: { x: 2, y: 3, rotation: 350 } }]);
-  const to = normalizePoseSnapshot([{ bone: "arm", worldX: 8, worldY: 9, worldRotation: 10, local: { x: 8, y: 9, rotation: 10 } }]);
-  const handoff = buildPoseHandoff(from, to, 0.2);
-  const end = normalizePoseSnapshot([{ bone: "arm", worldX: 8, worldY: 9, worldRotation: 370, local: { x: 8, y: 9, rotation: 370 } }]);
-  const result = verifyPoseHandoff(from, end, handoff);
-  assert.equal(result.valid, true);
-  assert.equal(result.checkedBones, 1);
-  assert.equal(result.maxEndError, 0);
-  const bad = verifyPoseHandoff(from, from, handoff);
-  assert.equal(bad.valid, false);
-});
-
-
-test("measures and targets handoffs with character-specific bone IDs", async () => {
+test("measures native pose continuity with character-specific bone IDs", async () => {
   const calls = [];
   const client = {
     async listTools() { return { tools: [{ name: "inspect_pose" }] }; },
@@ -93,9 +68,9 @@ test("measures and targets handoffs with character-specific bone IDs", async () 
   ] };
   const result = await measureAdjacentPoseContinuity(client, plan, matching, {
     bonesByCharacter: { actor: ["actor-arm-id"] },
-    boneIdsByCharacter: { actor: { arm: "actor-arm-id" } }
   });
-  assert.equal(result.checks[0].handoff.bones[0].id, "actor-arm-id");
+  assert.equal(result.checks[0].continuous, false);
+  assert.equal("handoff" in result.checks[0], false, "diagnostics must not plan replacement animation keys");
   assert.deepEqual(calls.map(call => call.bones), [["actor-arm-id"], ["actor-arm-id"]]);
 });
 
