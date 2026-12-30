@@ -729,6 +729,8 @@ try {
       "native generated root translations must be finite, non-zero and bounded");
     assert.deepEqual(travelMotions.map(item => item.travelDirection), [1, -1, -1],
       "approach must move toward its addressed partner, retreat away, and the second character toward Arin");
+    assert.deepEqual(travelMotions.map(item => Math.sign(item.travelDistance)), [1, -1, -1],
+      "reported root displacement must be signed in the actual stage-travel direction");
     assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
     if (canExportMp4) {
       assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
