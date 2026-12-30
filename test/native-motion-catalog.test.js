@@ -29,7 +29,7 @@ test("warns when a walk clip is only an in-place cycle", () => {
     ]}]
   });
   assert.equal(report.recommended[0].travelMode, "cycle-only");
-  assert.match(report.clips[0].warnings[0], /no measurable root or scene displacement/);
+  assert.match(report.clips[0].warnings[0], /no measurable root or keyed scene displacement/);
 });
 
 test("rejects documents without native skeleton and animation data", () => {
