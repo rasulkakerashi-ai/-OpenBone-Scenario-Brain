@@ -147,7 +147,12 @@ export function buildProceduralMotion(beat, bones, title = "scenario", options =
     const inPlace = /in place|stationary|درجا|سر جایش/u.test(normalize(beat.content));
     // Prefer the imported character root so stage travel translates the complete rig.
     // Pelvis translation is only a fallback for rigs without a dedicated root.
-    const travelBones = g.roots.length ? g.roots : g.hips;
+    const explicitTravelRoot = options.travelRootId
+      ? bones.filter(bone => bone.id === options.travelRootId)
+      : [];
+    const travelBones = explicitTravelRoot.length
+      ? explicitTravelRoot
+      : g.roots.length ? g.roots : g.hips;
     if (travelBones.length && !inPlace) {
       const requestedDirection = Math.sign(options.travelDirection ?? 1) || 1;
       // travelDirection is already the actor's world-space direction (including retreat inversion) when supplied by the character-aware planner. Do not invert retreat a second time.
