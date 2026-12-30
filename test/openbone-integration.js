@@ -734,17 +734,21 @@ try {
     assert.deepEqual(travelMotions.map(item => Math.sign(item.travelDistance)), [1, -1, -1],
       "reported root displacement must be signed in the actual stage-travel direction");
     const measuredTravel = [];
-    for (const motion of travelMotions) {
+    for (let index = 0; index < travelMotions.length; index += 1) {
+      const motion = travelMotions[index];
       const rig = distanceResult.characterRigs[motion.characterId];
       assert.ok(rig?.rootId, "each travel actor must expose its imported OpenBone root bone");
+      const beat = distancePlan.scenes.flatMap(scene => scene.beats)[index];
+      const occurrence = distanceResult.matching.matches.find(match => match.beatId === beat.id);
+      assert.ok(occurrence?.animationName, "each travel beat must resolve to its occurrence-specific OpenBone clip");
       const endTime = Math.max(0, motion.duration - 1 / 24);
       const startPose = JSON.parse(toolText(await client.callTool({
         name: "inspect_pose",
-        arguments: { animation: motion.animation, time: 0, bones: [rig.rootId] }
+        arguments: { animation: occurrence.animationName, time: 0, bones: [rig.rootId] }
       })));
       const endPose = JSON.parse(toolText(await client.callTool({
         name: "inspect_pose",
-        arguments: { animation: motion.animation, time: endTime, bones: [rig.rootId] }
+        arguments: { animation: occurrence.animationName, time: endTime, bones: [rig.rootId] }
       })));
       const findRoot = poses => poses.find(item => item.bone === rig.rootName || item.bone === rig.rootId);
       const startRoot = findRoot(startPose);
