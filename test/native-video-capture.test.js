@@ -47,6 +47,22 @@ test("video capture copies source rig and records reusable tracking through nati
   });
 });
 
+test("video capture derives a valid default .obone output path", async t => {
+  const files = await fixture(t);
+  const client = fakeClient();
+  const { output, ...input } = files;
+  const result = await captureNativeVideoMotion(client, input);
+  assert.equal(result.project, join(files.dir, "hero-capture.obone"));
+  assert.equal(await readFile(result.project, "utf8"), "source rig");
+});
+
+test("video capture rejects non-.obone source projects", async t => {
+  const files = await fixture(t);
+  const client = fakeClient();
+  await assert.rejects(() => captureNativeVideoMotion(client, { ...files, project: files.video }), /must end in .obone/);
+  assert.deepEqual(client.calls, []);
+});
+
 test("video capture rejects missing paths and invalid ranges before touching OpenBone", async t => {
   const client = fakeClient();
   await assert.rejects(() => captureNativeVideoMotion(client, {}), /input .obone/);
