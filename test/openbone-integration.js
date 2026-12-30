@@ -9,6 +9,7 @@ import { compileScenario } from "../src/planner.js";
 import { buildSequenceWithClient } from "../src/state-machine-builder.js";
 import { createProceduralCharacter } from "../src/character-creator.js";
 import { retargetNativeAnimations } from "../src/native-retarget.js";
+import { ensureScenarioCharacterRigs } from "../src/cli.js";
 
 async function call(client, name, args = {}) {
   const result = await client.callTool({ name, arguments: args });
@@ -121,12 +122,29 @@ try {
   assert.deepEqual(retargeted.addedAnimations.map(animation => animation.name).sort(), ["Talk", "Walk"]);
   assert.equal((await stat(retargetedProjectPath)).size > 1000, true, "native retargeting must save a separate target project");
   assert.equal((await stat(retargetPreviewPath)).size > 1000, true, "OpenBone must render a preview of the retargeted native clip");
+
+  const autoCharacterDir = join(directory, "auto-generated-characters");
+  const autoProjects = await ensureScenarioCharacterRigs({
+    characters: [{ id: "generated-hero", name: "Generated Hero" }]
+  }, {
+    autoCharacters: true,
+    characterOutputDir: autoCharacterDir,
+    motionDonor: donorProjectPath,
+    motionAnimations: ["Walk", "Talk"],
+    characterViewMode: "profile",
+    client
+  });
+  const autoProjectPath = autoProjects["generated-hero"];
+  assert.ok(autoProjectPath, "automatic story character creation must return a retargeted native rig");
+  assert.equal((await stat(autoProjectPath)).size > 1000, true, "automatic character motion transfer must save a new native project");
+  const autoRetargetPreviewPath = autoProjectPath.replace(/\\.obone$/iu, "-retarget-preview.gif");
+  assert.equal((await stat(autoRetargetPreviewPath)).size > 1000, true, "automatic character retargeting must render a native GIF preview");
+  await call(client, "open_project", { path: autoProjectPath });
   const sourceBefore = JSON.parse(await call(client, "get_document", { section: "animations" }));
   const walkBefore = sourceBefore.find(animation => animation.name === "Walk");
   const talkBefore = sourceBefore.find(animation => animation.name === "Talk");
-  assert.ok(walkBefore?.timelines?.length, "the retargeted native Walk clip must contain editor-authored keys");
-  assert.ok(talkBefore?.timelines?.length, "the retargeted native Talk clip must contain editor-authored keys");
-  await call(client, "open_project", { path: retargetedProjectPath });
+  assert.ok(walkBefore?.timelines?.length, "the auto-retargeted native Walk clip must contain editor-authored keys");
+  assert.ok(talkBefore?.timelines?.length, "the auto-retargeted native Talk clip must contain editor-authored keys");
 
   const speech = createSpokenDialogueWav(dialogueWavPath);
   const plan = compileScenario(parseScenario([
@@ -137,7 +155,7 @@ try {
   ].join("\n")), { fps: 24 });
   assert.equal(plan.hasOverlaps, true);
 
-  const result = await buildSequenceWithClient(client, retargetedProjectPath, plan, {
+  const result = await buildSequenceWithClient(client, autoProjectPath, plan, {
     previewPath: scenarioPreviewPath,
     dialogueAudio: { "scene-1-beat-2": dialogueWavPath },
     mouthSlots: { hero: "Mouth" },
@@ -184,7 +202,7 @@ try {
   ].join("\n")), { fps: 24 });
   assert.equal(sequentialPlan.hasOverlaps, false);
   const sequentialPreviewPath = join(directory, "native-only-crossfade.gif");
-  const sequentialResult = await buildSequenceWithClient(client, retargetedProjectPath, sequentialPlan, {
+  const sequentialResult = await buildSequenceWithClient(client, autoProjectPath, sequentialPlan, {
     name: "Native_Crossfade_Integration",
     previewPath: sequentialPreviewPath,
     transitionDuration: 0.2
@@ -211,6 +229,7 @@ try {
     await copyFile(nativeWalkPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-walk-preview.gif"));
     await copyFile(characterPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-character-creator-preview.png"));
     await copyFile(retargetPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-native-retarget-preview.gif"));
+    await copyFile(autoRetargetPreviewPath, join(process.env.GITHUB_WORKSPACE, "openbone-auto-character-retarget-preview.gif"));
   }
 
   console.log(JSON.stringify({
@@ -220,6 +239,7 @@ try {
     speechFixture: speech.engine,
     character: { name: created.name, bones: created.bones, constraints: created.constraints },
     nativeMotionRetarget: { source: "separate native donor rig", clips: retargeted.addedAnimations, previewBytes: (await stat(retargetPreviewPath)).size },
+    automaticNativeMotionRetarget: { project: autoProjectPath, clips: sourceBefore.map(animation => animation.name).filter(name => ["Walk", "Talk"].includes(name)), previewBytes: (await stat(autoRetargetPreviewPath)).size },
     nativeSourceClips: ["Walk", "Talk"],
     occurrenceClips: result.occurrenceClips,
     generatedMotions: result.generatedMotions,

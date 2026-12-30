@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 import { parseScenario } from "./scenario-parser.js";
 import { compileScenario } from "./planner.js";
 import { inspectOpenBoneProject } from "./openbone-client.js";
@@ -36,7 +37,7 @@ function usage() {
   console.log("  node src/cli.js character mesh --project layered.obone --mesh slot=attachment --bones slot=bone1,bone2 [--out refined.obone]");
   console.log("  node src/cli.js character prepare-image --input character.png --out parts/character-clean.png [--key-color #00ff00] [--trim] [--keep-largest]");
   console.log("  node src/cli.js prepare <scenario.txt> --project <project.obone> [--ollama] [--map mapping.json]");
-  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters | --character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
+  console.log("  node src/cli.js build <scenario.txt> --project <stage.obone> [--auto-characters --motion-donor donor.obone --motion-animations idle,walk] [--character-view-mode front|profile] [--character id=rig.obone] [--dialogue-audio beat_id=voice.wav] [--export mp4]");
 }
 
 export function parseOptions(argv, startIndex) {
@@ -51,6 +52,16 @@ export function parseOptions(argv, startIndex) {
     }
     else if (argv[i] === "--on-conflict" && argv[i + 1]) options.onConflict = argv[++i];
     else if (argv[i] === "--scale" && argv[i + 1]) options.scale = Number(argv[++i]);
+    else if (argv[i] === "--motion-donor" && argv[i + 1]) options.motionDonor = argv[++i];
+    else if (argv[i] === "--motion-animations" && argv[i + 1]) {
+      const names = argv[++i].split(",").map(name => name.trim()).filter(Boolean);
+      if (!names.length) throw new Error("--motion-animations requires one or more comma-separated clip names.");
+      options.motionAnimations = [...(options.motionAnimations ?? []), ...names];
+    }
+    else if (argv[i] === "--character-view-mode" && argv[i + 1]) {
+      options.characterViewMode = argv[++i];
+      if (!["front", "profile"].includes(options.characterViewMode)) throw new Error("--character-view-mode must be front or profile.");
+    }
     else if (argv[i] === "--map" && argv[i + 1]) options.mappingPath = argv[++i];
     else if (argv[i] === "--out" && argv[i + 1]) options.output = argv[++i];
     else if (argv[i] === "--out-dir" && argv[i + 1]) options.outputDir = argv[++i];
@@ -126,22 +137,47 @@ async function loadScenario(input, fps = 24, options = {}) {
   return compileScenario(parsed, { fps, autoDialogueReactions: options.autoDialogueReactions });
 }
 
-async function ensureScenarioCharacterRigs(plan, options) {
+export async function ensureScenarioCharacterRigs(plan, options = {}) {
   const projects = { ...(options.characterProjects ?? {}) };
-  if (!options.autoCharacters) return projects;
+  if (!options.autoCharacters) {
+    if (options.motionDonor) throw new Error("--motion-donor requires --auto-characters; use the project inspector to retarget an existing rig.");
+    if (options.motionAnimations?.length) throw new Error("--motion-animations requires --motion-donor.");
+    return projects;
+  }
+  if (options.motionAnimations?.length && !options.motionDonor) throw new Error("--motion-animations requires --motion-donor.");
   const outputDir = options.characterOutputDir ?? "characters";
   await mkdir(outputDir, { recursive: true });
-  for (const character of plan.characters) {
+  const createCharacter = options.createCharacter ?? createProceduralCharacter;
+  const retarget = options.retarget ?? retargetNativeAnimations;
+  const usedSafeIds = new Set();
+  for (const [index, character] of plan.characters.entries()) {
     if (projects[character.id]) continue;
-    const safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || "character";
+    let safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || `character-${index + 1}`;
+    if (usedSafeIds.has(safeId)) safeId = `${safeId}-${index + 1}`;
+    usedSafeIds.add(safeId);
     const output = join(outputDir, `${safeId}.obone`);
-    const client = await connectOpenBone();
+    const client = options.client ?? await connectOpenBone();
     try {
-      await createProceduralCharacter(client, { name: character.name || character.id, output });
+      await createCharacter(client, {
+        name: character.name || character.id,
+        output,
+        viewMode: options.characterViewMode ?? (options.motionDonor ? "profile" : "front")
+      });
+      if (options.motionDonor) {
+        const retargetOutput = join(outputDir, `${safeId}-native-motion-${randomUUID().slice(0, 6)}.obone`);
+        const result = await retarget(client, {
+          project: output,
+          source: options.motionDonor,
+          output: retargetOutput,
+          animations: options.motionAnimations
+        });
+        projects[character.id] = result.project;
+      } else {
+        projects[character.id] = output;
+      }
     } finally {
-      await client.close().catch(() => {});
+      if (!options.client) await client.close().catch(() => {});
     }
-    projects[character.id] = output;
   }
   return projects;
 }
