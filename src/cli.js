@@ -149,9 +149,12 @@ export async function ensureScenarioCharacterRigs(plan, options = {}) {
   await mkdir(outputDir, { recursive: true });
   const createCharacter = options.createCharacter ?? createProceduralCharacter;
   const retarget = options.retarget ?? retargetNativeAnimations;
-  for (const character of plan.characters) {
+  const usedSafeIds = new Set();
+  for (const [index, character] of plan.characters.entries()) {
     if (projects[character.id]) continue;
-    const safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || "character";
+    let safeId = character.id.toLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "") || `character-${index + 1}`;
+    if (usedSafeIds.has(safeId)) safeId = `${safeId}-${index + 1}`;
+    usedSafeIds.add(safeId);
     const output = join(outputDir, `${safeId}.obone`);
     const client = options.client ?? await connectOpenBone();
     try {
