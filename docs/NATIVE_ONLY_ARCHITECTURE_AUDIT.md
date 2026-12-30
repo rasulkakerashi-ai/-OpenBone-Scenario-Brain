@@ -45,28 +45,31 @@ The pinned live catalog includes native operations such as:
 |---|---|---|
 | `src/procedural-motion.js` | Infers action types from text, classifies bones, calculates gait/gesture/jump/dialogue curves, and produces hand-authored bone timelines | Do not call it from execution. Use an existing native clip, a saved native pose/pose track, or OpenBone's reference-video workflow |
 | `src/sparse-overlay.js` and `src/sparse-overlay-native.js` | Builds custom upper-body motion curves and converts them into additive animation keys | Use an authored compatible native dialogue/gesture clip on a native OpenBone layer; do not synthesize overlay keys |
-| `src/root-motion.js` and `rebaseRootMotionOccurrences` in `src/state-machine-builder.js` | Copies source timelines and calculates/re-writes root translation keys for each occurrence | Replace with a native OpenBone motion/retarget/state-machine capability if available; otherwise reject unsupported continuity rather than rewriting motion keys |
-| Pose-handoff generation in `src/state-machine-builder.js` | Calculates transition poses and creates custom bone-key animations between clips | Use native transition/pose tools or preserve the source clips and report a discontinuity |
-| `src/facial-acting.js` | Chooses emotion/blink timings and emits custom slot-attachment keys | Prefer authored native facial clips/poses and native lip-sync; do not create expression key sequences in Scenario Brain |
+| Legacy `src/root-motion.js` helpers | Previously copied source timelines and calculated/re-wrote root translation keys; no longer called by the sequence executor | Keep out of the runtime path; use native pose-track/retarget workflows or report unsupported continuity |
+| Legacy pose-handoff helpers in `src/pose-continuity.js` | Can calculate interpolated transition poses; executor no longer turns them into animation keys | Keep only diagnostics; use native state-machine transitions if a verified native cross-fade is required |
+| Legacy `src/facial-acting.js` | Chooses emotion/blink timings and emits custom slot-attachment key plans; executor no longer calls it | Keep out of runtime; use authored native facial clips/poses and native lip-sync |
 | `src/dialogue-reactions.js` | Invents additional listener action beats from dialogue text | Keep only if treated as semantic suggestions requiring a matching native reaction clip; never imply that the reaction has been animated automatically |
 
 ## Changes in this audit branch
 
-1. Removed the executor's automatic call to `buildProceduralMotion`. A beat with no matching native clip now fails before creating an animation or writing keys, and the error explains that a native clip, saved pose/pose track, or explicit mapping is required.
-2. Removed the executor's custom sparse additive dialogue-overlay generator. Concurrent dialogue uses an existing matched native clip on OpenBone's additive layer; no custom overlay animation or keyframes are created.
-3. Updated executor tests to assert that missing native motion is rejected without calling `create_animation`, `set_keys`, or `create_state_machine`, and that dialogue overlap uses the existing native dialogue clip.
+1. Removed the executor's automatic call to `buildProceduralMotion`. A beat with no matching native clip now fails before creating an animation or writing keys.
+2. Removed the custom sparse additive dialogue-overlay generator. Concurrent dialogue uses an existing matched native clip on OpenBone's additive layer.
+3. Removed root-motion occurrence rebasing and pose-handoff key creation from the executor. Source clips remain untouched; pose continuity is diagnostic only.
+4. Removed automatic facial-expression/blink key planning from the executor. Native `lip_sync` remains available for explicitly supplied supported WAV audio.
+5. Disabled segmented rendering before it can copy or mutate projects, because the old cross-segment continuity depended on custom root-motion rebasing.
+6. Updated executor tests to assert that unmatched motion is rejected and that the native state machine uses existing clips without custom `set_keys`/`paste_keys` calls.
 
 ## Remaining work — do not describe the project as fully native-only yet
 
-This branch is a first enforcement step, not completion of the full migration. The following code paths still need to be removed or replaced before the strict boundary is fully satisfied:
+This branch has removed the main custom keyframe-writing paths from the sequence executor, but the migration is not complete:
 
-1. Root-motion occurrence rebasing currently authors keys with `create_animation` / `paste_keys` / `set_keys`.
-2. Pose-handoff creation currently authors interpolated bone keys.
-3. Facial acting currently plans slot keys and writes them with native `set_keys`.
-4. The legacy procedural/sparse modules and their unit tests remain in the repository, although the sequence executor no longer invokes them for missing clips or dialogue overlays.
-5. The automatic listener-reaction planner creates semantic action beats; those beats must be treated as suggestions and must be rejected unless a native reaction clip can be matched.
+1. Legacy helper modules and unit tests remain in the repository: `src/procedural-motion.js`, `src/sparse-overlay.js`, `src/sparse-overlay-native.js`, `src/root-motion.js`, and `src/facial-acting.js`. They are no longer called by the production sequence executor and should be removed or clearly isolated after the regression suite is reconciled.
+2. `src/pose-continuity.js` still contains a pure pose-handoff calculation helper. The executor now uses continuity checks only and does not create handoff animations.
+3. `src/dialogue-reactions.js` creates semantic listener-reaction beats from dialogue. These are not animation; they must still match a real native reaction clip or cause the scenario to be rejected.
+4. Segmented rendering is disabled until OpenBone 0.6.2 provides a verified native way to preserve motion continuity across separate segment projects.
+5. The live 0.6.2 catalog does not expose `lock_feet`; do not claim that automatic foot locking is available in this pinned version.
 
-For each remaining item, inspect the exact live MCP schema first. Use native `animate_from_video`, `animate_from_pose_track`, `save_pose`, `apply_pose`, `pose_bones`, `retarget_animations`, existing clips, native state-machine transitions, and native facial/lip-sync facilities where they actually cover the need. If the pinned OpenBone version has no equivalent, document the gap and stop rather than implementing a replacement.
+For any future motion authoring, inspect the exact live MCP schema first. Prefer native `animate_from_video`, `animate_from_pose_track`, `save_pose`, `apply_pose`, `pose_bones`, `retarget_animations`, existing clips, and native state-machine tools. For facial motion, use authored native facial clips and native `lip_sync`. If the pinned OpenBone version has no equivalent, document the gap and stop rather than implementing a replacement.
 
 ## Acceptance and verification
 
