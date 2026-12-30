@@ -731,6 +731,31 @@ try {
       "approach must move toward its addressed partner, retreat away, and the second character toward Arin");
     assert.deepEqual(travelMotions.map(item => Math.sign(item.travelDistance)), [1, -1, -1],
       "reported root displacement must be signed in the actual stage-travel direction");
+    const measuredTravel = [];
+    for (const motion of travelMotions) {
+      const rig = distanceResult.characterRigs[motion.characterId];
+      assert.ok(rig?.rootId, "each travel actor must expose its imported OpenBone root bone");
+      const endTime = Math.max(0, motion.duration - 1 / 24);
+      const startPose = JSON.parse(toolText(await client.callTool({
+        name: "inspect_pose",
+        arguments: { animation: motion.animation, time: 0 }
+      })));
+      const endPose = JSON.parse(toolText(await client.callTool({
+        name: "inspect_pose",
+        arguments: { animation: motion.animation, time: endTime }
+      })));
+      const findRoot = poses => poses.find(item => item.bone === rig.rootName || item.bone === rig.rootId);
+      const startRoot = findRoot(startPose);
+      const endRoot = findRoot(endPose);
+      assert.ok(startRoot && endRoot, "OpenBone must return measured world poses for the imported character root");
+      const actualDelta = Number((endRoot.worldX - startRoot.worldX).toFixed(3));
+      assert.equal(Math.sign(actualDelta), motion.travelDirection,
+        "the evaluated OpenBone root must move in the planned world-space direction");
+      assert.ok(Math.abs(actualDelta) > 1 && Math.abs(actualDelta) <= 105,
+        "the evaluated OpenBone root must travel a real, bounded distance");
+      measuredTravel.push({ characterId: motion.characterId, type: motion.type, planned: motion.travelDistance, actual: actualDelta });
+    }
+    console.log("DISTANCE_AWARE_NATIVE_POSE_CHECKS " + JSON.stringify(measuredTravel));
     assert.ok((await stat(distancePreviewPath)).size > 1000, "OpenBone must render the targeted approach/retreat GIF");
     if (canExportMp4) {
       assert.ok(distanceResult.exportResult, distanceResult.exportError ?? "OpenBone must export the targeted approach/retreat MP4");
