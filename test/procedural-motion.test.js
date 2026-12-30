@@ -405,6 +405,20 @@ test("uses a stage-gap travel distance for approach and retreat without changing
   assert.equal(retreat.timelines.find(track => track.boneId === "hip" && track.property === "x").keys.at(-1).value, -72);
 });
 
+test("uses the explicitly supplied imported root even when its name is not conventional", () => {
+  const importedRoot = { id: "container-root", name: "ArinContainer", x: -70, y: 0 };
+  const motion = buildProceduralMotion(
+    { kind: "action", content: "approaches Mira" },
+    [importedRoot, ...bones],
+    "Explicit Root",
+    { travelDirection: 1, travelDistance: 30, travelRootId: "container-root" }
+  );
+  const rootX = motion.timelines.find(track => track.boneId === "container-root" && track.property === "x");
+  assert.ok(rootX, "the exact imported container root must receive the travel timeline");
+  assert.equal(rootX.keys[0].value, -70);
+  assert.equal(rootX.keys.at(-1).value, -40);
+});
+
 test("translates the imported character root instead of only its pelvis", () => {
   const rig = [
     { id: "character-root", name: "root", x: 240, y: 0 },
