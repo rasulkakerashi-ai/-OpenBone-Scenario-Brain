@@ -1,4 +1,4 @@
-import { access, copyFile, constants, mkdir, unlink } from "node:fs/promises";
+import { access, copyFile, constants, mkdir, stat, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { toolText } from "./openbone-client.js";
 
@@ -39,6 +39,15 @@ export async function captureNativeVideoMotion(client, options = {}) {
   if (options.mapping !== undefined && (!options.mapping || typeof options.mapping !== "object" || Array.isArray(options.mapping))) {
     throw new Error("Bone mapping must be a JSON object.");
   }
+
+  // Fail before contacting the editor or creating output folders when either input is missing.
+  for (const [label, path] of [["Source OpenBone project", input], ["Reference video", video]]) {
+    let details;
+    try { details = await stat(path); }
+    catch (error) { throw new Error(`${label} is missing or cannot be accessed: ${path}`, { cause: error }); }
+    if (!details.isFile()) throw new Error(`${label} must be a regular file: ${path}`);
+  }
+
   const available = new Set((await client.listTools()).tools?.map(tool => tool.name) ?? []);
   for (const name of ["open_project", "animate_from_video", "save_project"]) {
     if (!available.has(name)) throw new Error(`OpenBone MCP is missing native video-capture tool: ${name}`);
