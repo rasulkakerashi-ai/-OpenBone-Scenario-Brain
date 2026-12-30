@@ -48,7 +48,15 @@ The pinned live catalog includes native operations such as:
 | Legacy `src/root-motion.js` helpers | Previously copied source timelines and calculated/re-wrote root translation keys; no longer called by the sequence executor | Keep out of the runtime path; use native pose-track/retarget workflows or report unsupported continuity |
 | Legacy pose-handoff helpers in `src/pose-continuity.js` | Can calculate interpolated transition poses; executor no longer turns them into animation keys | Keep only diagnostics; use native state-machine transitions if a verified native cross-fade is required |
 | Legacy `src/facial-acting.js` | Chooses emotion/blink timings and emits custom slot-attachment key plans; executor no longer calls it | Keep out of runtime; use authored native facial clips/poses and native lip-sync |
-| `src/dialogue-reactions.js` | Invents additional listener action beats from dialogue text | Keep only if treated as semantic suggestions requiring a matching native reaction clip; never imply that the reaction has been animated automatically |
+| `src/dialogue-reactions.js` | Infers semantic listener-reaction beats from dialogue text | Keep as story-planning suggestions only; every reaction still requires a matching native OpenBone clip or the beat is rejected |
+
+## Native tool wrappers retained
+
+- `src/character-creator.js` builds a simple editable sample character by calling OpenBone's own `add_bone`, `add_slot`, `add_shape`, `add_ik_constraint`, skin, validation and export tools. Its previous scripted Blink/Idle/Walk/Run/Talk/Wave/Jump/Point keyframe library has been removed. The sample creator now outputs character structure and PNG previews only.
+- `autoRigCharacter` delegates rigging to OpenBone's native `auto_rig` tool (dry-run first).
+- `src/character-mesh.js` delegates mesh tracing and weights to native `trace_mesh`, `auto_weights`, `smooth_weights`, and `prune_weights` tools.
+- `src/character-image.js` delegates image preparation to native `process_image`.
+- `applyPoseTrack` delegates motion capture application to native `animate_from_pose_track`; reference capture uses native `animate_from_video`.
 
 ## Changes in this audit branch
 
@@ -56,8 +64,9 @@ The pinned live catalog includes native operations such as:
 2. Removed the custom sparse additive dialogue-overlay generator. Concurrent dialogue uses an existing matched native clip on OpenBone's additive layer.
 3. Removed root-motion occurrence rebasing and pose-handoff key creation from the executor. Source clips remain untouched; pose continuity is diagnostic only.
 4. Removed automatic facial-expression/blink key planning from the executor. Native `lip_sync` remains available for explicitly supplied supported WAV audio.
-5. Disabled segmented rendering before it can copy or mutate projects, because the old cross-segment continuity depended on custom root-motion rebasing.
-6. Updated executor tests to assert that unmatched motion is rejected and that the native state machine uses existing clips without custom `set_keys`/`paste_keys` calls.
+5. Removed the sample character creator's scripted animation library; it no longer calls `create_animation` or `set_keys` to invent sample motions.
+6. Disabled segmented rendering before it can copy or mutate projects, because the old cross-segment continuity depended on custom root-motion rebasing.
+7. Updated executor and character-creator tests to assert that unmatched motion is rejected and no custom keyframes are authored by these paths.
 
 ## Remaining work — do not describe the project as fully native-only yet
 
