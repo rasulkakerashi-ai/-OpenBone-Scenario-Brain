@@ -1,4 +1,4 @@
-const LOCOMOTION_ACTION = /\\b(?:walk|walks|walking|run|runs|running|approach|approaches|retreat|retreats)\\b|راه\\s*رفتن|دویدن|نزدیک(?:شدن)?|عقب(?:رفتن)?/iu;
+const LOCOMOTION_ACTION = /\b(?:walk|walks|walking|run|runs|running|approach|approaches|retreat|retreats)\b|راه\\s*رفتن|دویدن|نزدیک(?:شدن)?|عقب(?:رفتن)?/iu;
 const FOOT_TARGET = /(?:foot|feet|ankle|paw)/iu;
 
 /**
