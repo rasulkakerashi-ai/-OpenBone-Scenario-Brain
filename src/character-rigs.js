@@ -21,7 +21,7 @@ function normalizeCharacterText(value) {
  * An explicitly named character wins; otherwise the nearest staged partner
  * is used, with the dialogue focus direction as a final fallback.
  */
-export function inferCharacterTravelDirection(beat, plan, rigs) {
+export function inferCharacterTravelDirection(beat, plan, rigs, type = "approach") {
   const current = rigs?.[beat?.characterId];
   const currentX = Number(current?.x);
   const fallback = Math.sign(current?.gazeDirection ?? 0) || 1;
@@ -40,7 +40,8 @@ export function inferCharacterTravelDirection(beat, plan, rigs) {
   const target = named ?? others.sort((a, b) =>
     Math.abs(Number(a.rig.x) - currentX) - Math.abs(Number(b.rig.x) - currentX)
   )[0];
-  return Math.sign(Number(target.rig.x) - currentX) || fallback;
+  const towardPartner = Math.sign(Number(target.rig.x) - currentX) || fallback;
+  return type === "retreat" ? -towardPartner : towardPartner;
 }
 
 /**
@@ -196,7 +197,8 @@ export async function importCharacterRigs(client, plan, characterProjects, stage
       gazeTargetId: gazeTargetId ?? null,
       gazeDirection,
       facialSlots,
-      bones: rigBones,
+      // Keep the imported character container root in the motion rig: stage travel must move the entire character, not only its pelvis.
+      bones: [root, ...rigBones],
       animationIds: (report.animations ?? []).map(animation => animation.id).filter(Boolean),
       importedAnimations: report.animations ?? []
     };
