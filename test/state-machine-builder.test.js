@@ -48,6 +48,18 @@ class FakeClient {
       this.animations.push({ id: `id_${args.name}`, name: args.name, duration: args.duration, timelines: [] });
       return { content: [{ type: "text", text: JSON.stringify({ id: `id_${args.name}` }) }] };
     }
+    if (name === "paste_keys") {
+      const animation = this.animations.find(item => item.name === args.animation);
+      for (const key of args.keys ?? []) {
+        let timeline = animation.timelines.find(item => item.target === key.target && item.id === key.id && item.property === key.property);
+        if (!timeline) {
+          timeline = { target: key.target, id: key.id, property: key.property, keys: [] };
+          animation.timelines.push(timeline);
+        }
+        timeline.keys.push({ time: key.time, value: key.value, ...(key.curve ? { curve: key.curve } : {}) });
+      }
+      return { content: [{ type: "text", text: "{}" }] };
+    }
     if (name === "set_keys") {
       const animation = this.animations.find(item => item.name === args.animation);
       animation.timelines.push({ target: args.target, id: args.id, property: args.property, keys: args.keys });
@@ -170,6 +182,8 @@ test("creates a sequential state machine in reverse dependency order", async () 
   assert.equal(result.statesCreated, 2);
   assert.equal(result.generatedMotions.length, 0);
   assert.equal(result.rootMotionRebase.status, "skipped");
+  const copiedWalk = client.animations.find(animation => animation.name === states[1].animation);
+  assert.deepEqual(copiedWalk.timelines, [{ target: "bone", id: "root", property: "x", keys: [{ time: 0, value: 0 }, { time: 1, value: 5 }] }]);
   assert.equal(client.calls.some(call => call.name === "set_keys"), false);
   assert.equal(client.calls.some(call => call.name === "paste_keys"), true, "source clip timelines must be copied by OpenBone, not re-authored");
 });
