@@ -361,12 +361,14 @@ export async function buildSequenceWithClient(client, projectPath, plan, options
         }
         generatedByType.set(motionKey, motion.name);
         generatedMapping[beat.id] = motion.name;
+        const travelTimeline = motion.timelines.find(item => item.property === "x");
         generatedMotions.push({
           characterId: beat.characterId,
           type: motion.type,
           travelDirection: motion.travelDirection ?? null,
+          // Report signed displacement, not the root's absolute stage coordinate.
           travelDistance: ["approach", "retreat"].includes(motion.type)
-            ? Number(motion.timelines.find(item => item.property === "x")?.keys.at(-1)?.value ?? 0)
+            ? Number(((travelTimeline?.keys.at(-1)?.value ?? 0) - (travelTimeline?.keys[0]?.value ?? 0)).toFixed(4))
             : null,
           animation: motion.name,
           duration: motion.duration,
